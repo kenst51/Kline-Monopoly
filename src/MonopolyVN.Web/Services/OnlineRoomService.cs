@@ -17,6 +17,8 @@ public sealed class OnlineRoomService : IDisposable
     private DotNetObjectReference<OnlineRoomService>? _selfRef;
 
     public string RoomCode { get; private set; } = string.Empty;
+    public bool HasActiveRoom => !string.IsNullOrEmpty(RoomCode);
+    public bool IsInMatch => _session.IsOnlineMode && _session.State is not null;
     public bool IsHost { get; private set; }
     public string Status { get; private set; } = "Đang khởi tạo kết nối...";
     public string Error { get; private set; } = string.Empty;
@@ -30,6 +32,62 @@ public sealed class OnlineRoomService : IDisposable
     {
         _js = js;
         _session = session;
+    }
+
+    public async Task EnsureHostAsync()
+    {
+        if (HasActiveRoom && IsHost)
+        {
+            await SyncLocalProfileToRoomAsync();
+            Notify();
+            return;
+        }
+        await StartHostAsync();
+    }
+
+    public async Task EnsureJoinAsync(string joinCode)
+    {
+        var normalized = joinCode.Trim().ToUpperInvariant();
+        if (HasActiveRoom && !IsHost && string.Equals(RoomCode, normalized, StringComparison.OrdinalIgnoreCase))
+        {
+            await SyncLocalProfileToRoomAsync();
+            Notify();
+            return;
+        }
+        await JoinRoomAsync(normalized);
+    }
+
+    public async Task SyncLocalProfileToRoomAsync()
+    {
+        if (!HasActiveRoom) return;
+        var myId = _session.LocalPlayerId ?? (IsHost ? "host_p1" : string.Empty);
+        if (IsHost)
+        {
+            var me = LobbyPlayers.FirstOrDefault(p => p.IsHost || p.Id == myId);
+            if (me is not null)
+            {
+                me.Name = _session.LocalProfile.Name;
+                me.SkinId = _session.LocalProfile.SkinId;
+                me.ColorHex = _session.LocalProfile.ColorHex;
+                await BroadcastLobbyAsync();
+                Notify();
+            }
+        }
+        else if (!string.IsNullOrEmpty(myId))
+        {
+            var payload = JsonSerializer.Serialize(new
+            {
+                type = "update_profile",
+                player = new PlayerSetup
+                {
+                    Id = myId,
+                    Name = _session.LocalProfile.Name,
+                    SkinId = _session.LocalProfile.SkinId,
+                    ColorHex = _session.LocalProfile.ColorHex
+                }
+            });
+            try { await _js.InvokeVoidAsync("klinePeer.sendToHost", payload); } catch { }
+        }
     }
 
     public async Task StartHostAsync()
@@ -98,8 +156,12 @@ public sealed class OnlineRoomService : IDisposable
         _session.OnOnlineStateSyncRequested = null;
         _session.OnOnlineActionSend = null;
         _session.OnOnlineChatSend = null;
+        _session.IsOnlineMode = false;
+        _session.RoomCode = null;
         RoomCode = string.Empty;
+        LobbyPlayers = [];
         Error = string.Empty;
+        Notify();
     }
 
     public async Task SetShapeAsync(BoardShape shape)
@@ -210,6 +272,20 @@ public sealed class OnlineRoomService : IDisposable
                     LobbyPlayers.Add(p);
                 await BroadcastLobbyAsync();
                 Notify();
+            }
+            else if (type == "update_profile")
+            {
+                var updated = doc.RootElement.GetProperty("player").Deserialize<PlayerSetup>();
+                var playerId = _peerToPlayerId.TryGetValue(peerId, out var boundId) ? boundId : peerId;
+                var existing = LobbyPlayers.FirstOrDefault(x => x.Id == playerId);
+                if (updated is not null && existing is not null)
+                {
+                    existing.Name = string.IsNullOrWhiteSpace(updated.Name) ? existing.Name : updated.Name.Trim();
+                    existing.SkinId = updated.SkinId;
+                    existing.ColorHex = updated.ColorHex;
+                    await BroadcastLobbyAsync();
+                    Notify();
+                }
             }
             else if (type == "action" && _session.Engine is not null)
             {

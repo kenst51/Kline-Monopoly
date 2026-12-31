@@ -1,5 +1,6 @@
 ﻿@page "/"
 @inject GameSessionService Session
+@inject OnlineRoomService OnlineRoom
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 @implements IDisposable
@@ -30,6 +31,17 @@
             </div>
 
             <div class="menu-blocks-grid">
+                @if (OnlineRoom.HasActiveRoom)
+                {
+                    <button type="button" class="mode-block mode-continue" @onclick="ReenterOnlineRoom">
+                        <div class="mode-block-icon"><UiIcon Name="globe" /></div>
+                        <div class="mode-block-body">
+                            <strong>QUAY LẠI PHÒNG (@OnlineRoom.RoomCode)</strong>
+                            <span>@(OnlineRoom.IsInMatch ? "Ván đấu đang diễn ra" : $"{OnlineRoom.LobbyPlayers.Count} người đang chờ")</span>
+                        </div>
+                    </button>
+                }
+
                 <button type="button" class="mode-block mode-play" @onclick='() => { _activePanel = "setup"; _setupTab = "quick"; }'>
                     <div class="mode-block-icon"><UiIcon Name="dice" /></div>
                     <div class="mode-block-body">
@@ -238,6 +250,16 @@
                     <h2>Phòng Online (P2P)</h2>
                 </div>
                 <div class="subpanel-body" style="display:flex;flex-direction:column;gap:12px;">
+                    @if (OnlineRoom.HasActiveRoom)
+                    {
+                        <div class="online-box" style="display:flex;flex-direction:column;gap:8px;border-color:rgba(34,197,94,0.5);">
+                            <span class="field-label">Phòng đang mở: <strong style="color:var(--gold);">@OnlineRoom.RoomCode</strong> (@OnlineRoom.LobbyPlayers.Count người)</span>
+                            <div style="display:flex;gap:8px;">
+                                <button type="button" class="tactile-btn primary" style="flex:1;" @onclick="ReenterOnlineRoom">Vào lại phòng</button>
+                                <button type="button" class="tactile-btn danger" @onclick="OnlineRoom.LeaveRoom">@(OnlineRoom.IsHost ? "Đóng phòng" : "Rời phòng")</button>
+                            </div>
+                        </div>
+                    }
                     <div class="online-box">
                         <span class="field-label" style="display:block;margin-bottom:6px;">Vào phòng của bạn bè</span>
                         <div style="display:flex;gap:8px;">
@@ -419,6 +441,7 @@
             new PlayerSetup { Id = "p4", Name = "Bot Huy", SkinId = "shipper", ColorHex = "#F43F5E", IsBot = true }
         ];
         Session.Changed += OnSessionChanged;
+        OnlineRoom.Changed += OnSessionChanged;
     }
 
     private bool _previewMounted;
@@ -475,10 +498,21 @@
     public void Dispose()
     {
         Session.Changed -= OnSessionChanged;
+        OnlineRoom.Changed -= OnSessionChanged;
         if (_previewMounted)
         {
             _ = JS.InvokeVoidAsync("klineEngine3d.unmount");
         }
+    }
+
+    private void ReenterOnlineRoom()
+    {
+        if (OnlineRoom.IsInMatch)
+            Nav.NavigateTo("/game");
+        else if (OnlineRoom.IsHost)
+            Nav.NavigateTo("/online/host");
+        else
+            Nav.NavigateTo($"/online/join/{Uri.EscapeDataString(OnlineRoom.RoomCode)}");
     }
 
     private async Task SyncProfileToHostPlayer()
@@ -490,6 +524,7 @@
             _players[0].ColorHex = _profile.ColorHex;
         }
         await Session.SaveProfileAsync(_profile);
+        await OnlineRoom.SyncLocalProfileToRoomAsync();
     }
 
     private async Task SelectProfileSkin(CharacterSkin skin)

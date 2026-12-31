@@ -1,5 +1,6 @@
 ﻿@inherits LayoutComponentBase
 @inject GameSessionService Session
+@inject OnlineRoomService OnlineRoom
 @inject NavigationManager Nav
 @implements IDisposable
 
@@ -70,8 +71,11 @@
     protected override async Task OnInitializedAsync()
     {
         Session.Changed += OnSessionChanged;
+        OnlineRoom.NavigateToGameRequested += OnNavigateToGame;
         await Session.InitializeAsync();
     }
+
+    private void OnNavigateToGame() => InvokeAsync(() => Nav.NavigateTo("/game"));
 
     private void OnSessionChanged() => InvokeAsync(StateHasChanged);
 
@@ -84,5 +88,9 @@
         Session.Notify();
     }
 
-    public void Dispose() => Session.Changed -= OnSessionChanged;
+    public void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+        OnlineRoom.NavigateToGameRequested -= OnNavigateToGame;
+    }
 }

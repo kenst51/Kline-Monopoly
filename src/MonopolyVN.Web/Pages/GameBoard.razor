@@ -127,14 +127,40 @@ else
 
         @* Top-Right Floating Camera & Utility Cluster *@
         <div class="hud-right-stack">
-            <div class="hud-glass hud-cam-bar">
+            @* Mobile-only compact triggers *@
+            <div class="hud-glass hud-mobile-cam-triggers">
+                <button type="button" class="tactile-chip @(_showMobileCamMenu ? "active" : "")" @onclick="() => { _showMobileCamMenu = !_showMobileCamMenu; _showMobileMoreMenu = false; }">
+                    Góc nhìn
+                </button>
+                <button type="button" class="tactile-chip @(!_chatCollapsed ? "active" : "")" @onclick="() => { _chatCollapsed = !_chatCollapsed; _showMobileCamMenu = false; }">
+                    Chat
+                </button>
+            </div>
+
+            @if (_showMobileCamMenu)
+            {
+                <div class="hud-glass hud-mobile-cam-popover">
+                    <button type="button" class="tactile-chip @(_cameraView == "iso" ? "active" : "")" @onclick='async () => { await SetView("iso"); _showMobileCamMenu = false; }'>Iso</button>
+                    <button type="button" class="tactile-chip @(_cameraView == "top" ? "active" : "")" @onclick='async () => { await SetView("top"); _showMobileCamMenu = false; }'>Trên cao</button>
+                    <button type="button" class="tactile-chip @(_cameraView == "tilt" ? "active" : "")" @onclick='async () => { await SetView("tilt"); _showMobileCamMenu = false; }'>Gần</button>
+                    <button type="button" class="tactile-chip @(_cameraView == "follow" ? "active" : "")" @onclick='async () => { await SetView("follow"); _showMobileCamMenu = false; }'>Theo dõi</button>
+                    <button type="button" class="tactile-chip @(_cameraView == "fpv" ? "active" : "")" @onclick='async () => { await SetView("fpv"); _showMobileCamMenu = false; }'>Dạo phố</button>
+                    <button type="button" class="tactile-chip" @onclick="RotateBoard">Xoay</button>
+                    <button type="button" class="tactile-chip" @onclick="FitBoard">Vừa khung</button>
+                    <button type="button" class="tactile-chip @(Session.GraphicsQuality == "low" ? "active" : "")" @onclick="ToggleQuality">
+                        @(Session.GraphicsQuality == "high" ? "3D: Cao" : "3D: Nhẹ")
+                    </button>
+                </div>
+            }
+
+            <div class="hud-glass hud-cam-bar desktop-only-cam">
                 <button type="button" class="tactile-chip @(_cameraView == "iso" ? "active" : "")" @onclick='() => SetView("iso")'>Iso</button>
                 <button type="button" class="tactile-chip @(_cameraView == "top" ? "active" : "")" @onclick='() => SetView("top")'>Trên cao</button>
                 <button type="button" class="tactile-chip @(_cameraView == "tilt" ? "active" : "")" @onclick='() => SetView("tilt")'>Gần</button>
                 <button type="button" class="tactile-chip @(_cameraView == "follow" ? "active" : "")" @onclick='() => SetView("follow")'>Theo dõi</button>
                 <button type="button" class="tactile-chip @(_cameraView == "fpv" ? "active" : "")" @onclick='() => SetView("fpv")'>Dạo phố</button>
             </div>
-            <div class="hud-glass hud-util-bar">
+            <div class="hud-glass hud-util-bar desktop-only-cam">
                 <button type="button" class="tactile-chip" @onclick="RotateBoard" title="Xoay 90°">Xoay</button>
                 <button type="button" class="tactile-chip" @onclick="FitBoard" title="Vừa khung">Vừa khung</button>
                 <button type="button" class="tactile-chip @(Session.GraphicsQuality == "low" ? "active" : "")" @onclick="ToggleQuality" title="Chất lượng đồ họa 3D">
@@ -279,10 +305,24 @@ else
                     }
 
                     <span class="dock-sep"></span>
-                    <button type="button" class="tactile-btn subtle" @onclick="() => _showBankModal = true" disabled="@(state.Phase == TurnPhase.GameOver || !canAct)">Ngân hàng</button>
-                    <button type="button" class="tactile-btn subtle" @onclick="OpenTrade" disabled="@(state.Phase == TurnPhase.GameOver || !canAct)">Giao dịch</button>
-                    <button type="button" class="tactile-btn subtle" @onclick="SaveNow">Lưu</button>
-                    <button type="button" class="tactile-btn subtle danger" disabled="@(state.Phase == TurnPhase.GameOver || !canAct)" @onclick="() => _showSurrenderConfirm = true">Đầu hàng</button>
+                    <button type="button" class="tactile-btn subtle desktop-only-action" @onclick="() => _showBankModal = true" disabled="@(state.Phase == TurnPhase.GameOver || !canAct)">Ngân hàng</button>
+                    <button type="button" class="tactile-btn subtle desktop-only-action" @onclick="OpenTrade" disabled="@(state.Phase == TurnPhase.GameOver || !canAct)">Giao dịch</button>
+                    <button type="button" class="tactile-btn subtle desktop-only-action" @onclick="SaveNow">Lưu</button>
+                    <button type="button" class="tactile-btn subtle danger desktop-only-action" disabled="@(state.Phase == TurnPhase.GameOver || !canAct)" @onclick="() => _showSurrenderConfirm = true">Đầu hàng</button>
+
+                    @* Mobile-only compact More button *@
+                    <div class="mobile-more-anchor">
+                        <button type="button" class="tactile-btn subtle @(_showMobileMoreMenu ? "primary" : "")" @onclick="() => { _showMobileMoreMenu = !_showMobileMoreMenu; _showMobileCamMenu = false; }" title="Thêm tùy chọn">⋯</button>
+                        @if (_showMobileMoreMenu)
+                        {
+                            <div class="hud-glass mobile-more-popover">
+                                <button type="button" class="tactile-btn subtle" @onclick="() => { _showBankModal = true; _showMobileMoreMenu = false; }" disabled="@(state.Phase == TurnPhase.GameOver || !canAct)">Ngân hàng</button>
+                                <button type="button" class="tactile-btn subtle" @onclick="() => { OpenTrade(); _showMobileMoreMenu = false; }" disabled="@(state.Phase == TurnPhase.GameOver || !canAct)">Giao dịch</button>
+                                <button type="button" class="tactile-btn subtle" @onclick="async () => { await SaveNow(); _showMobileMoreMenu = false; }">Lưu ván</button>
+                                <button type="button" class="tactile-btn subtle danger" disabled="@(state.Phase == TurnPhase.GameOver || !canAct)" @onclick="() => { _showSurrenderConfirm = true; _showMobileMoreMenu = false; }">Đầu hàng</button>
+                            </div>
+                        }
+                    </div>
                 </div>
             </div>
         </div>
@@ -367,6 +407,8 @@ else
     private string _cameraView = "iso";
     private bool _fpvFreeWalk;
     private bool _chatCollapsed = true;
+    private bool _showMobileCamMenu;
+    private bool _showMobileMoreMenu;
     private int _selectedTileIndex = -1;
     private int _hoveredTileIndex = -1;
     private int _landingCalloutIndex = -1;

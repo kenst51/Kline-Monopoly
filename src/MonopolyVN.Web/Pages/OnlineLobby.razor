@@ -1,7 +1,7 @@
 @page "/online/host"
 @page "/online/join/{JoinCode}"
 @inject GameSessionService Session
-@inject OnlineRoomService Room
+@inject OnlineRoomService OnlineRoom
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 @implements IDisposable
@@ -13,7 +13,7 @@
     <div class="menu-subpanel-wrap">
         <section class="menu-subpanel">
             <div class="subpanel-head">
-                <button type="button" class="tactile-chip" @onclick='() => Nav.NavigateTo("/")'>← Quay lại</button>
+                <button type="button" class="tactile-chip" @onclick='() => Nav.NavigateTo("/")' title="Giữ phòng sống ngầm để về Sảnh đổi nhân vật hoặc xem luật">← Về sảnh</button>
                 <h2>@(IsHost ? "Phòng Chờ Online" : "Tham Gia Phòng")</h2>
                 <div class="setup-tabs">
                     <button type="button" class="setup-tab @(_tab == "room" ? "active" : "")" @onclick='() => _tab = "room"'>Phòng &amp; Người chơi</button>
@@ -25,29 +25,34 @@
             {
                 <div class="subpanel-body">
                     <div class="preview-strip" style="margin-top:0;margin-bottom:12px;justify-content:space-between;align-items:center;padding:9px 12px;">
-                        <span>Mã phòng: <strong style="color:var(--gold);letter-spacing:0.12em;">@_roomCode</strong></span>
-                        <span style="font-size:0.78rem;">@_status</span>
+                        <span>Mã phòng: <strong style="color:var(--gold);letter-spacing:0.12em;">@OnlineRoom.RoomCode</strong></span>
+                        <span style="font-size:0.78rem;">@OnlineRoom.Status</span>
                     </div>
 
-                    @if (!string.IsNullOrEmpty(_error))
+                    @if (!string.IsNullOrEmpty(OnlineRoom.Error))
                     {
                         <div style="padding:10px;border-radius:10px;border:1px solid var(--red);color:var(--red);font-size:0.84rem;margin-bottom:10px;">
-                            @_error
+                            @OnlineRoom.Error
                         </div>
                     }
 
                     <div class="subpanel-players-head">
-                        <strong>Người chơi trong phòng (@_lobbyPlayers.Count)</strong>
-                        @if (IsHost)
-                        {
-                            <button type="button" class="btn btn-sm" @onclick="AddBot">
-                                <UiIcon Name="plus" /> Thêm Bot
+                        <strong>Người chơi trong phòng (@OnlineRoom.LobbyPlayers.Count)</strong>
+                        <div style="display:flex;gap:6px;">
+                            @if (OnlineRoom.IsHost)
+                            {
+                                <button type="button" class="btn btn-sm" @onclick="OnlineRoom.AddBot">
+                                    <UiIcon Name="plus" /> Thêm Bot
+                                </button>
+                            }
+                            <button type="button" class="btn btn-sm btn-danger" @onclick="CloseOrLeaveRoom">
+                                @(OnlineRoom.IsHost ? "Đóng phòng" : "Rời phòng")
                             </button>
-                        }
+                        </div>
                     </div>
 
                     <div class="players-list subpanel-players-list" style="margin-bottom:10px;">
-                        @foreach (var p in _lobbyPlayers)
+                        @foreach (var p in OnlineRoom.LobbyPlayers)
                         {
                             <div class="player-row" style="padding:6px 8px;">
                                 <CharacterAvatar SkinId="@p.SkinId" ColorHex="@p.ColorHex" Size="34" />
@@ -55,9 +60,9 @@
                                     <div style="font-weight:700;font-size:0.88rem;">@p.Name</div>
                                     <div style="font-size:0.72rem;color:var(--text-muted);">@(p.IsHost ? "Chủ phòng" : p.IsBot ? "Bot AI" : "Người chơi")</div>
                                 </div>
-                                @if (IsHost && p.IsBot)
+                                @if (OnlineRoom.IsHost && p.IsBot)
                                 {
-                                    <button type="button" class="btn btn-sm btn-danger" @onclick="() => RemoveBot(p.Id)">Xóa</button>
+                                    <button type="button" class="btn btn-sm btn-danger" @onclick="() => OnlineRoom.RemoveBot(p.Id)">Xóa</button>
                                 }
                                 else
                                 {
@@ -69,16 +74,16 @@
                     </div>
 
                     <div class="preview-strip" style="margin-top:6px;font-size:0.78rem;padding:8px 12px;">
-                        <span>@PreviewTileCount ô (@BoardLayoutCalculator.GetShapeLabel(_config.BoardShape))</span>
+                        <span>@PreviewTileCount ô (@BoardLayoutCalculator.GetShapeLabel(OnlineRoom.LobbyConfig.BoardShape))</span>
                         <span>@PreviewDeckSize lá/bộ</span>
-                        <span>Ngân quỹ: @(_config.UnlimitedBankMoney ? "Vô hạn" : $"{PreviewBankTotal:N0}K")</span>
+                        <span>Ngân quỹ: @(OnlineRoom.LobbyConfig.UnlimitedBankMoney ? "Vô hạn" : $"{PreviewBankTotal:N0}K")</span>
                     </div>
                 </div>
             }
             else
             {
                 <div class="subpanel-body">
-                    @if (!IsHost)
+                    @if (!OnlineRoom.IsHost)
                     {
                         <div class="codex-tip" style="margin-bottom:10px;">
                             Chế độ <strong>xem trước luật phòng</strong> — chỉ Chủ phòng mới có thể chỉnh sửa trước khi bắt đầu.
@@ -87,19 +92,19 @@
 
                     <span class="field-label" style="display:block;margin-bottom:6px;">Hình dáng bàn cờ (đảo 3D đổi trực tiếp)</span>
                     <div class="shape-grid" style="margin-bottom:12px;">
-                        <button type="button" class="shape-btn @(_config.BoardShape == BoardShape.Square ? "active" : "")" disabled="@(!IsHost)" @onclick="() => SetShape(BoardShape.Square)">
+                        <button type="button" class="shape-btn @(OnlineRoom.LobbyConfig.BoardShape == BoardShape.Square ? "active" : "")" disabled="@(!OnlineRoom.IsHost)" @onclick="() => OnlineRoom.SetShapeAsync(BoardShape.Square)">
                             <svg viewBox="0 0 36 26" width="32" height="22" aria-hidden="true"><rect x="7" y="2" width="22" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="2.4" /></svg>
                             <span>Vuông</span>
                         </button>
-                        <button type="button" class="shape-btn @(_config.BoardShape == BoardShape.Rectangle ? "active" : "")" disabled="@(!IsHost)" @onclick="() => SetShape(BoardShape.Rectangle)">
+                        <button type="button" class="shape-btn @(OnlineRoom.LobbyConfig.BoardShape == BoardShape.Rectangle ? "active" : "")" disabled="@(!OnlineRoom.IsHost)" @onclick="() => OnlineRoom.SetShapeAsync(BoardShape.Rectangle)">
                             <svg viewBox="0 0 36 26" width="32" height="22" aria-hidden="true"><rect x="2" y="5" width="32" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2.4" /></svg>
                             <span>Chữ nhật</span>
                         </button>
-                        <button type="button" class="shape-btn @(_config.BoardShape == BoardShape.Circle ? "active" : "")" disabled="@(!IsHost)" @onclick="() => SetShape(BoardShape.Circle)">
+                        <button type="button" class="shape-btn @(OnlineRoom.LobbyConfig.BoardShape == BoardShape.Circle ? "active" : "")" disabled="@(!OnlineRoom.IsHost)" @onclick="() => OnlineRoom.SetShapeAsync(BoardShape.Circle)">
                             <svg viewBox="0 0 36 26" width="32" height="22" aria-hidden="true"><ellipse cx="18" cy="13" rx="15" ry="10" fill="none" stroke="currentColor" stroke-width="2.4" /></svg>
                             <span>Vòng tròn</span>
                         </button>
-                        <button type="button" class="shape-btn @(_config.BoardShape == BoardShape.Winding ? "active" : "")" disabled="@(!IsHost)" @onclick="() => SetShape(BoardShape.Winding)">
+                        <button type="button" class="shape-btn @(OnlineRoom.LobbyConfig.BoardShape == BoardShape.Winding ? "active" : "")" disabled="@(!OnlineRoom.IsHost)" @onclick="() => OnlineRoom.SetShapeAsync(BoardShape.Winding)">
                             <svg viewBox="0 0 36 26" width="32" height="22" aria-hidden="true"><path d="M18 2 C25 2, 31 5, 32 10 C34 15, 29 22, 23 23 C18 24, 15 22, 12 23 C6 24, 3 18, 4 12 C5 6, 11 2, 18 2 Z" fill="none" stroke="currentColor" stroke-width="2.2" /></svg>
                             <span>Uốn lượn</span>
                         </button>
@@ -108,35 +113,35 @@
                     <div class="rules-grid-2">
                         <div class="toggle-row rule-card">
                             <div><strong>Hết vòng 1 mới mua đất</strong><small>Mặc định bật (chưa hết vòng không mua)</small></div>
-                            <input type="checkbox" disabled="@(!IsHost)" @bind="_config.RequireFirstLapToBuy" @bind:after="OnConfigChanged" />
+                            <input type="checkbox" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.RequireFirstLapToBuy" @bind:after="OnlineRoom.SyncConfigAsync" />
                         </div>
                         <div class="toggle-row rule-card">
                             <div><strong>Đấu giá khi không mua đất</strong><small>Mặc định tắt (bật sẽ ẩn nút Bỏ qua)</small></div>
-                            <input type="checkbox" disabled="@(!IsHost)" @bind="_config.EnableAuction" @bind:after="OnConfigChanged" />
+                            <input type="checkbox" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.EnableAuction" @bind:after="OnlineRoom.SyncConfigAsync" />
                         </div>
                         <div class="toggle-row rule-card">
                             <div><strong>Mở rộng bàn cờ theo số người</strong><small>Mỗi người thêm +4 ô và thêm thẻ mới</small></div>
-                            <input type="checkbox" disabled="@(!IsHost)" @bind="_config.EnableDynamicBoardScaling" @bind:after="OnConfigChanged" />
+                            <input type="checkbox" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.EnableDynamicBoardScaling" @bind:after="OnlineRoom.SyncConfigAsync" />
                         </div>
                         <div class="toggle-row rule-card">
                             <div><strong>Ngân hàng vô hạn tiền</strong><small>Tắt để dùng quỹ hữu hạn tăng theo người</small></div>
-                            <input type="checkbox" disabled="@(!IsHost)" @bind="_config.UnlimitedBankMoney" @bind:after="OnConfigChanged" />
+                            <input type="checkbox" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.UnlimitedBankMoney" @bind:after="OnlineRoom.SyncConfigAsync" />
                         </div>
                         <div class="toggle-row rule-card">
                             <div><strong>Ngân hàng (Gửi / Vay)</strong><small>Gửi sau vòng 1; vay tối đa 50% đất</small></div>
-                            <input type="checkbox" disabled="@(!IsHost)" @bind="_config.EnableBanking" @bind:after="OnConfigChanged" />
+                            <input type="checkbox" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.EnableBanking" @bind:after="OnlineRoom.SyncConfigAsync" />
                         </div>
-                        @if (_config.EnableBanking)
+                        @if (OnlineRoom.LobbyConfig.EnableBanking)
                         {
                             <div class="toggle-row rule-card">
                                 <div><strong>Lãi gửi / Lãi vay (mỗi vòng)</strong></div>
                                 <div style="display:flex;gap:4px;">
-                                    <select class="input" style="width:66px;padding:3px 4px;font-size:0.78rem;" disabled="@(!IsHost)" @bind="_config.DepositInterestRatePercent" @bind:after="OnConfigChanged" title="Lãi gửi">
+                                    <select class="input" style="width:66px;padding:3px 4px;font-size:0.78rem;" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.DepositInterestRatePercent" @bind:after="OnlineRoom.SyncConfigAsync" title="Lãi gửi">
                                         <option value="3">3%</option>
                                         <option value="5">5%</option>
                                         <option value="8">8%</option>
                                     </select>
-                                    <select class="input" style="width:66px;padding:3px 4px;font-size:0.78rem;" disabled="@(!IsHost)" @bind="_config.LoanInterestRatePercent" @bind:after="OnConfigChanged" title="Lãi vay">
+                                    <select class="input" style="width:66px;padding:3px 4px;font-size:0.78rem;" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.LoanInterestRatePercent" @bind:after="OnlineRoom.SyncConfigAsync" title="Lãi vay">
                                         <option value="8">8%</option>
                                         <option value="10">10%</option>
                                         <option value="15">15%</option>
@@ -146,15 +151,15 @@
                         }
                         <div class="toggle-row rule-card">
                             <div><strong>Cơ chế gỡ nợ 3 lượt</strong><small>Âm tối đa -5.000K, 3 lượt gỡ về dương</small></div>
-                            <input type="checkbox" disabled="@(!IsHost)" @bind="_config.EnableDebtRecovery" @bind:after="OnConfigChanged" />
+                            <input type="checkbox" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.EnableDebtRecovery" @bind:after="OnlineRoom.SyncConfigAsync" />
                         </div>
                         <div class="toggle-row rule-card">
                             <div><strong>Quỹ Bãi Đậu Xe</strong><small>Gom thuế/phạt cho người dừng trúng</small></div>
-                            <input type="checkbox" disabled="@(!IsHost)" @bind="_config.EnableFreeParkingJackpot" @bind:after="OnConfigChanged" />
+                            <input type="checkbox" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.EnableFreeParkingJackpot" @bind:after="OnlineRoom.SyncConfigAsync" />
                         </div>
                         <div class="toggle-row rule-card">
                             <div><strong>Giới hạn vòng</strong></div>
-                            <select class="input" style="width:128px;padding:4px 6px;font-size:0.8rem;" disabled="@(!IsHost)" @bind="_config.MaxRounds" @bind:after="OnConfigChanged">
+                            <select class="input" style="width:128px;padding:4px 6px;font-size:0.8rem;" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.MaxRounds" @bind:after="OnlineRoom.SyncConfigAsync">
                                 <option value="0">Không giới hạn</option>
                                 <option value="20">20 vòng</option>
                                 <option value="30">30 vòng</option>
@@ -163,7 +168,7 @@
                         </div>
                         <div class="toggle-row rule-card">
                             <div><strong>Thời gian mỗi lượt</strong></div>
-                            <select class="input" style="width:128px;padding:4px 6px;font-size:0.8rem;" disabled="@(!IsHost)" @bind="_config.TurnTimerSeconds" @bind:after="OnConfigChanged">
+                            <select class="input" style="width:128px;padding:4px 6px;font-size:0.8rem;" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.TurnTimerSeconds" @bind:after="OnlineRoom.SyncConfigAsync">
                                 <option value="0">Tắt</option>
                                 <option value="30">30 giây</option>
                                 <option value="60">60 giây</option>
@@ -174,10 +179,10 @@
             }
 
             <div class="subpanel-foot">
-                @if (IsHost)
+                @if (OnlineRoom.IsHost)
                 {
-                    <button type="button" class="tactile-btn primary subpanel-cta" disabled="@(_lobbyPlayers.Count < 2)" @onclick="StartOnlineGame">
-                        <UiIcon Name="dice" /> Bắt đầu ván đấu (@_lobbyPlayers.Count)
+                    <button type="button" class="tactile-btn primary subpanel-cta" disabled="@(OnlineRoom.LobbyPlayers.Count < 2)" @onclick="OnlineRoom.StartGameAsync">
+                        <UiIcon Name="dice" /> Bắt đầu ván đấu (@OnlineRoom.LobbyPlayers.Count)
                     </button>
                 }
                 else
@@ -194,53 +199,43 @@
 @code {
     [Parameter] public string? JoinCode { get; set; }
     private bool IsHost => string.IsNullOrWhiteSpace(JoinCode);
-    private string _tab = "room"; // room | rules
+    private string _tab = "room";
     private bool _previewMounted;
     private BoardShape _lastPreviewShape = BoardShape.Square;
-    private int _lastPreviewCount = 1;
+    private int _lastPreviewCount = 4;
     private bool _lastPreviewDark;
 
-    private string _roomCode => Room.RoomCode;
-    private string _status => Room.Status;
-    private string _error => Room.Error;
-    private List<PlayerSetup> _lobbyPlayers => Room.LobbyPlayers;
-    private GameConfig _config => Room.LobbyConfig;
-
-    private int ExtraPlayers => _config.EnableDynamicBoardScaling ? Math.Max(0, _lobbyPlayers.Count - 4) : 0;
+    private int ExtraPlayers => OnlineRoom.LobbyConfig.EnableDynamicBoardScaling ? Math.Max(0, OnlineRoom.LobbyPlayers.Count - 4) : 0;
     private int PreviewTileCount => 40 + ExtraPlayers * 4;
     private int PreviewDeckSize => 24 + ExtraPlayers * 3;
-    private int PreviewBankTotal => GameConfig.DefaultBankBaseMoney + Math.Max(0, _lobbyPlayers.Count - 4) * GameConfig.BankMoneyPerExtraPlayer;
+    private int PreviewBankTotal => GameConfig.DefaultBankBaseMoney + Math.Max(0, OnlineRoom.LobbyPlayers.Count - 4) * GameConfig.BankMoneyPerExtraPlayer;
 
     protected override void OnInitialized()
     {
-        Session.Changed += OnSessionChanged;
-        Room.Changed += OnSessionChanged;
-        Room.NavigateToGameRequested += OnNavigateToGame;
+        Session.Changed += OnStateChanged;
+        OnlineRoom.Changed += OnStateChanged;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
-            if (IsHost)
-                await Room.StartHostAsync();
-            else
-                await Room.JoinRoomAsync(JoinCode!);
-            StateHasChanged();
+            if (IsHost) await OnlineRoom.EnsureHostAsync();
+            else await OnlineRoom.EnsureJoinAsync(JoinCode!);
         }
 
         if (!_previewMounted)
         {
             try
             {
-                _lastPreviewShape = _config.BoardShape;
-                _lastPreviewCount = Math.Max(4, _lobbyPlayers.Count);
+                _lastPreviewShape = OnlineRoom.LobbyConfig.BoardShape;
+                _lastPreviewCount = Math.Max(4, OnlineRoom.LobbyPlayers.Count);
                 _lastPreviewDark = Session.IsDarkTheme;
                 _previewMounted = await JS.InvokeAsync<bool>("klineEngine3d.mountPreview", "online3dPreview", new
                 {
                     theme = Session.IsDarkTheme ? "dark" : "light",
                     quality = Session.GraphicsQuality,
-                    shape = _config.BoardShape.ToString(),
+                    shape = OnlineRoom.LobbyConfig.BoardShape.ToString(),
                     playerCount = _lastPreviewCount,
                     preset = "iso",
                     autoOrbit = true,
@@ -251,12 +246,12 @@
         }
         else
         {
-            var effectiveCount = Math.Max(4, _lobbyPlayers.Count);
-            if (_lastPreviewShape != _config.BoardShape || _lastPreviewCount != effectiveCount)
+            var effectiveCount = Math.Max(4, OnlineRoom.LobbyPlayers.Count);
+            if (_lastPreviewShape != OnlineRoom.LobbyConfig.BoardShape || _lastPreviewCount != effectiveCount)
             {
-                _lastPreviewShape = _config.BoardShape;
+                _lastPreviewShape = OnlineRoom.LobbyConfig.BoardShape;
                 _lastPreviewCount = effectiveCount;
-                try { await JS.InvokeVoidAsync("klineEngine3d.setShapePreview", _config.BoardShape.ToString(), effectiveCount); } catch { }
+                try { await JS.InvokeVoidAsync("klineEngine3d.setShapePreview", OnlineRoom.LobbyConfig.BoardShape.ToString(), effectiveCount); } catch { }
             }
             if (_lastPreviewDark != Session.IsDarkTheme)
             {
@@ -266,23 +261,22 @@
         }
     }
 
-    private void OnSessionChanged() => InvokeAsync(StateHasChanged);
-    private void OnNavigateToGame() => InvokeAsync(() => Nav.NavigateTo("/game"));
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
 
-    private Task SetShape(BoardShape shape) => Room.SetShapeAsync(shape);
-    private Task OnConfigChanged() => Room.SyncConfigAsync();
-    private void AddBot() => Room.AddBot();
-    private void RemoveBot(string id) => Room.RemoveBot(id);
-    private Task StartOnlineGame() => Room.StartGameAsync();
+    private void CloseOrLeaveRoom()
+    {
+        OnlineRoom.LeaveRoom();
+        Nav.NavigateTo("/");
+    }
 
     public void Dispose()
     {
-        Session.Changed -= OnSessionChanged;
-        Room.Changed -= OnSessionChanged;
-        Room.NavigateToGameRequested -= OnNavigateToGame;
+        Session.Changed -= OnStateChanged;
+        OnlineRoom.Changed -= OnStateChanged;
         if (_previewMounted)
         {
             _ = JS.InvokeVoidAsync("klineEngine3d.unmount");
         }
+        // Intentionally do NOT dispose/leave OnlineRoom so returning to / keeps the room alive!
     }
 }

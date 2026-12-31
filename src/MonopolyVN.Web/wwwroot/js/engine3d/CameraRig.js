@@ -175,39 +175,42 @@ export class CameraRig {
     _computeGoalForPreset(preset) {
         const s = this.boardSpan;
         const yaw = this.rotationQuarter * (Math.PI / 2);
+        const aspect = this.camera?.aspect || 1;
+        // Pull camera back automatically on portrait mobile screens so the entire board fits cleanly
+        const portraitBoost = aspect < 1 ? Math.min(1.78, 1.04 / Math.max(0.52, aspect)) : 1.0;
 
         if (preset === 'top') {
-            const dist = s * 1.38;
+            const dist = s * 1.38 * portraitBoost;
             this._goalTarget.set(0, 0, 0);
             this._goalPos.set(Math.sin(yaw) * 0.25, dist, Math.cos(yaw) * (s * 0.16));
             return;
         }
 
         if (preset === 'tilt') {
-            const dist = s * 1.08;
+            const dist = s * 1.08 * portraitBoost;
             const angle = yaw + Math.PI * 0.08;
             this._goalTarget.set(0, 0.8, 0);
-            this._goalPos.set(Math.sin(angle) * dist, s * 0.44, Math.cos(angle) * dist);
+            this._goalPos.set(Math.sin(angle) * dist, s * 0.44 * portraitBoost, Math.cos(angle) * dist);
             return;
         }
 
         if (preset === 'follow') {
-            const dist = Math.max(15, s * 0.48);
+            const dist = Math.max(15, s * 0.48) * Math.min(1.35, portraitBoost);
             const angle = yaw + Math.PI * 0.2;
             this._goalTarget.copy(this._followTarget);
             this._goalPos.set(
                 this._followTarget.x + Math.sin(angle) * dist,
-                s * 0.34,
+                s * 0.34 * Math.min(1.35, portraitBoost),
                 this._followTarget.z + Math.cos(angle) * dist
             );
             return;
         }
 
         // Default: 'iso' Stylized Saigon Diorama framing
-        const dist = s * 1.18;
+        const dist = s * 1.18 * portraitBoost;
         const angle = yaw + Math.PI * 0.22;
         this._goalTarget.set(0, 0.5, 0);
-        this._goalPos.set(Math.sin(angle) * dist, s * 0.78, Math.cos(angle) * dist);
+        this._goalPos.set(Math.sin(angle) * dist, s * 0.78 * portraitBoost, Math.cos(angle) * dist);
     }
 
     update(dt) {
