@@ -1,0 +1,552 @@
+@page "/game"
+@inject GameSessionService Session
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@implements IDisposable
+
+@if (Session.State is null)
+{
+    <div class="lobby-page" style="text-align:center;padding-top:90px;">
+        <h2>Chưa có ván đấu nào đang mở</h2>
+        <p style="color:var(--text-muted);">Hãy quay về sảnh chờ để tạo ván mới hoặc tiếp tục ván đã lưu.</p>
+        <div>
+            <button type="button" class="btn btn-primary" @onclick='() => Nav.NavigateTo("/")'>Về sảnh chờ</button>
+        </div>
+    </div>
+}
+else
+{
+    var state = Session.State;
+    var current = state.CurrentPlayer;
+    var canAct = !current.IsBot && (!Session.IsOnlineMode || Session.LocalPlayerId == current.Id);
+    var calloutIdx = _hoveredTileIndex >= 0 ? _hoveredTileIndex : _landingCalloutIndex;
+    var calloutTile = calloutIdx >= 0 && calloutIdx < state.Tiles.Count ? state.Tiles[calloutIdx] : null;
+
+    <div class="game-3d-root @(_chatCollapsed ? "chat-collapsed" : "")">
+        @* Full-Bleed 3D WebGL Diorama Viewport *@
+        <div id="kline3dViewport" class="viewport-3d"></div>
+
+        @* Top-Left Floating Cluster: Round/Bank + Compact Player Cards *@
+        <aside class="hud-left-stack">
+            <div class="hud-glass hud-meta-bar">
+                <span>Vòng <strong>@state.RoundNumber</strong>@(state.Config.MaxRounds > 0 ? $"/{state.Config.MaxRounds}" : "")</span>
+                @if (Session.TurnTimeLeft > 0)
+                {
+                    <span class="pill @(Session.TurnTimeLeft <= 10 ? "pill-warn" : "pill-gold")">@Session.TurnTimeLeft s</span>
+                }
+                <span class="hud-bank-text">
+                    NH: @(state.Config.UnlimitedBankMoney ? "Vô hạn" : $"{state.BankMoney:N0}K")
+                </span>
+            </div>
+
+            @if (Session.IsOnlineMode && !string.IsNullOrEmpty(Session.RoomCode))
+            {
+                <div class="hud-glass hud-room-pill">
+                    <span>Phòng</span>
+                    <strong style="color:var(--gold);letter-spacing:0.08em;">@Session.RoomCode</strong>
+                </div>
+            }
+
+            <div class="hud-player-list">
+                @foreach (var p in state.Players)
+                {
+                    var isTurn = p.Id == current.Id && state.Phase != TurnPhase.GameOver;
+                    var ownedProps = state.Properties.Values.Where(pr => pr.OwnerId == p.Id).OrderBy(pr => pr.TileIndex).ToList();
+                    var hasDelta = Session.PlayerMoneyDeltas.TryGetValue(p.Id, out var delta);
+                    <div class="hud-glass hud-player-card @(isTurn ? "active" : "") @(p.IsBankrupt ? "bankrupt" : "")"
+                         style="border-left-color:@p.ColorHex;">
+                        @if (hasDelta && delta is not null)
+                        {
+                            <div @key="delta.Token" class="player-money-delta @(delta.Amount >= 0 ? "pos" : "neg")">
+                                @(delta.Amount >= 0 ? $"+{delta.Amount:N0}K" : $"{delta.Amount:N0}K")
+                            </div>
+                        }
+                        <div class="hud-player-row">
+                            <CharacterAvatar SkinId="@p.SkinId" ColorHex="@p.ColorHex" Size="32" />
+                            <div class="hud-player-info">
+                                <div class="hud-player-name-line">
+                                    <span class="hud-player-name">@p.Name</span>
+                                    @if (p.IsBot) { <span class="pill">Bot</span> }
+                                </div>
+                                <div class="hud-player-money-line">
+                                    <strong class="@(p.Money < 0 ? "neg" : "")">@p.Money.ToString("N0")K</strong>
+                                    <button type="button" class="mini-link-btn" @onclick="() => _portfolioPlayerId = p.Id">
+                                        @ownedProps.Count đất
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        @if (p.InJail || p.DebtTurnsRemaining > 0 || p.GetOutOfJailCards.Count > 0 || p.BankDeposit > 0 || p.BankLoan > 0 || p.IsBankrupt || (state.Config.RequireFirstLapToBuy && p.LapsCompleted == 0 && !p.IsBankrupt))
+                        {
+                            <div class="player-card-meta">
+                                @if (state.Config.RequireFirstLapToBuy && p.LapsCompleted == 0 && !p.IsBankrupt)
+                                {
+                                    <span class="pill">Vòng 1</span>
+                                }
+                                @if (p.InJail) { <span class="pill pill-warn">Tù @p.JailTurns/@GameConfig.JailAmnestyTurn</span> }
+                                @if (p.BankDeposit > 0) { <span class="pill pill-green">Gửi @p.BankDeposit.ToString("N0")K</span> }
+                                @if (p.BankLoan > 0) { <span class="pill pill-warn">Vay @p.BankLoan.ToString("N0")K</span> }
+                                @if (p.DebtTurnsRemaining > 0) { <span class="pill pill-warn">Nợ @p.DebtTurnsRemaining lượt</span> }
+                                @if (p.GetOutOfJailCards.Count > 0) { <span class="pill pill-gold">@p.GetOutOfJailCards.Count Thẻ</span> }
+                                @if (p.IsBankrupt) { <span class="pill pill-warn">Rời cuộc</span> }
+                            </div>
+                        }
+                        @if (ownedProps.Count > 0)
+                        {
+                            <div class="prop-strip">
+                                @foreach (var op in ownedProps)
+                                {
+                                    var ot = state.Tiles[op.TileIndex];
+                                    var og = state.ColorGroups.FirstOrDefault(g => g.Id == ot.ColorGroupId);
+                                    var dotColor = og?.ColorHex ?? (ot.Type == TileType.Transport ? "#38bdf8" : "#eab308");
+                                    var suffix = op.Houses == 5 ? " (Khách sạn)" : op.Houses > 0 ? $" ({op.Houses} nhà)" : "";
+                                    <button type="button"
+                                            class="prop-chip-dot @(op.IsMortgaged ? "mortgaged" : "") @(op.Houses == 5 ? "has-hotel" : "")"
+                                            style="background:@dotColor;"
+                                            title="@(ot.Name + suffix)"
+                                            @onclick="() => _selectedTileIndex = op.TileIndex"></button>
+                                }
+                            </div>
+                        }
+                        @if (p.GetOutOfJailCards.Count > 0 && !p.IsBot && (!Session.IsOnlineMode || Session.LocalPlayerId == p.Id) && p.Id == current.Id)
+                        {
+                            <button type="button" class="btn btn-sm" style="margin-top:5px;width:100%;" @onclick="() => SellJailCard(p.Id)">
+                                Bán Thẻ Ra Tù (+500K)
+                            </button>
+                        }
+                        @if (Session.IsOnlineMode && Session.IsOnlineHost && p.IsDisconnected && !p.IsBot && !p.IsBankrupt)
+                        {
+                            <button type="button" class="btn btn-sm btn-danger" style="margin-top:5px;width:100%;" @onclick="() => AssignBotTakeover(p.Id)">
+                                Cho Bot chơi thay
+                            </button>
+                        }
+                    </div>
+                }
+            </div>
+        </aside>
+
+        @* Top-Right Floating Camera & Utility Cluster *@
+        <div class="hud-right-stack">
+            <div class="hud-glass hud-cam-bar">
+                <button type="button" class="tactile-chip @(_cameraView == "iso" ? "active" : "")" @onclick='() => SetView("iso")'>Iso</button>
+                <button type="button" class="tactile-chip @(_cameraView == "top" ? "active" : "")" @onclick='() => SetView("top")'>Trên cao</button>
+                <button type="button" class="tactile-chip @(_cameraView == "tilt" ? "active" : "")" @onclick='() => SetView("tilt")'>Gần</button>
+                <button type="button" class="tactile-chip @(_cameraView == "follow" ? "active" : "")" @onclick='() => SetView("follow")'>Theo dõi</button>
+                <button type="button" class="tactile-chip @(_cameraView == "fpv" ? "active" : "")" @onclick='() => SetView("fpv")'>Dạo phố</button>
+            </div>
+            <div class="hud-glass hud-util-bar">
+                <button type="button" class="tactile-chip" @onclick="RotateBoard" title="Xoay 90°">Xoay</button>
+                <button type="button" class="tactile-chip" @onclick="FitBoard" title="Vừa khung">Vừa khung</button>
+                <button type="button" class="tactile-chip @(Session.GraphicsQuality == "low" ? "active" : "")" @onclick="ToggleQuality" title="Chất lượng đồ họa 3D">
+                    @(Session.GraphicsQuality == "high" ? "3D: Cao" : "3D: Nhẹ")
+                </button>
+                <button type="button" class="tactile-chip @(!_chatCollapsed ? "active" : "")" @onclick="() => _chatCollapsed = !_chatCollapsed">
+                    Chat
+                </button>
+            </div>
+
+            @if (_cameraView == "fpv")
+            {
+                <div class="hud-glass hud-fpv-tip">
+                    <button type="button" class="tactile-chip @(_fpvFreeWalk ? "active" : "")" @onclick="ToggleFreeWalk">
+                        @(_fpvFreeWalk ? "Đang dạo (WASD)" : "Bật WASD")
+                    </button>
+                    <span>Kéo chuột xoay 360°</span>
+                </div>
+            }
+
+            @* Smart Tile Hover / Landing Callout *@
+            @if (calloutTile is not null)
+            {
+                var cProp = state.Properties.TryGetValue(calloutTile.Index, out var cp) ? cp : null;
+                var cOwner = cProp?.OwnerId is not null ? Session.Engine?.GetPlayer(cProp.OwnerId) : null;
+                var cGroup = state.ColorGroups.FirstOrDefault(g => g.Id == calloutTile.ColorGroupId);
+                <div class="hud-glass hud-tile-callout">
+                    @if (cGroup is not null)
+                    {
+                        <div class="callout-bar" style="background:@cGroup.ColorHex;"></div>
+                    }
+                    <div class="callout-title">@calloutTile.Name</div>
+                    <div class="callout-sub">
+                        @if (!string.IsNullOrEmpty(calloutTile.District))
+                        {
+                            <span>@calloutTile.District · </span>
+                        }
+                        @if (calloutTile.Price > 0)
+                        {
+                            <strong>@calloutTile.Price.ToString("N0")K</strong>
+                        }
+                    </div>
+                    @if (cOwner is not null)
+                    {
+                        <div class="callout-owner" style="color:@cOwner.ColorHex;">
+                            Chủ: @cOwner.Name
+                            @if (cProp?.Houses == 5) { <span> · Khách sạn</span> }
+                            else if (cProp?.Houses > 0) { <span> · @cProp.Houses nhà</span> }
+                            @if (cProp?.IsMortgaged == true) { <span style="color:var(--red);"> · Thế chấp</span> }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        @* Bottom-Center Floating Tactile Action Dock *@
+        <div class="hud-bottom-dock">
+            @if (state.Events.Count > 0)
+            {
+                var lastEv = state.Events[^1];
+                <div class="hud-event-ticker">@lastEv.Message</div>
+            }
+
+            <div class="hud-glass hud-dock-inner">
+                <div class="hud-turn-chip">
+                    <CharacterAvatar SkinId="@current.SkinId" ColorHex="@current.ColorHex" Size="28" />
+                    <div>
+                        <div class="hud-turn-label">Lượt</div>
+                        <strong style="color:@current.ColorHex;">@current.Name</strong>
+                    </div>
+                    <div class="hud-dice-mini">
+                        <span>@Session.DisplayDie1</span>
+                        <span>@Session.DisplayDie2</span>
+                    </div>
+                </div>
+
+                <div class="hud-dock-actions">
+                    @if (canAct && state.Phase == TurnPhase.WaitingForRoll)
+                    {
+                        @if (current.InJail && current.GetOutOfJailCards.Count > 0)
+                        {
+                            <button type="button" class="tactile-btn" @onclick="UseJailCard">Dùng Thẻ Ra Tù</button>
+                        }
+                        <button type="button" class="tactile-btn primary" disabled="@Session.IsRollingAnim" @onclick="() => Session.RollBothWithAnimAsync()">
+                            <UiIcon Name="dice" /> Tung 2 viên
+                        </button>
+                        <button type="button" class="tactile-btn" disabled="@Session.IsRollingAnim" @onclick="() => Session.RollFirstWithAnimAsync()">
+                            Từng viên
+                        </button>
+                    }
+                    else if (canAct && state.Phase == TurnPhase.WaitingForSecondDie)
+                    {
+                        <button type="button" class="tactile-btn primary" disabled="@Session.IsRollingAnim" @onclick="() => Session.RollSecondWithAnimAsync()">
+                            <UiIcon Name="dice" /> Tung viên 2
+                        </button>
+                    }
+                    else if (canAct && !Session.IsTurnVisualBusy && state.Phase == TurnPhase.AwaitingBuyDecision && state.PendingBuyTileIndex >= 0)
+                    {
+                        var buyTile = state.Tiles[state.PendingBuyTileIndex];
+                        var canAfford = current.Money >= buyTile.Price;
+                        var canQuickInsure = Session.Engine!.CanBuyOrExtendLandInsurance(current.Id, buyTile.Index, 1, out _);
+                        var quickInsCost = Session.Engine.GetLandInsuranceCost(buyTile.Index, 1);
+                        if (!canAfford)
+                        {
+                            <span class="debt-hint">Thiếu @((buyTile.Price - current.Money).ToString("N0"))K</span>
+                        }
+                        <button type="button" class="tactile-btn primary" disabled="@(!canAfford)" @onclick="BuyProperty">
+                            Mua @buyTile.Name (@buyTile.Price.ToString("N0")K)
+                        </button>
+                        @if (canQuickInsure)
+                        {
+                            <button type="button" class="tactile-btn" @onclick="() => QuickInsure(buyTile.Index)">
+                                Bảo hiểm (-@quickInsCost.ToString("N0")K)
+                            </button>
+                        }
+                        @if (state.Config.EnableAuction)
+                        {
+                            <button type="button" class="tactile-btn" @onclick="DeclineProperty">Đấu giá</button>
+                        }
+                        else
+                        {
+                            <button type="button" class="tactile-btn danger" @onclick="SkipProperty">Bỏ qua</button>
+                        }
+                    }
+                    else if (canAct && state.Phase == TurnPhase.ResolvingDebt)
+                    {
+                        <span class="debt-hint">Cần bán nhà / thế chấp để thoát nợ</span>
+                        <button type="button" class="tactile-btn danger" @onclick="Bankrupt">Phá sản</button>
+                    }
+                    else if (canAct && !Session.IsTurnVisualBusy && state.Phase == TurnPhase.TurnEndReady)
+                    {
+                        @if (Session.Engine!.CanTakeBonusDoubleRoll)
+                        {
+                            <button type="button" class="tactile-btn primary" @onclick="() => Session.RollBothWithAnimAsync()">
+                                <UiIcon Name="dice" /> Tung thêm (Đôi @current.ConsecutiveDoubles/3)
+                            </button>
+                        }
+                        else
+                        {
+                            <button type="button" class="tactile-btn primary" @onclick="EndTurn">Kết thúc lượt</button>
+                        }
+                    }
+
+                    <span class="dock-sep"></span>
+                    <button type="button" class="tactile-btn subtle" @onclick="() => _showBankModal = true" disabled="@(state.Phase == TurnPhase.GameOver || !canAct)">Ngân hàng</button>
+                    <button type="button" class="tactile-btn subtle" @onclick="OpenTrade" disabled="@(state.Phase == TurnPhase.GameOver || !canAct)">Giao dịch</button>
+                    <button type="button" class="tactile-btn subtle" @onclick="SaveNow">Lưu</button>
+                    <button type="button" class="tactile-btn subtle danger" disabled="@(state.Phase == TurnPhase.GameOver || !canAct)" @onclick="() => _showSurrenderConfirm = true">Đầu hàng</button>
+                </div>
+            </div>
+        </div>
+
+        @* Slide-over Chat Drawer *@
+        @if (!_chatCollapsed)
+        {
+            <div class="hud-chat-drawer">
+                <ChatPanel OnCollapse="() => _chatCollapsed = true" />
+            </div>
+        }
+    </div>
+
+    @if (Session.ActiveBanner is { } banner)
+    {
+        <div @key="banner.Token" class="event-banner kind-@banner.Kind">
+            <div class="event-banner-title">@banner.Title</div>
+            @if (!string.IsNullOrEmpty(banner.Subtitle))
+            {
+                <div class="event-banner-sub">@banner.Subtitle</div>
+            }
+        </div>
+        @if (banner.Kind == "jail")
+        {
+            <div @key="@($"bars_{banner.Token}")" class="jail-bars-overlay">
+                <span></span><span></span><span></span><span></span><span></span><span></span>
+            </div>
+        }
+    }
+
+    @if (_selectedTileIndex >= 0)
+    {
+        <PropertyDetailModal TileIndex="_selectedTileIndex" OnClose="() => _selectedTileIndex = -1" />
+    }
+    @if (!string.IsNullOrEmpty(_portfolioPlayerId))
+    {
+        <PortfolioModal PlayerId="@_portfolioPlayerId" OnInspectTile="idx => { _portfolioPlayerId = null; _selectedTileIndex = idx; }" OnClose="() => _portfolioPlayerId = null" />
+    }
+    @if (_showSurrenderConfirm)
+    {
+        <div class="modal-backdrop" @onclick="() => _showSurrenderConfirm = false">
+            <div class="modal-box" style="max-width:390px;" @onclick:stopPropagation="true">
+                <div class="modal-header">
+                    <h2>Xác nhận đầu hàng</h2>
+                    <button type="button" class="btn btn-icon btn-sm" @onclick="() => _showSurrenderConfirm = false"><UiIcon Name="close" /></button>
+                </div>
+                <p style="font-size:0.88rem;color:var(--text-muted);margin:0;">
+                    Bạn chắc chắn muốn đầu hàng? Toàn bộ đất, nhà và Thẻ Ra Tù sẽ được trả lại về Ngân hàng để các người chơi còn lại tiếp tục.
+                </p>
+                <div class="modal-footer">
+                    <button type="button" class="btn" @onclick="() => _showSurrenderConfirm = false">Ở lại chơi tiếp</button>
+                    <button type="button" class="btn btn-danger" @onclick="ConfirmSurrender">Xác nhận đầu hàng</button>
+                </div>
+            </div>
+        </div>
+    }
+    @if (state.Phase == TurnPhase.InAuction && !Session.IsTurnVisualBusy)
+    {
+        <AuctionModal />
+    }
+    @if (_showBankModal || state.PendingLoanRequest is not null)
+    {
+        <BankModal OnClose="() => _showBankModal = false" />
+    }
+    @if (_showTradeModal || state.PendingTrade is not null)
+    {
+        <TradeModal DefaultRequestBailout="_openTradeAsBailRequest" OnClose="CloseTradeModal" />
+    }
+    @if (state.Phase == TurnPhase.AwaitingCardAck && Session.IsCardRevealReady)
+    {
+        <CardModal />
+    }
+    @if (state.Phase == TurnPhase.GameOver)
+    {
+        <GameOverModal />
+    }
+}
+
+@code {
+    private DotNetObjectReference<GameBoard>? _dotNetRef;
+    private bool _engineMounted;
+    private string _cameraView = "iso";
+    private bool _fpvFreeWalk;
+    private bool _chatCollapsed = true;
+    private int _selectedTileIndex = -1;
+    private int _hoveredTileIndex = -1;
+    private int _landingCalloutIndex = -1;
+    private int _lastLandedTokenSeen = -1;
+    private string? _portfolioPlayerId;
+    private bool _showSurrenderConfirm;
+    private bool _showTradeModal;
+    private bool _openTradeAsBailRequest;
+    private bool _showBankModal;
+
+    protected override void OnInitialized() => Session.Changed += OnSessionChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Session.State is null) return;
+        var state = Session.State;
+
+        if (!_engineMounted)
+        {
+            _dotNetRef ??= DotNetObjectReference.Create(this);
+            var snapshot = BuildEngineSnapshot(state);
+            try
+            {
+                _engineMounted = await JS.InvokeAsync<bool>("klineEngine3d.mount", "kline3dViewport", snapshot, new
+                {
+                    theme = Session.IsDarkTheme ? "dark" : "light",
+                    quality = Session.GraphicsQuality,
+                    preset = _cameraView,
+                    autoOrbit = false,
+                    dotNetRef = _dotNetRef
+                });
+            }
+            catch { }
+        }
+        else
+        {
+            var snapshot = BuildEngineSnapshot(state);
+            try { await JS.InvokeVoidAsync("klineEngine3d.syncState", snapshot, true); } catch { }
+
+            if (state.Phase == TurnPhase.WaitingForSecondDie)
+            {
+                var targets = Session.Engine!.GetPotentialTargets(state.CurrentPlayer.Id, state.Die1).ToArray();
+                try { await JS.InvokeVoidAsync("klineEngine3d.setPotentialTargets", targets); } catch { }
+            }
+            else
+            {
+                try { await JS.InvokeVoidAsync("klineEngine3d.setPotentialTargets", Array.Empty<int>()); } catch { }
+            }
+        }
+
+        if (Session.LastLandedToken != _lastLandedTokenSeen && Session.LastLandedTileIndex >= 0)
+        {
+            _lastLandedTokenSeen = Session.LastLandedToken;
+            _landingCalloutIndex = Session.LastLandedTileIndex;
+        }
+    }
+
+    private object BuildEngineSnapshot(GameState state)
+    {
+        return new
+        {
+            boardShape = state.Config.BoardShape.ToString(),
+            boardSideLength = state.BoardSideLength,
+            boardWidthUnits = state.BoardWidthUnits,
+            boardHeightUnits = state.BoardHeightUnits,
+            centerBoxWidth = state.CenterBoxWidth,
+            centerBoxHeight = state.CenterBoxHeight,
+            tiles = state.Tiles.Select(t =>
+            {
+                var prop = state.Properties.TryGetValue(t.Index, out var pr) ? pr : null;
+                var owner = prop?.OwnerId is not null ? Session.Engine?.GetPlayer(prop.OwnerId) : null;
+                var group = state.ColorGroups.FirstOrDefault(g => g.Id == t.ColorGroupId);
+                return new
+                {
+                    index = t.Index,
+                    name = t.Name,
+                    type = t.Type.ToString(),
+                    price = t.Price,
+                    taxAmount = t.TaxAmount,
+                    district = t.District,
+                    landmarkKey = t.LandmarkKey,
+                    groupColor = group?.ColorHex ?? "",
+                    houses = prop?.Houses ?? 0,
+                    ownerColor = owner?.ColorHex ?? "",
+                    isMortgaged = prop?.IsMortgaged ?? false,
+                    layoutX = t.LayoutX,
+                    layoutY = t.LayoutY,
+                    facingAngle = t.FacingAngle
+                };
+            }).ToArray(),
+            players = state.Players.Select(p => new
+            {
+                id = p.Id,
+                name = p.Name,
+                skinId = p.SkinId,
+                colorHex = p.ColorHex,
+                position = Session.GetDisplayPosition(p),
+                isBankrupt = p.IsBankrupt
+            }).ToArray()
+        };
+    }
+
+    [JSInvokable]
+    public void OnTileHovered(int tileIndex)
+    {
+        _hoveredTileIndex = tileIndex;
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void OnTileClicked(int tileIndex)
+    {
+        if (Session.State is null || tileIndex < 0 || tileIndex >= Session.State.Tiles.Count) return;
+        _selectedTileIndex = tileIndex;
+        StateHasChanged();
+    }
+
+    private async Task SetView(string view)
+    {
+        _cameraView = view;
+        _fpvFreeWalk = false;
+        try
+        {
+            await JS.InvokeVoidAsync("klineEngine3d.setCameraPreset", view, false);
+            await JS.InvokeVoidAsync("klineEngine3d.setFreeWalk", false);
+        }
+        catch { }
+    }
+
+    private async Task ToggleFreeWalk()
+    {
+        _fpvFreeWalk = !_fpvFreeWalk;
+        try { await JS.InvokeVoidAsync("klineEngine3d.setFreeWalk", _fpvFreeWalk); } catch { }
+    }
+
+    private async Task RotateBoard()
+    {
+        try { await JS.InvokeVoidAsync("klineEngine3d.rotateBoard90"); } catch { }
+    }
+
+    private async Task FitBoard()
+    {
+        try { await JS.InvokeVoidAsync("klineEngine3d.fitBoard"); } catch { }
+    }
+
+    private Task ToggleQuality() => Session.ToggleQualityAsync();
+
+    private Task AssignBotTakeover(string playerId) => Session.PlayActionAsync(() =>
+    {
+        var p = Session.Engine?.GetPlayer(playerId);
+        if (p is not null) { p.IsBot = true; p.IsDisconnected = false; }
+        return Task.CompletedTask;
+    });
+
+    private void OnSessionChanged() => InvokeAsync(StateHasChanged);
+
+    private Task UseJailCard() => Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.UseJailCard, ActorPlayerId = Session.State!.CurrentPlayer.Id });
+    private Task SellJailCard(string id) => Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.SellJailCard, ActorPlayerId = id });
+    private Task BuyProperty() => Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.BuyProperty, ActorPlayerId = Session.State!.CurrentPlayer.Id });
+    private Task DeclineProperty() => Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.DeclineProperty, ActorPlayerId = Session.State!.CurrentPlayer.Id });
+    private Task SkipProperty() => Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.SkipProperty, ActorPlayerId = Session.State!.CurrentPlayer.Id });
+    private Task QuickInsure(int tileIndex) => Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.BuyLandInsurance, ActorPlayerId = Session.State!.CurrentPlayer.Id, TileIndex = tileIndex, Amount = 1 });
+    private async Task ConfirmSurrender()
+    {
+        _showSurrenderConfirm = false;
+        await Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.Surrender, ActorPlayerId = Session.State!.CurrentPlayer.Id });
+    }
+    private Task Bankrupt() => Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.DeclareBankruptcy, ActorPlayerId = Session.State!.CurrentPlayer.Id });
+    private Task EndTurn() => Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.EndTurn, ActorPlayerId = Session.State!.CurrentPlayer.Id });
+    private void OpenTrade() { _openTradeAsBailRequest = false; _showTradeModal = true; }
+    private void CloseTradeModal() { _showTradeModal = false; _openTradeAsBailRequest = false; }
+    private async Task SaveNow() => await Session.SaveCurrentGameAsync();
+
+    public void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+        if (_engineMounted)
+        {
+            _ = JS.InvokeVoidAsync("klineEngine3d.unmount");
+        }
+        _dotNetRef?.Dispose();
+    }
+}

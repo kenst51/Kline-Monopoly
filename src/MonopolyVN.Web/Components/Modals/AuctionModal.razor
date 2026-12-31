@@ -1,0 +1,112 @@
+@inject GameSessionService Session
+@implements IDisposable
+
+@if (Session.State?.Auction is { } auction)
+{
+    var state = Session.State;
+    var tile = state.Tiles[auction.TileIndex];
+    var bidder = Session.Engine?.GetPlayer(auction.CurrentBidderId);
+    var highest = Session.Engine?.GetPlayer(auction.HighestBidderId);
+    var minBid = auction.HighestBidderId is null ? 100 : auction.HighestBid + 100;
+    var canAct = bidder is not null && !bidder.IsBot && (!Session.IsOnlineMode || Session.LocalPlayerId == bidder.Id);
+    var auctionLog = state.Events
+        .Where(e => e.TileIndex == auction.TileIndex && (e.Type is GameEventType.AuctionStarted or GameEventType.Info))
+        .TakeLast(5)
+        .ToList();
+
+    <div class="modal-backdrop">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2>Đấu giá: @tile.Name</h2>
+                <span class="pill pill-gold">Giá gốc @tile.Price.ToString("N0")K</span>
+            </div>
+
+            <div style="height:76px;border-radius:10px;overflow:hidden;border:1px solid var(--border);margin-bottom:10px;">
+                <TileSceneryArt Tile="tile" Houses="0" />
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:10px;">
+                <div>
+                    <div style="font-size:0.74rem;color:var(--text-muted);">Giá cao nhất hiện tại</div>
+                    <div style="font-size:1.3rem;font-weight:800;color:var(--gold);">@auction.HighestBid.ToString("N0")K</div>
+                </div>
+                <div style="text-align:right;font-size:0.84rem;">
+                    @if (highest is not null)
+                    {
+                        <span>Dẫn đầu: <strong>@highest.Name</strong></span>
+                    }
+                    else
+                    {
+                        <span style="color:var(--text-muted);">Chưa có ai trả giá</span>
+                    }
+                </div>
+            </div>
+
+            <div class="auction-participants">
+                @foreach (var id in auction.EligiblePlayerIds)
+                {
+                    var p = Session.Engine?.GetPlayer(id);
+                    if (p is null) continue;
+                    var isCurrent = id == auction.CurrentBidderId;
+                    var isPassed = auction.PassedPlayerIds.Contains(id);
+                    var isLead = id == auction.HighestBidderId;
+                    <div class="auction-chip @(isCurrent ? "current" : "") @(isPassed ? "passed" : "") @(isLead ? "lead" : "")">
+                        <CharacterAvatar SkinId="@p.SkinId" ColorHex="@p.ColorHex" Size="22" />
+                        <span>@p.Name</span>
+                        @if (isPassed)
+                        {
+                            <small>Bỏ</small>
+                        }
+                        else if (isLead)
+                        {
+                            <small style="color:var(--gold);">Dẫn đầu</small>
+                        }
+                        else if (isCurrent)
+                        {
+                            <small style="color:var(--blue);">Đang trả</small>
+                        }
+                    </div>
+                }
+            </div>
+
+            @if (auctionLog.Count > 0)
+            {
+                <div class="auction-log">
+                    @foreach (var ev in auctionLog)
+                    {
+                        <div>@ev.Message</div>
+                    }
+                </div>
+            }
+
+            <div class="modal-footer" style="justify-content:center;">
+                @if (canAct && bidder is not null)
+                {
+                    <button type="button" class="btn btn-primary" disabled="@(bidder.Money < minBid)" @onclick="() => Bid(bidder.Id, minBid)">
+                        Trả @minBid.ToString("N0")K
+                    </button>
+                    <button type="button" class="btn" disabled="@(bidder.Money < minBid + 400)" @onclick="() => Bid(bidder.Id, minBid + 400)">
+                        Trả @((minBid + 400).ToString("N0"))K
+                    </button>
+                    <button type="button" class="btn btn-danger" @onclick="() => Pass(bidder.Id)">Bỏ lượt</button>
+                }
+                else
+                {
+                    <span style="font-size:0.84rem;color:var(--text-muted);">Đang chờ @(bidder?.Name ?? "người chơi") trả giá...</span>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    protected override void OnInitialized() => Session.Changed += OnSessionChanged;
+    private void OnSessionChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+
+    private Task Bid(string playerId, int amount)
+        => Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.PlaceAuctionBid, ActorPlayerId = playerId, Amount = amount });
+
+    private Task Pass(string playerId)
+        => Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.PassAuction, ActorPlayerId = playerId });
+}

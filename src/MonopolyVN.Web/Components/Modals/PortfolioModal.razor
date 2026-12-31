@@ -1,0 +1,146 @@
+@inject GameSessionService Session
+@implements IDisposable
+
+@if (Player is not null)
+{
+    var state = Session.State!;
+    var owned = state.Properties.Values
+        .Where(p => p.OwnerId == Player.Id)
+        .Select(p => (Prop: p, Tile: state.Tiles[p.TileIndex]))
+        .OrderBy(x => x.Tile.Type)
+        .ThenBy(x => x.Tile.ColorGroupId)
+        .ThenBy(x => x.Tile.Index)
+        .ToList();
+    var canManage = !Player.IsBot && Player.Id == state.CurrentPlayer.Id && (!Session.IsOnlineMode || Session.LocalPlayerId == Player.Id);
+
+    <div class="modal-backdrop" @onclick="OnClose">
+        <div class="modal-box wide" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <div style="display:flex;align-items:center;gap:10px;">
+                    <CharacterAvatar SkinId="@Player.SkinId" ColorHex="@Player.ColorHex" Size="38" />
+                    <div>
+                        <h2 style="margin:0;">Tài sản của @Player.Name</h2>
+                        <div style="font-size:0.78rem;color:var(--text-muted);">
+                            Tiền mặt: <strong>@Player.Money.ToString("N0")K</strong> ·
+                            Thẻ Ra Tù: <strong>@Player.GetOutOfJailCards.Count</strong> ·
+                            Tổng tài sản: <strong style="color:var(--gold);">@Session.Engine!.CalculateNetWorth(Player.Id).ToString("N0")K</strong>
+                        </div>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-icon btn-sm" @onclick="OnClose"><UiIcon Name="close" /></button>
+            </div>
+
+            @if (owned.Count == 0)
+            {
+                <div style="text-align:center;padding:24px;color:var(--text-muted);font-size:0.88rem;">
+                    Chưa sở hữu bất động sản nào.
+                </div>
+            }
+            else
+            {
+                <div style="max-height:56vh;overflow-y:auto;">
+                    <table class="rent-table">
+                        <thead>
+                            <tr>
+                                <th>Địa danh</th>
+                                <th>Trạng thái</th>
+                                <th>Tiền thuê</th>
+                                <th style="text-align:right;">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in owned)
+                            {
+                                var group = state.ColorGroups.FirstOrDefault(g => g.Id == item.Tile.ColorGroupId);
+                                var rent = Session.Engine!.CalculateRent(item.Tile.Index, state.LastDiceTotal);
+                                <tr>
+                                    <td>
+                                        <span style="display:inline-flex;align-items:center;gap:7px;">
+                                            <span style="width:10px;height:10px;border-radius:3px;background:@(group?.ColorHex ?? (item.Tile.Type == TileType.Transport ? "#38bdf8" : "#eab308"));flex-shrink:0;"></span>
+                                            <span><strong>@item.Tile.Name</strong> <small style="color:var(--text-muted);">(@item.Tile.District)</small></span>
+                                        </span>
+                                    </td>
+                                    <td>
+                                        @if (item.Prop.IsMortgaged)
+                                        {
+                                            <span class="pill pill-warn">Thế chấp</span>
+                                        }
+                                        else if (item.Prop.Houses == 5)
+                                        {
+                                            <span class="pill pill-gold">Khách sạn</span>
+                                        }
+                                        else if (item.Prop.Houses > 0)
+                                        {
+                                            <span class="pill pill-green">@item.Prop.Houses nhà</span>
+                                        }
+                                        else if (item.Tile.ColorGroupId is not null && Session.Engine.OwnsFullColorGroup(Player.Id, item.Tile.ColorGroupId))
+                                        {
+                                            <span class="pill pill-gold">Đủ bộ</span>
+                                        }
+                                        else
+                                        {
+                                            <span style="font-size:0.76rem;color:var(--text-muted);">Đất trống</span>
+                                        }
+                                    </td>
+                                    <td>@(item.Prop.IsMortgaged ? "0K" : item.Tile.Type == TileType.Utility ? $"{rent}K*" : $"{rent:N0}K")</td>
+                                    <td style="text-align:right;">
+                                        <div style="display:inline-flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
+                                            @if (canManage)
+                                            {
+                                                @if (Session.Engine.CanBuildHouse(Player.Id, item.Tile.Index))
+                                                {
+                                                    <button type="button" class="btn btn-sm btn-primary" @onclick="() => Build(item.Tile.Index)">
+                                                        @(item.Prop.Houses == 4 ? "KS" : "+Nhà")
+                                                    </button>
+                                                }
+                                                @if (Session.Engine.CanSellHouse(Player.Id, item.Tile.Index))
+                                                {
+                                                    <button type="button" class="btn btn-sm" @onclick="() => Sell(item.Tile.Index)">-Nhà</button>
+                                                }
+                                                @if (Session.Engine.CanMortgage(Player.Id, item.Tile.Index))
+                                                {
+                                                    <button type="button" class="btn btn-sm btn-danger" @onclick="() => Mortgage(item.Tile.Index)">TC</button>
+                                                }
+                                                @if (item.Prop.IsMortgaged && Player.Money >= item.Tile.UnmortgageCost)
+                                                {
+                                                    <button type="button" class="btn btn-sm" @onclick="() => Unmortgage(item.Tile.Index)">Chuộc</button>
+                                                }
+                                            }
+                                            <button type="button" class="btn btn-sm" @onclick="() => OnInspectTile.InvokeAsync(item.Tile.Index)">Chi tiết</button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+            <div class="modal-footer">
+                @if (canManage && Player.GetOutOfJailCards.Count > 0)
+                {
+                    <button type="button" class="btn" @onclick="SellJailCard">Bán Thẻ Ra Tù (+500K)</button>
+                }
+                <button type="button" class="btn btn-primary" @onclick="OnClose">Đóng</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public string PlayerId { get; set; } = string.Empty;
+    [Parameter] public EventCallback<int> OnInspectTile { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    protected override void OnInitialized() => Session.Changed += OnSessionChanged;
+    private void OnSessionChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+
+    private PlayerState? Player => Session.Engine?.GetPlayer(PlayerId);
+
+    private Task Build(int idx) => Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.BuildHouse, ActorPlayerId = PlayerId, TileIndex = idx });
+    private Task Sell(int idx) => Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.SellHouse, ActorPlayerId = PlayerId, TileIndex = idx });
+    private Task Mortgage(int idx) => Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.MortgageProperty, ActorPlayerId = PlayerId, TileIndex = idx });
+    private Task Unmortgage(int idx) => Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.UnmortgageProperty, ActorPlayerId = PlayerId, TileIndex = idx });
+    private Task SellJailCard() => Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.SellJailCard, ActorPlayerId = PlayerId });
+}

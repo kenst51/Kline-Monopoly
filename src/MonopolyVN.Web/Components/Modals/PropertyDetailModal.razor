@@ -1,0 +1,179 @@
+@inject GameSessionService Session
+@implements IDisposable
+
+@if (Tile is not null && Prop is not null)
+{
+    var group = State.ColorGroups.FirstOrDefault(g => g.Id == Tile.ColorGroupId);
+    var owner = Session.Engine?.GetPlayer(Prop.OwnerId);
+    var actor = State.CurrentPlayer;
+
+    <div class="modal-backdrop" @onclick="OnClose">
+        <div class="modal-box title-deed-modal" @onclick:stopPropagation="true">
+            @if (group is not null)
+            {
+                <div class="title-deed-banner" style="background:@group.ColorHex;">
+                    <span>SỔ ĐỎ ĐỊA DANH</span>
+                    <span>@Tile.District</span>
+                </div>
+            }
+            <div class="modal-header">
+                <div>
+                    <h2>@Tile.Name</h2>
+                    <div style="font-size:0.8rem;color:var(--text-muted);">@Tile.District — Giá: @Tile.Price.ToString("N0")K</div>
+                </div>
+                <button type="button" class="btn btn-icon btn-sm" @onclick="OnClose"><UiIcon Name="close" /></button>
+            </div>
+
+            <div style="height:92px;border-radius:10px;overflow:hidden;border:1px solid var(--border);margin-bottom:10px;">
+                <TileSceneryArt Tile="Tile" Houses="Prop.Houses" OwnerColor="@owner?.ColorHex" />
+            </div>
+
+            @if (owner is not null)
+            {
+                <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:0.84rem;">
+                    <CharacterAvatar SkinId="@owner.SkinId" ColorHex="@owner.ColorHex" Size="26" />
+                    <span>Chủ sở hữu: <strong>@owner.Name</strong></span>
+                    @if (Prop.IsMortgaged)
+                    {
+                        <span class="pill pill-warn">Đang thế chấp</span>
+                    }
+                    else if (Prop.Houses == 5)
+                    {
+                        <span class="pill pill-gold">Khách sạn</span>
+                    }
+                    else if (Prop.Houses > 0)
+                    {
+                        <span class="pill pill-green">@Prop.Houses nhà</span>
+                    }
+                </div>
+            }
+
+            @if (Tile.Type == TileType.Property && Tile.Rents.Length >= 6)
+            {
+                <table class="rent-table">
+                    <thead><tr><th>Cấp độ</th><th>Tiền thuê</th></tr></thead>
+                    <tbody>
+                        <tr class="@(Prop.Houses == 0 ? "current-tier" : "")"><td>Đất trống (x2 nếu đủ bộ)</td><td>@Tile.Rents[0].ToString("N0")K</td></tr>
+                        <tr class="@(Prop.Houses == 1 ? "current-tier" : "")"><td>1 nhà</td><td>@Tile.Rents[1].ToString("N0")K</td></tr>
+                        <tr class="@(Prop.Houses == 2 ? "current-tier" : "")"><td>2 nhà</td><td>@Tile.Rents[2].ToString("N0")K</td></tr>
+                        <tr class="@(Prop.Houses == 3 ? "current-tier" : "")"><td>3 nhà</td><td>@Tile.Rents[3].ToString("N0")K</td></tr>
+                        <tr class="@(Prop.Houses == 4 ? "current-tier" : "")"><td>4 nhà</td><td>@Tile.Rents[4].ToString("N0")K</td></tr>
+                        <tr class="@(Prop.Houses == 5 ? "current-tier" : "")"><td>Khách sạn</td><td>@Tile.Rents[5].ToString("N0")K</td></tr>
+                    </tbody>
+                </table>
+                <div style="font-size:0.78rem;color:var(--text-muted);margin-top:8px;">
+                    Giá xây: @Tile.HouseCost.ToString("N0")K/cấp · Thế chấp: @Tile.MortgageValue.ToString("N0")K · Chuộc lại: @Tile.UnmortgageCost.ToString("N0")K
+                </div>
+            }
+            else if (Tile.Type == TileType.Transport)
+            {
+                <table class="rent-table">
+                    <tbody>
+                        <tr><td>Sở hữu 1 trạm</td><td>250K</td></tr>
+                        <tr><td>Sở hữu 2 trạm</td><td>500K</td></tr>
+                        <tr><td>Sở hữu 3 trạm</td><td>1.000K</td></tr>
+                        <tr><td>Sở hữu 4 trạm</td><td>2.000K</td></tr>
+                    </tbody>
+                </table>
+            }
+            else if (Tile.Type == TileType.Utility)
+            {
+                <p style="font-size:0.84rem;color:var(--text-muted);margin:6px 0;">
+                    Sở hữu 1 công ty: 40K × tổng 2 xúc xắc. Sở hữu cả 2 công ty: 100K × tổng 2 xúc xắc.
+                </p>
+            }
+
+            @if (owner is null)
+            {
+                var insurer = Prop.IsInsured ? Session.Engine?.GetPlayer(Prop.InsuredByPlayerId) : null;
+                var canInsure1 = !actor.IsBot && CanLocalControl(actor.Id) && Session.Engine!.CanBuyOrExtendLandInsurance(actor.Id, Tile.Index, 1, out _);
+                Session.Engine!.CanBuyOrExtendLandInsurance(actor.Id, Tile.Index, 1, out var insReason);
+                var isMine = Prop.IsInsured && Prop.InsuredByPlayerId == actor.Id;
+                var remainMins = Prop.IsInsured ? (int)Math.Ceiling(Prop.InsuranceSecondsRemaining / 60.0) : 0;
+
+                <div style="margin-top:10px;padding:9px;border-radius:9px;border:1px solid var(--border);background:var(--bg-elevated);font-size:0.8rem;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;">
+                        <strong>Bảo hiểm đất (giữ chỗ)</strong>
+                        @if (Prop.IsInsured)
+                        {
+                            <span class="pill pill-gold">@(insurer?.Name ?? "Người chơi") · @MonopolyEngine.FormatRemainingTime(Prop.InsuranceSecondsRemaining)</span>
+                        }
+                        else
+                        {
+                            <span style="color:var(--text-muted);">Chưa bảo hiểm</span>
+                        }
+                    </div>
+                    @if (!actor.IsBot && CanLocalControl(actor.Id) && (!Prop.IsInsured || isMine))
+                    {
+                        <div style="display:flex;flex-wrap:wrap;gap:5px;">
+                            @for (var m = 1; m <= (isMine ? GameConfig.MaxLandInsuranceMinutes - remainMins : 3); m++)
+                            {
+                                var mins = m;
+                                var cost = Session.Engine!.GetLandInsuranceCost(Tile.Index, mins);
+                                var ok = Session.Engine.CanBuyOrExtendLandInsurance(actor.Id, Tile.Index, mins, out _);
+                                <button type="button" class="btn btn-sm @(mins == 1 ? "btn-primary" : "")" disabled="@(!ok)" @onclick="() => BuyInsurance(mins)">
+                                    @(isMine ? $"+{mins} phút" : $"{mins} phút") (-@cost.ToString("N0")K)
+                                </button>
+                            }
+                        </div>
+                        @if (!canInsure1 && !string.IsNullOrEmpty(insReason))
+                        {
+                            <div style="color:var(--text-muted);font-size:0.74rem;margin-top:5px;">@insReason</div>
+                        }
+                    }
+                    else if (Prop.IsInsured && !isMine)
+                    {
+                        <div style="color:var(--text-muted);font-size:0.76rem;">Ô đất đang bị khóa quyền mua cho đến khi hết thời gian bảo hiểm.</div>
+                    }
+                </div>
+            }
+
+            <div class="modal-footer">
+                @if (owner is not null && owner.Id == actor.Id && !actor.IsBot && CanLocalControl(actor.Id))
+                {
+                    @if (Session.Engine!.CanBuildHouse(actor.Id, Tile.Index))
+                    {
+                        <button type="button" class="btn btn-primary" @onclick="Build">
+                            @(Prop.Houses == 4 ? "Nâng khách sạn" : "Xây nhà") (-@Tile.HouseCost.ToString("N0")K)
+                        </button>
+                    }
+                    @if (Session.Engine.CanSellHouse(actor.Id, Tile.Index))
+                    {
+                        <button type="button" class="btn" @onclick="Sell">Bán nhà (+@(Tile.HouseCost / 2)K)</button>
+                    }
+                    @if (Session.Engine.CanMortgage(actor.Id, Tile.Index))
+                    {
+                        <button type="button" class="btn btn-danger" @onclick="Mortgage">Thế chấp (+@Tile.MortgageValue.ToString("N0")K)</button>
+                    }
+                    @if (Prop.IsMortgaged && actor.Money >= Tile.UnmortgageCost)
+                    {
+                        <button type="button" class="btn" @onclick="Unmortgage">Chuộc lại (-@Tile.UnmortgageCost.ToString("N0")K)</button>
+                    }
+                }
+                <button type="button" class="btn" @onclick="OnClose">Đóng</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int TileIndex { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    protected override void OnInitialized() => Session.Changed += OnSessionChanged;
+    private void OnSessionChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+
+    private GameState State => Session.State!;
+    private BoardTile? Tile => TileIndex >= 0 && TileIndex < State.Tiles.Count ? State.Tiles[TileIndex] : null;
+    private PropertyState? Prop => Tile is not null && State.Properties.TryGetValue(Tile.Index, out var p) ? p : null;
+
+    private bool CanLocalControl(string playerId)
+        => !Session.IsOnlineMode || Session.LocalPlayerId == playerId;
+
+    private Task Build() => Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.BuildHouse, ActorPlayerId = State.CurrentPlayer.Id, TileIndex = TileIndex });
+    private Task Sell() => Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.SellHouse, ActorPlayerId = State.CurrentPlayer.Id, TileIndex = TileIndex });
+    private Task Mortgage() => Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.MortgageProperty, ActorPlayerId = State.CurrentPlayer.Id, TileIndex = TileIndex });
+    private Task Unmortgage() => Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.UnmortgageProperty, ActorPlayerId = State.CurrentPlayer.Id, TileIndex = TileIndex });
+    private Task BuyInsurance(int mins) => Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.BuyLandInsurance, ActorPlayerId = State.CurrentPlayer.Id, TileIndex = TileIndex, Amount = mins });
+}

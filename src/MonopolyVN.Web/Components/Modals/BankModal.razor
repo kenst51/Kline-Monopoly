@@ -1,0 +1,206 @@
+@inject GameSessionService Session
+@implements IDisposable
+
+@if (State.PendingLoanRequest is { } req)
+{
+    var borrower = Session.Engine!.GetPlayer(req.BorrowerId);
+    var lender = Session.Engine!.GetPlayer(req.LenderId);
+    var canReply = lender is not null && !lender.IsBot && (!Session.IsOnlineMode || Session.LocalPlayerId == lender.Id);
+
+    <div class="modal-backdrop">
+        <div class="modal-box" style="max-width:420px;">
+            <div class="modal-header">
+                <h2>Đề nghị vay tiền</h2>
+            </div>
+            <p style="font-size:0.9rem;margin:0 0 10px;">
+                <strong>@borrower?.Name</strong> muốn vay <strong>@req.Principal.ToString("N0")K</strong> từ <strong>@lender?.Name</strong> với lãi suất <strong>@req.InterestRatePercent%/vòng</strong> (tự trả lãi mỗi khi qua ô Xuất Phát).
+            </p>
+            <div class="modal-footer">
+                @if (canReply)
+                {
+                    <button type="button" class="btn btn-danger" @onclick="RejectLoan">Từ chối</button>
+                    <button type="button" class="btn btn-primary" disabled="@((lender?.Money ?? 0) < req.Principal)" @onclick="AcceptLoan">Cho vay</button>
+                }
+                else
+                {
+                    <span style="font-size:0.84rem;color:var(--text-muted);">Đang chờ @lender?.Name phản hồi...</span>
+                }
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    var me = State.CurrentPlayer;
+    var maxLoan = Session.Engine!.GetMaxLoanAllowed(me.Id);
+    var remainingLoan = Session.Engine.GetRemainingLoanRoom(me.Id);
+    var others = State.Players.Where(p => !p.IsBankrupt && p.Id != me.Id).ToList();
+    var myLoans = State.ActivePlayerLoans.Where(l => l.BorrowerId == me.Id || l.LenderId == me.Id).ToList();
+
+    <div class="modal-backdrop" @onclick="OnClose">
+        <div class="modal-box wide" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <h2>Ngân hàng & Vay vốn (@me.Name)</h2>
+                <button type="button" class="btn btn-icon btn-sm" @onclick="OnClose"><UiIcon Name="close" /></button>
+            </div>
+
+            <div class="mode-tabs" style="margin-bottom:12px;">
+                <button type="button" class="mode-tab @(_tab == "bank" ? "active" : "")" @onclick='() => _tab = "bank"'>Ngân hàng</button>
+                <button type="button" class="mode-tab @(_tab == "p2p" ? "active" : "")" @onclick='() => _tab = "p2p"'>Vay người chơi (@myLoans.Count)</button>
+            </div>
+
+            @if (_tab == "bank")
+            {
+                <div class="trade-cols">
+                    <div class="trade-col">
+                        <div class="field-label">Gửi tiết kiệm (lãi @State.Config.DepositInterestRatePercent%/vòng)</div>
+                        <div style="font-size:1.15rem;font-weight:800;color:var(--green);margin-bottom:4px;">
+                            Đang gửi: @me.BankDeposit.ToString("N0")K
+                        </div>
+                        <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:8px;">
+                            Tổng lãi đã nhận: <strong style="color:var(--green);">+@me.TotalDepositInterestEarned.ToString("N0")K</strong> · Lãi kép cộng dồn khi qua ô Xuất Phát.
+                        </div>
+                        @if (me.LapsCompleted <= 0)
+                        {
+                            <div class="pill pill-warn" style="margin-bottom:8px;">Cần đi hết vòng đầu mới được gửi tiết kiệm</div>
+                        }
+                        <input class="input" type="number" step="100" min="100" @bind="_depositAmount" />
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+                            <button type="button" class="btn btn-sm btn-primary" disabled="@(me.LapsCompleted <= 0 || me.Money < _depositAmount)" @onclick="() => Deposit(_depositAmount)">Gửi</button>
+                            <button type="button" class="btn btn-sm" disabled="@(me.LapsCompleted <= 0 || me.Money < 1000)" @onclick="() => Deposit(1000)">+1.000K</button>
+                            <button type="button" class="btn btn-sm" disabled="@(me.BankDeposit < _depositAmount)" @onclick="() => Withdraw(_depositAmount)">Rút</button>
+                            <button type="button" class="btn btn-sm" disabled="@(me.BankDeposit <= 0)" @onclick="() => Withdraw(me.BankDeposit)">Rút hết</button>
+                        </div>
+                    </div>
+
+                    <div class="trade-col">
+                        <div class="field-label">Vay Ngân hàng (lãi @State.Config.LoanInterestRatePercent%/vòng)</div>
+                        <div style="font-size:1.15rem;font-weight:800;color:var(--red);margin-bottom:4px;">
+                            Đang vay: @me.BankLoan.ToString("N0")K
+                        </div>
+                        <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:8px;">
+                            Hạn mức tối đa: @maxLoan.ToString("N0")K (50% đất, trần @State.Config.MaxLoanCap.ToString("N0")K) · Còn vay được: <strong>@remainingLoan.ToString("N0")K</strong>
+                        </div>
+                        @if (maxLoan <= 0)
+                        {
+                            <div class="pill pill-warn" style="margin-bottom:8px;">Cần sở hữu ít nhất 1 bất động sản để vay</div>
+                        }
+                        <input class="input" type="number" step="100" min="100" @bind="_loanAmount" />
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+                            <button type="button" class="btn btn-sm btn-primary" disabled="@(remainingLoan < _loanAmount || _loanAmount <= 0)" @onclick="() => TakeLoan(_loanAmount)">Vay</button>
+                            <button type="button" class="btn btn-sm" disabled="@(me.BankLoan <= 0 || me.Money < Math.Min(_loanAmount, me.BankLoan))" @onclick="() => RepayLoan(_loanAmount)">Trả gốc</button>
+                            <button type="button" class="btn btn-sm" disabled="@(me.BankLoan <= 0 || me.Money < me.BankLoan)" @onclick="() => RepayLoan(me.BankLoan)">Tất toán</button>
+                        </div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="trade-col" style="margin-bottom:12px;">
+                    <div class="field-label">Gửi đề nghị vay từ người chơi khác</div>
+                    <div style="display:grid;grid-template-columns:1.3fr 1fr 0.8fr auto;gap:8px;align-items:center;">
+                        <select class="input" @bind="_lenderId">
+                            @foreach (var o in others)
+                            {
+                                <option value="@o.Id">@o.Name (@o.Money.ToString("N0")K)</option>
+                            }
+                        </select>
+                        <input class="input" type="number" step="100" min="100" @bind="_p2pAmount" placeholder="Số tiền (K)" />
+                        <input class="input" type="number" step="1" min="0" max="25" @bind="_p2pRate" placeholder="Lãi %" />
+                        <button type="button" class="btn btn-primary btn-sm" @onclick="ProposeLoan">Gửi</button>
+                    </div>
+                    <small style="color:var(--text-muted);display:block;margin-top:6px;">
+                        Lãi suất thỏa thuận 0%–25%/vòng, tự động chuyển cho chủ nợ mỗi lần qua Xuất Phát.
+                    </small>
+                </div>
+
+                @if (myLoans.Count > 0)
+                {
+                    <table class="rent-table">
+                        <thead><tr><th>Vai trò</th><th>Đối tác</th><th>Còn lại</th><th>Lãi/vòng</th><th>Thao tác</th></tr></thead>
+                        <tbody>
+                            @foreach (var loan in myLoans)
+                            {
+                                var isBorrower = loan.BorrowerId == me.Id;
+                                var partner = Session.Engine.GetPlayer(isBorrower ? loan.LenderId : loan.BorrowerId);
+                                <tr>
+                                    <td>@(isBorrower ? "Đang vay" : "Cho vay")</td>
+                                    <td>@partner?.Name</td>
+                                    <td>@loan.Principal.ToString("N0")K</td>
+                                    <td>@loan.InterestRatePercent%</td>
+                                    <td>
+                                        @if (isBorrower)
+                                        {
+                                            <button type="button" class="btn btn-sm" disabled="@(me.Money < loan.Principal)" @onclick="() => RepayP2p(loan.Id, loan.Principal)">Trả hết</button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            }
+
+            @if (!string.IsNullOrEmpty(_error))
+            {
+                <div style="color:var(--red);font-size:0.82rem;margin-top:8px;">@_error</div>
+            }
+
+            <div class="modal-footer">
+                <button type="button" class="btn" @onclick="OnClose">Đóng</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public EventCallback OnClose { get; set; }
+    private GameState State => Session.State!;
+    private string _tab = "bank";
+    private int _depositAmount = 1000;
+    private int _loanAmount = 1000;
+    private string _lenderId = string.Empty;
+    private int _p2pAmount = 1000;
+    private int _p2pRate = 10;
+    private string _error = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnSessionChanged;
+        var first = State.Players.FirstOrDefault(p => !p.IsBankrupt && p.Id != State.CurrentPlayer.Id);
+        if (first is not null) _lenderId = first.Id;
+    }
+
+    private void OnSessionChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+
+    private Task Deposit(int amount) => Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.DepositBank, ActorPlayerId = State.CurrentPlayer.Id, Amount = amount });
+    private Task Withdraw(int amount) => Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.WithdrawBank, ActorPlayerId = State.CurrentPlayer.Id, Amount = amount });
+    private Task TakeLoan(int amount) => Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.TakeBankLoan, ActorPlayerId = State.CurrentPlayer.Id, Amount = amount });
+    private Task RepayLoan(int amount) => Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.RepayBankLoan, ActorPlayerId = State.CurrentPlayer.Id, Amount = amount });
+
+    private async Task ProposeLoan()
+    {
+        await Session.DispatchActionAsync(new OnlineGameAction
+        {
+            Type = OnlineActionType.ProposePlayerLoan,
+            ActorPlayerId = State.CurrentPlayer.Id,
+            StringArg = _lenderId,
+            Amount = _p2pAmount,
+            IntArg = _p2pRate
+        });
+        _error = string.Empty;
+        await OnClose.InvokeAsync();
+    }
+
+    private Task RepayP2p(string loanId, int amount) => Session.DispatchActionAsync(new OnlineGameAction
+    {
+        Type = OnlineActionType.RepayPlayerLoan,
+        ActorPlayerId = Session.LocalPlayerId ?? State.CurrentPlayer.Id,
+        StringArg = loanId,
+        Amount = amount
+    });
+
+    private Task AcceptLoan() => Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.AcceptPlayerLoan, ActorPlayerId = State.PendingLoanRequest?.LenderId ?? "" });
+    private Task RejectLoan() => Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.RejectPlayerLoan, ActorPlayerId = State.PendingLoanRequest?.LenderId ?? "" });
+}

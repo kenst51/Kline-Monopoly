@@ -1,0 +1,88 @@
+﻿@inherits LayoutComponentBase
+@inject GameSessionService Session
+@inject NavigationManager Nav
+@implements IDisposable
+
+@{
+    var uriPath = new Uri(Nav.Uri).AbsolutePath;
+    var isGameRoute = uriPath.StartsWith("/game", StringComparison.OrdinalIgnoreCase);
+    var isHomeRoute = uriPath == "/" || string.IsNullOrEmpty(uriPath);
+    var isOnlineRoute = uriPath.StartsWith("/online", StringComparison.OrdinalIgnoreCase);
+    var useFloatingHeader = isGameRoute || isHomeRoute || isOnlineRoute;
+}
+<div class="app-shell @(isGameRoute ? "is-game-route" : (isHomeRoute || isOnlineRoute) ? "is-home-route" : "")">
+    <header class="app-header @(useFloatingHeader ? "floating-header" : "")">
+        <button type="button" class="brand-link" @onclick="GoHome">
+            <span class="brand-logo-wrap">
+                <img src="images/kline-space-logo.jpg" alt="Kline Space" />
+            </span>
+            <span class="brand-name">Kline Monopoly</span>
+            <span class="brand-badge">Kline Space</span>
+        </button>
+
+        <div class="header-actions">
+            <button type="button" class="btn btn-sm" @onclick="() => Session.CycleSpeed()" title="Tốc độ hoạt ảnh (0.5x / 1x / 2x)">
+                @Session.SpeedLabel
+            </button>
+            <div class="audio-btn-anchor">
+                <button type="button" class="btn btn-sm btn-icon @(_showAudioPopover ? "btn-primary" : "")"
+                        @onclick="() => _showAudioPopover = !_showAudioPopover"
+                        title="Điều chỉnh âm thanh">
+                    <UiIcon Name="@(Session.MasterMuted || (Session.MusicMuted && Session.SfxMuted) ? "mute" : "sound")" />
+                </button>
+                @if (_showAudioPopover)
+                {
+                    <AudioMixerPopover OnClose="() => _showAudioPopover = false" />
+                }
+            </div>
+            <button type="button" class="btn btn-sm btn-icon" @onclick="() => Session.ToggleThemeAsync()" title="@(Session.IsDarkTheme ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối")">
+                <UiIcon Name="@(Session.IsDarkTheme ? "sun" : "moon")" />
+            </button>
+            <button type="button" class="btn btn-sm" @onclick="() => { Session.ShowRulesModal = true; Session.Notify(); }">
+                <UiIcon Name="book" />
+                <span>Bộ Luật</span>
+            </button>
+        </div>
+    </header>
+
+    @Body
+
+    @if (!isGameRoute && !isHomeRoute && !isOnlineRoute)
+    {
+        <footer class="app-footer">
+            Kline Monopoly — A product of <strong>Kline Space Ecosystem</strong>
+        </footer>
+    }
+</div>
+
+@if (Session.ShowWelcomeGuide)
+{
+    <WelcomeGuideModal OnClose="Session.DismissWelcomeGuideAsync" OnOpenFullRules="OpenFullRulesFromGuide" />
+}
+@if (Session.ShowRulesModal)
+{
+    <RulesModal OnClose="() => { Session.ShowRulesModal = false; Session.Notify(); }" />
+}
+
+@code {
+    private bool _showAudioPopover;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Session.Changed += OnSessionChanged;
+        await Session.InitializeAsync();
+    }
+
+    private void OnSessionChanged() => InvokeAsync(StateHasChanged);
+
+    private void GoHome() => Nav.NavigateTo("/");
+
+    private async Task OpenFullRulesFromGuide()
+    {
+        await Session.DismissWelcomeGuideAsync(false);
+        Session.ShowRulesModal = true;
+        Session.Notify();
+    }
+
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+}

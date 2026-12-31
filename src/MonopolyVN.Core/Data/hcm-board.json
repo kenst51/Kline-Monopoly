@@ -1,0 +1,57 @@
+{
+  "colorGroups": [
+    { "id": "brown", "name": "Bình Tây - Bình Đông", "colorHex": "#9A6340", "houseCost": 500 },
+    { "id": "lightblue", "name": "Vui Chơi & Ẩm Thực", "colorHex": "#38BDF8", "houseCost": 500 },
+    { "id": "pink", "name": "Phố Trẻ Trung", "colorHex": "#EC4899", "houseCost": 1000 },
+    { "id": "orange", "name": "Di Sản Trung Tâm", "colorHex": "#F97316", "houseCost": 1000 },
+    { "id": "red", "name": "Đô Thị Mới", "colorHex": "#EF4444", "houseCost": 1500 },
+    { "id": "yellow", "name": "Ven Sông & Giao Thương", "colorHex": "#EAB308", "houseCost": 1500 },
+    { "id": "green", "name": "Trục Tài Chính Q1", "colorHex": "#22C55E", "houseCost": 2000 },
+    { "id": "darkblue", "name": "Biểu Tượng Sài Gòn", "colorHex": "#3B82F6", "houseCost": 2000 }
+  ],
+  "tiles": [
+    { "index": 0, "name": "Xuất Phát", "district": "Cổng Chợ Bến Thành", "type": "Go", "scenery": "Special", "landmarkKey": "go" },
+    { "index": 1, "name": "Bến Bình Đông", "district": "Quận 8", "type": "Property", "scenery": "River", "landmarkKey": "binh_dong", "colorGroupId": "brown", "price": 600, "rents": [20, 100, 300, 900, 1600, 2500], "houseCost": 500 },
+    { "index": 2, "name": "Khí Vận", "district": "Rút thẻ", "type": "CommunityChest", "scenery": "Special", "landmarkKey": "chest" },
+    { "index": 3, "name": "Chợ Bình Tây", "district": "Quận 6", "type": "Property", "scenery": "Market", "landmarkKey": "binh_tay", "colorGroupId": "brown", "price": 600, "rents": [40, 200, 600, 1800, 3200, 4500], "houseCost": 500 },
+    { "index": 4, "name": "Thuế Thu Nhập", "district": "Nộp ngân hàng", "type": "Tax", "scenery": "Special", "landmarkKey": "tax_income", "taxAmount": 2000 },
+    { "index": 5, "name": "Bến Xe Miền Tây", "district": "Bình Tân", "type": "Transport", "scenery": "Transport", "landmarkKey": "bx_mientay", "price": 2000, "rents": [250, 500, 1000, 2000] },
+    { "index": 6, "name": "CV Đầm Sen", "district": "Quận 11", "type": "Property", "scenery": "Park", "landmarkKey": "dam_sen", "colorGroupId": "lightblue", "price": 1000, "rents": [60, 300, 900, 2700, 4000, 5500], "houseCost": 500 },
+    { "index": 7, "name": "Cơ Hội", "district": "Rút thẻ", "type": "Chance", "scenery": "Special", "landmarkKey": "chance" },
+    { "index": 8, "name": "KDL Suối Tiên", "district": "TP. Thủ Đức", "type": "Property", "scenery": "Park", "landmarkKey": "suoi_tien", "colorGroupId": "lightblue", "price": 1000, "rents": [60, 300, 900, 2700, 4000, 5500], "houseCost": 500 },
+    { "index": 9, "name": "Phố Ốc Vĩnh Khánh", "district": "Quận 4", "type": "Property", "scenery": "Nightlife", "landmarkKey": "vinh_khanh", "colorGroupId": "lightblue", "price": 1200, "rents": [80, 400, 1000, 3000, 4500, 6000], "houseCost": 500 },
+
+    { "index": 10, "name": "Trại Giam", "district": "Thăm tù miễn phí", "type": "Jail", "scenery": "Special", "landmarkKey": "jail" },
+    { "index": 11, "name": "Hồ Con Rùa", "district": "Quận 3", "type": "Property", "scenery": "Heritage", "landmarkKey": "ho_con_rua", "colorGroupId": "pink", "price": 1400, "rents": [100, 500, 1500, 4500, 6250, 7500], "houseCost": 1000 },
+    { "index": 12, "name": "Điện Lực EVNHCMC", "district": "Tiện ích", "type": "Utility", "scenery": "Utility", "landmarkKey": "evn", "price": 1500, "rents": [40, 100] },
+    { "index": 13, "name": "Phố Tây Bùi Viện", "district": "Quận 1", "type": "Property", "scenery": "Nightlife", "landmarkKey": "bui_vien", "colorGroupId": "pink", "price": 1400, "rents": [100, 500, 1500, 4500, 6250, 7500], "houseCost": 1000 },
+    { "index": 14, "name": "Chợ Hoa Hồ Thị Kỷ", "district": "Quận 10", "type": "Property", "scenery": "Market", "landmarkKey": "ho_thi_ky", "colorGroupId": "pink", "price": 1600, "rents": [120, 600, 1800, 5000, 7000, 9000], "houseCost": 1000 },
+    { "index": 15, "name": "Bến Xe Miền Đông Mới", "district": "TP. Thủ Đức", "type": "Transport", "scenery": "Transport", "landmarkKey": "bx_miendong", "price": 2000, "rents": [250, 500, 1000, 2000] },
+    { "index": 16, "name": "Thảo Cầm Viên", "district": "Quận 1", "type": "Property", "scenery": "Park", "landmarkKey": "thao_cam_vien", "colorGroupId": "orange", "price": 1800, "rents": [140, 700, 2000, 5500, 7500, 9500], "houseCost": 1000 },
+    { "index": 17, "name": "Khí Vận", "district": "Rút thẻ", "type": "CommunityChest", "scenery": "Special", "landmarkKey": "chest" },
+    { "index": 18, "name": "Dinh Độc Lập", "district": "Quận 1", "type": "Property", "scenery": "Heritage", "landmarkKey": "dinh_doc_lap", "colorGroupId": "orange", "price": 1800, "rents": [140, 700, 2000, 5500, 7500, 9500], "houseCost": 1000 },
+    { "index": 19, "name": "Nhà Thờ Đức Bà", "district": "Quận 1", "type": "Property", "scenery": "Heritage", "landmarkKey": "nha_tho_duc_ba", "colorGroupId": "orange", "price": 2000, "rents": [160, 800, 2200, 6000, 8000, 10000], "houseCost": 1000 },
+
+    { "index": 20, "name": "Bãi Đậu Xe", "district": "Nghỉ chân miễn phí", "type": "FreeParking", "scenery": "Special", "landmarkKey": "parking" },
+    { "index": 21, "name": "Phú Mỹ Hưng", "district": "Quận 7", "type": "Property", "scenery": "Suburb", "landmarkKey": "phu_my_hung", "colorGroupId": "red", "price": 2200, "rents": [180, 900, 2500, 7000, 8750, 10500], "houseCost": 1500 },
+    { "index": 22, "name": "Cơ Hội", "district": "Rút thẻ", "type": "Chance", "scenery": "Special", "landmarkKey": "chance" },
+    { "index": 23, "name": "Cầu Ánh Sao", "district": "Quận 7", "type": "Property", "scenery": "River", "landmarkKey": "cau_anh_sao", "colorGroupId": "red", "price": 2200, "rents": [180, 900, 2500, 7000, 8750, 10500], "houseCost": 1500 },
+    { "index": 24, "name": "Thảo Điền", "district": "TP. Thủ Đức", "type": "Property", "scenery": "Suburb", "landmarkKey": "thao_dien", "colorGroupId": "red", "price": 2400, "rents": [200, 1000, 3000, 7500, 9250, 11000], "houseCost": 1500 },
+    { "index": 25, "name": "Ga Metro Bến Thành", "district": "Quận 1", "type": "Transport", "scenery": "Transport", "landmarkKey": "metro_benthanh", "price": 2000, "rents": [250, 500, 1000, 2000] },
+    { "index": 26, "name": "Bến Bạch Đằng", "district": "Quận 1", "type": "Property", "scenery": "River", "landmarkKey": "bach_dang", "colorGroupId": "yellow", "price": 2600, "rents": [220, 1100, 3300, 8000, 9750, 11500], "houseCost": 1500 },
+    { "index": 27, "name": "KĐT Thủ Thiêm", "district": "TP. Thủ Đức", "type": "Property", "scenery": "Tower", "landmarkKey": "thu_thiem", "colorGroupId": "yellow", "price": 2600, "rents": [220, 1100, 3300, 8000, 9750, 11500], "houseCost": 1500 },
+    { "index": 28, "name": "Cấp Nước SAWACO", "district": "Tiện ích", "type": "Utility", "scenery": "Utility", "landmarkKey": "sawaco", "price": 1500, "rents": [40, 100] },
+    { "index": 29, "name": "Chợ Bến Thành", "district": "Quận 1", "type": "Property", "scenery": "Market", "landmarkKey": "ben_thanh", "colorGroupId": "yellow", "price": 2800, "rents": [240, 1200, 3600, 8500, 10250, 12000], "houseCost": 1500 },
+
+    { "index": 30, "name": "Vào Tù", "district": "Chuyển tới Trại Giam", "type": "GoToJail", "scenery": "Special", "landmarkKey": "gotojail" },
+    { "index": 31, "name": "Đường Lê Lợi", "district": "Quận 1", "type": "Property", "scenery": "City", "landmarkKey": "le_loi", "colorGroupId": "green", "price": 3000, "rents": [260, 1300, 3900, 9000, 11000, 12750], "houseCost": 2000 },
+    { "index": 32, "name": "Đường Đồng Khởi", "district": "Quận 1", "type": "Property", "scenery": "Heritage", "landmarkKey": "dong_khoi", "colorGroupId": "green", "price": 3000, "rents": [260, 1300, 3900, 9000, 11000, 12750], "houseCost": 2000 },
+    { "index": 33, "name": "Khí Vận", "district": "Rút thẻ", "type": "CommunityChest", "scenery": "Special", "landmarkKey": "chest" },
+    { "index": 34, "name": "Tòa Nhà Bitexco", "district": "Quận 1", "type": "Property", "scenery": "Tower", "landmarkKey": "bitexco", "colorGroupId": "green", "price": 3200, "rents": [280, 1500, 4500, 10000, 12000, 14000], "houseCost": 2000 },
+    { "index": 35, "name": "Sân Bay Tân Sơn Nhất", "district": "Tân Bình", "type": "Transport", "scenery": "Transport", "landmarkKey": "tsn_airport", "price": 2000, "rents": [250, 500, 1000, 2000] },
+    { "index": 36, "name": "Cơ Hội", "district": "Rút thẻ", "type": "Chance", "scenery": "Special", "landmarkKey": "chance" },
+    { "index": 37, "name": "Phố Đi Bộ Nguyễn Huệ", "district": "Quận 1", "type": "Property", "scenery": "Nightlife", "landmarkKey": "nguyen_hue", "colorGroupId": "darkblue", "price": 3500, "rents": [350, 1750, 5000, 11000, 13000, 15000], "houseCost": 2000 },
+    { "index": 38, "name": "Thuế Tài Sản", "district": "Nộp ngân hàng", "type": "Tax", "scenery": "Special", "landmarkKey": "tax_luxury", "taxAmount": 1000 },
+    { "index": 39, "name": "Landmark 81", "district": "Bình Thạnh", "type": "Property", "scenery": "Tower", "landmarkKey": "landmark_81", "colorGroupId": "darkblue", "price": 4000, "rents": [500, 2000, 6000, 14000, 17000, 20000], "houseCost": 2000 }
+  ]
+}

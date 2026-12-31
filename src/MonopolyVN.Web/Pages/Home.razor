@@ -1,0 +1,576 @@
+﻿@page "/"
+@inject GameSessionService Session
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@implements IDisposable
+
+<div class="menu-3d-root">
+    @* Full-Bleed Live 3D Saigon Diorama Backdrop *@
+    <div id="lobby3dPreview" class="menu-3d-backdrop"></div>
+    <div class="menu-3d-scrim"></div>
+
+    @* Top-Left Compact Profile Pill *@
+    <button type="button" class="menu-profile-pill" @onclick='() => _activePanel = "wardrobe"' title="Mở Tủ Nhân Vật">
+        <CharacterAvatar SkinId="@_profile.SkinId" ColorHex="@_profile.ColorHex" Size="40" />
+        <div class="menu-profile-meta">
+            <strong>@_profile.Name</strong>
+            <span>@CharacterSkinCatalog.GetById(_profile.SkinId).Name</span>
+        </div>
+    </button>
+
+    @if (_activePanel == "menu")
+    {
+        <main class="menu-title-layer">
+            <div class="menu-hero-crest">
+                <img src="images/kline-space-logo.jpg" alt="Kline Space" class="menu-hero-logo" />
+                <div class="menu-hero-text">
+                    <h1>KLINE MONOPOLY</h1>
+                    <span class="menu-hero-badge">SAIGON DIORAMA EDITION</span>
+                </div>
+            </div>
+
+            <div class="menu-blocks-grid">
+                <button type="button" class="mode-block mode-play" @onclick='() => { _activePanel = "setup"; _setupTab = "quick"; }'>
+                    <div class="mode-block-icon"><UiIcon Name="dice" /></div>
+                    <div class="mode-block-body">
+                        <strong>CHƠI NGAY</strong>
+                        <span>Tạo ván mới · Chơi với Bot hoặc Pass &amp; Play</span>
+                    </div>
+                </button>
+
+                @if (Session.HasSavedGame)
+                {
+                    <button type="button" class="mode-block mode-continue" @onclick="ContinueSavedGame">
+                        <div class="mode-block-icon"><UiIcon Name="save" /></div>
+                        <div class="mode-block-body">
+                            <strong>TIẾP TỤC VÁN</strong>
+                            <span>Khôi phục ván đấu đang lưu trên máy</span>
+                        </div>
+                    </button>
+                }
+
+                <button type="button" class="mode-block mode-online" @onclick='() => _activePanel = "online"'>
+                    <div class="mode-block-icon"><UiIcon Name="globe" /></div>
+                    <div class="mode-block-body">
+                        <strong>PHÒNG ONLINE</strong>
+                        <span>Tạo hoặc vào phòng P2P bằng mã phòng</span>
+                    </div>
+                </button>
+
+                <button type="button" class="mode-block mode-wardrobe" @onclick='() => _activePanel = "wardrobe"'>
+                    <div class="mode-block-icon">
+                        <CharacterAvatar SkinId="@_profile.SkinId" ColorHex="@_profile.ColorHex" Size="42" />
+                    </div>
+                    <div class="mode-block-body">
+                        <strong>TỦ NHÂN VẬT</strong>
+                        <span>12 skin thường · 8 VIP</span>
+                    </div>
+                </button>
+
+                <button type="button" class="mode-block mode-cards" @onclick="() => _showCustomCardModal = true">
+                    <div class="mode-block-icon"><UiIcon Name="plus" /></div>
+                    <div class="mode-block-body">
+                        <strong>THẺ TỰ CHẾ (@Config.CustomCards.Count)</strong>
+                        <span>Thêm ý tưởng Cơ Hội / Khí Vận</span>
+                    </div>
+                </button>
+
+                <button type="button" class="mode-block mode-guide" @onclick="OpenWelcomeGuide">
+                    <div class="mode-block-icon"><UiIcon Name="book" /></div>
+                    <div class="mode-block-body">
+                        <strong>HƯỚNG DẪN</strong>
+                        <span>Mẹo điều khiển 3D &amp; cách chơi nhanh</span>
+                    </div>
+                </button>
+            </div>
+        </main>
+    }
+    else if (_activePanel == "setup")
+    {
+        <div class="menu-subpanel-wrap">
+            <section class="menu-subpanel">
+                <div class="subpanel-head">
+                    <button type="button" class="tactile-chip" @onclick='() => _activePanel = "menu"'>← Quay lại</button>
+                    <h2>Tạo Ván Mới</h2>
+                    <div class="setup-tabs">
+                        <button type="button" class="setup-tab @(_setupTab == "quick" ? "active" : "")" @onclick='() => _setupTab = "quick"'>Thiết lập nhanh</button>
+                        <button type="button" class="setup-tab @(_setupTab == "rules" ? "active" : "")" @onclick='() => _setupTab = "rules"'>Luật nâng cao</button>
+                    </div>
+                </div>
+
+                @if (_setupTab == "quick")
+                {
+                    <div class="subpanel-body">
+                        <span class="field-label" style="display:block;margin-bottom:6px;">Hình dáng bàn cờ (đảo 3D đổi trực tiếp)</span>
+                        <div class="shape-grid" style="margin-bottom:12px;">
+                            <button type="button" class="shape-btn @(Config.BoardShape == BoardShape.Square ? "active" : "")" @onclick="() => Config.BoardShape = BoardShape.Square">
+                                <svg viewBox="0 0 36 26" width="32" height="22" aria-hidden="true"><rect x="7" y="2" width="22" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="2.4" /></svg>
+                                <span>Vuông</span>
+                            </button>
+                            <button type="button" class="shape-btn @(Config.BoardShape == BoardShape.Rectangle ? "active" : "")" @onclick="() => Config.BoardShape = BoardShape.Rectangle">
+                                <svg viewBox="0 0 36 26" width="32" height="22" aria-hidden="true"><rect x="2" y="5" width="32" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2.4" /></svg>
+                                <span>Chữ nhật</span>
+                            </button>
+                            <button type="button" class="shape-btn @(Config.BoardShape == BoardShape.Circle ? "active" : "")" @onclick="() => Config.BoardShape = BoardShape.Circle">
+                                <svg viewBox="0 0 36 26" width="32" height="22" aria-hidden="true"><ellipse cx="18" cy="13" rx="15" ry="10" fill="none" stroke="currentColor" stroke-width="2.4" /></svg>
+                                <span>Vòng tròn</span>
+                            </button>
+                            <button type="button" class="shape-btn @(Config.BoardShape == BoardShape.Winding ? "active" : "")" @onclick="() => Config.BoardShape = BoardShape.Winding">
+                                <svg viewBox="0 0 36 26" width="32" height="22" aria-hidden="true"><path d="M18 2 C25 2, 31 5, 32 10 C34 15, 29 22, 23 23 C18 24, 15 22, 12 23 C6 24, 3 18, 4 12 C5 6, 11 2, 18 2 Z" fill="none" stroke="currentColor" stroke-width="2.2" /></svg>
+                                <span>Uốn lượn</span>
+                            </button>
+                        </div>
+
+                        <div class="subpanel-players-head">
+                            <strong>Người chơi (@_players.Count)</strong>
+                            <div style="display:flex;gap:6px;">
+                                <button type="button" class="btn btn-sm" @onclick="() => AddPlayer(false)"><UiIcon Name="plus" /> Người</button>
+                                <button type="button" class="btn btn-sm" @onclick="() => AddPlayer(true)"><UiIcon Name="plus" /> Bot</button>
+                            </div>
+                        </div>
+
+                        <div class="players-list subpanel-players-list">
+                            @for (var i = 0; i < _players.Count; i++)
+                            {
+                                var idx = i;
+                                var p = _players[idx];
+                                <div class="player-row" style="padding:6px 8px;">
+                                    <CharacterAvatar SkinId="@p.SkinId" ColorHex="@p.ColorHex" Size="32" />
+                                    <input class="input" style="padding:6px 8px;font-size:0.84rem;" maxlength="22" @bind="p.Name" />
+                                    <button type="button" class="btn btn-sm" @onclick="() => ToggleBot(idx)">@(p.IsBot ? "Bot" : "Người")</button>
+                                    <button type="button" class="btn btn-sm btn-icon btn-danger" disabled="@(_players.Count <= 2)" @onclick="() => RemovePlayer(idx)" title="Xóa">
+                                        <UiIcon Name="trash" />
+                                    </button>
+                                </div>
+                            }
+                        </div>
+
+                        <div class="preview-strip" style="margin-top:10px;font-size:0.78rem;padding:8px 12px;">
+                            <span>@PreviewTileCount ô (@BoardLayoutCalculator.GetShapeLabel(Config.BoardShape))</span>
+                            <span>@PreviewDeckSize lá/bộ</span>
+                            <span>Ngân quỹ: @(Config.UnlimitedBankMoney ? "Vô hạn" : $"{PreviewBankTotal:N0}K")</span>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="subpanel-body rules-grid-2">
+                        <div class="toggle-row rule-card">
+                            <div><strong>Hết vòng 1 mới mua đất</strong><small>Mặc định bật (chưa hết vòng không mua)</small></div>
+                            <input type="checkbox" @bind="Config.RequireFirstLapToBuy" />
+                        </div>
+                        <div class="toggle-row rule-card">
+                            <div><strong>Đấu giá khi không mua đất</strong><small>Mặc định tắt (bật sẽ ẩn nút Bỏ qua)</small></div>
+                            <input type="checkbox" @bind="Config.EnableAuction" />
+                        </div>
+                        <div class="toggle-row rule-card">
+                            <div><strong>Mở rộng bàn cờ theo số người</strong><small>Mỗi người thêm +4 ô và thêm thẻ mới</small></div>
+                            <input type="checkbox" @bind="Config.EnableDynamicBoardScaling" />
+                        </div>
+                        <div class="toggle-row rule-card">
+                            <div><strong>Ngân hàng vô hạn tiền</strong><small>Tắt để dùng quỹ hữu hạn tăng theo người</small></div>
+                            <input type="checkbox" @bind="Config.UnlimitedBankMoney" />
+                        </div>
+                        <div class="toggle-row rule-card">
+                            <div><strong>Ngân hàng (Gửi / Vay)</strong><small>Gửi sau vòng 1; vay tối đa 50% đất</small></div>
+                            <input type="checkbox" @bind="Config.EnableBanking" />
+                        </div>
+                        @if (Config.EnableBanking)
+                        {
+                            <div class="toggle-row rule-card">
+                                <div><strong>Lãi gửi / Lãi vay (mỗi vòng)</strong></div>
+                                <div style="display:flex;gap:4px;">
+                                    <select class="input" style="width:66px;padding:3px 4px;font-size:0.78rem;" @bind="Config.DepositInterestRatePercent" title="Lãi gửi">
+                                        <option value="3">3%</option>
+                                        <option value="5">5%</option>
+                                        <option value="8">8%</option>
+                                    </select>
+                                    <select class="input" style="width:66px;padding:3px 4px;font-size:0.78rem;" @bind="Config.LoanInterestRatePercent" title="Lãi vay">
+                                        <option value="8">8%</option>
+                                        <option value="10">10%</option>
+                                        <option value="15">15%</option>
+                                    </select>
+                                </div>
+                            </div>
+                        }
+                        <div class="toggle-row rule-card">
+                            <div><strong>Cơ chế gỡ nợ 3 lượt</strong><small>Âm tối đa -5.000K, 3 lượt gỡ về dương</small></div>
+                            <input type="checkbox" @bind="Config.EnableDebtRecovery" />
+                        </div>
+                        <div class="toggle-row rule-card">
+                            <div><strong>Quỹ Bãi Đậu Xe</strong><small>Gom thuế/phạt cho người dừng trúng</small></div>
+                            <input type="checkbox" @bind="Config.EnableFreeParkingJackpot" />
+                        </div>
+                        <div class="toggle-row rule-card">
+                            <div><strong>Giới hạn vòng</strong></div>
+                            <select class="input" style="width:128px;padding:4px 6px;font-size:0.8rem;" @bind="Config.MaxRounds">
+                                <option value="0">Không giới hạn</option>
+                                <option value="20">20 vòng</option>
+                                <option value="30">30 vòng</option>
+                                <option value="50">50 vòng</option>
+                            </select>
+                        </div>
+                        <div class="toggle-row rule-card">
+                            <div><strong>Thời gian mỗi lượt</strong></div>
+                            <select class="input" style="width:128px;padding:4px 6px;font-size:0.8rem;" @bind="Config.TurnTimerSeconds">
+                                <option value="0">Tắt</option>
+                                <option value="30">30 giây</option>
+                                <option value="60">60 giây</option>
+                            </select>
+                        </div>
+                    </div>
+                }
+
+                <div class="subpanel-foot">
+                    <button type="button" class="tactile-btn primary subpanel-cta" @onclick="StartLocalGame">
+                        <UiIcon Name="dice" /> Bắt đầu ván đấu
+                    </button>
+                </div>
+            </section>
+        </div>
+    }
+    else if (_activePanel == "online")
+    {
+        <div class="menu-subpanel-wrap">
+            <section class="menu-subpanel menu-subpanel-sm">
+                <div class="subpanel-head">
+                    <button type="button" class="tactile-chip" @onclick='() => _activePanel = "menu"'>← Quay lại</button>
+                    <h2>Phòng Online (P2P)</h2>
+                </div>
+                <div class="subpanel-body" style="display:flex;flex-direction:column;gap:12px;">
+                    <div class="online-box">
+                        <span class="field-label" style="display:block;margin-bottom:6px;">Vào phòng của bạn bè</span>
+                        <div style="display:flex;gap:8px;">
+                            <input class="input" maxlength="10" placeholder="Nhập mã phòng (vd: SG8429)" @bind="_joinCode" />
+                            <button type="button" class="tactile-btn primary" @onclick="JoinOnlineRoom">Vào phòng</button>
+                        </div>
+                    </div>
+                    <button type="button" class="tactile-btn primary subpanel-cta" @onclick="CreateOnlineRoom">
+                        Tạo phòng Online mới
+                    </button>
+                </div>
+            </section>
+        </div>
+    }
+    else if (_activePanel == "wardrobe")
+    {
+        <div class="menu-subpanel-wrap">
+            <section class="menu-subpanel">
+                <div class="subpanel-head">
+                    <button type="button" class="tactile-chip" @onclick='() => _activePanel = "menu"'>← Quay lại</button>
+                    <h2>Tủ Nhân Vật &amp; Hồ Sơ</h2>
+                </div>
+                <div class="subpanel-body wardrobe-layout">
+                    <div class="wardrobe-hero">
+                        <CharacterAvatar SkinId="@_profile.SkinId" ColorHex="@_profile.ColorHex" Size="88" />
+                        <div style="width:100%;">
+                            <span class="field-label" style="display:block;margin-bottom:4px;">Tên hiển thị</span>
+                            <input id="playerNameInput" class="input" maxlength="24" @bind="_profile.Name" @bind:after="SyncProfileToHostPlayer" placeholder="Nhập tên của bạn" />
+                        </div>
+                        <div style="width:100%;">
+                            <span class="field-label" style="display:block;margin-bottom:6px;">Màu hào quang</span>
+                            <div class="aura-row">
+                                @foreach (var color in CharacterSkinCatalog.AuraPalette)
+                                {
+                                    <button type="button"
+                                            class="aura-dot @(_profile.ColorHex == color ? "active" : "")"
+                                            style="background:@color;width:24px;height:24px;"
+                                            title="@color"
+                                            @onclick="() => SelectProfileColor(color)"></button>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:10px;width:100%;">
+                        <div class="vip-skin-section">
+                            <div class="vip-skin-header" style="justify-content:space-between;">
+                                <span style="display:flex;align-items:center;gap:6px;">
+                                    <span class="vip-badge">VIP</span>
+                                    <span class="vip-skin-title">Nhân Vật Đặc Biệt</span>
+                                </span>
+                                <div class="vip-tabs">
+                                    <button type="button" class="vip-tab @(_vipTab == "shinobi" ? "active" : "")" @onclick='() => _vipTab = "shinobi"'>Shinobi (4)</button>
+                                    <button type="button" class="vip-tab @(_vipTab == "saiyan" ? "active" : "")" @onclick='() => _vipTab = "saiyan"'>Saiyan (4)</button>
+                                </div>
+                            </div>
+                            <div class="vip-skin-grid">
+                                @foreach (var skin in (_vipTab == "saiyan" ? CharacterSkinCatalog.VipSaiyan : CharacterSkinCatalog.VipShinobi))
+                                {
+                                    var active = _profile.SkinId == skin.Id;
+                                    var tip = string.IsNullOrEmpty(skin.ChanceSkill)
+                                        ? $"{skin.MoveSkill} · {skin.IncomeSkill} · {skin.CardSkill}"
+                                        : $"{skin.MoveSkill} · {skin.IncomeSkill} · KV: {skin.CardSkill} · CH: {skin.ChanceSkill}";
+                                    <button type="button" class="skin-option vip @(active ? "active" : "")" @onclick="() => SelectProfileSkin(skin)" title="@tip">
+                                        <span class="vip-mini-tag">VIP</span>
+                                        <CharacterAvatar SkinId="@skin.Id" ColorHex="@(active ? _profile.ColorHex : skin.DefaultColorHex)" Size="38" />
+                                        <span>@skin.Name</span>
+                                    </button>
+                                }
+                            </div>
+                            @if (CharacterSkinCatalog.IsVipSkin(_profile.SkinId))
+                            {
+                                var activeVip = CharacterSkinCatalog.GetById(_profile.SkinId);
+                                <div class="vip-skill-preview">
+                                    <span><strong>Di chuyển:</strong> @activeVip.MoveSkill</span>
+                                    <span><strong>Nhận tiền:</strong> @activeVip.IncomeSkill</span>
+                                    @if (!string.IsNullOrEmpty(activeVip.ChanceSkill))
+                                    {
+                                        <span><strong>Khí vận:</strong> @activeVip.CardSkill</span>
+                                        <span><strong>Cơ hội:</strong> @activeVip.ChanceSkill</span>
+                                    }
+                                    else
+                                    {
+                                        <span><strong>Khí vận/Cơ hội:</strong> @activeVip.CardSkill</span>
+                                    }
+                                </div>
+                            }
+                        </div>
+
+                        <div class="skin-grid wardrobe-skins">
+                            @foreach (var skin in CharacterSkinCatalog.Standard)
+                            {
+                                var active = _profile.SkinId == skin.Id;
+                                <button type="button" class="skin-option @(active ? "active" : "")" @onclick="() => SelectProfileSkin(skin)">
+                                    <CharacterAvatar SkinId="@skin.Id" ColorHex="@(active ? _profile.ColorHex : skin.DefaultColorHex)" Size="38" />
+                                    <span>@skin.Name</span>
+                                </button>
+                            }
+                        </div>
+                    </div>
+                </div>
+                <div class="subpanel-foot">
+                    <button type="button" class="tactile-btn primary subpanel-cta" @onclick='() => _activePanel = "menu"'>Xong</button>
+                </div>
+            </section>
+        </div>
+    }
+</div>
+
+@if (_showCustomCardModal)
+{
+    <div class="modal-backdrop" @onclick="() => _showCustomCardModal = false">
+        <div class="modal-box" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <h2>Thêm thẻ tự chế (@Config.CustomCards.Count)</h2>
+                <button type="button" class="btn btn-icon btn-sm" @onclick="() => _showCustomCardModal = false"><UiIcon Name="close" /></button>
+            </div>
+            <div style="display:grid;gap:8px;">
+                <input class="input" placeholder="Tên thẻ (vd: Trúng thưởng minigame)" @bind="_customTitle" />
+                <input class="input" placeholder="Mô tả ngắn gọn" @bind="_customDesc" />
+                <div style="display:flex;gap:8px;">
+                    <select class="input" @bind="_customDeck">
+                        <option value="@CardDeckType.Chance">Cơ Hội</option>
+                        <option value="@CardDeckType.CommunityChest">Khí Vận</option>
+                    </select>
+                    <select class="input" @bind="_customEffect">
+                        <option value="@CardEffectType.AddMoney">Nhận tiền</option>
+                        <option value="@CardEffectType.PayMoney">Nộp tiền</option>
+                        <option value="@CardEffectType.CollectFromEachPlayer">Thu từ mỗi người</option>
+                        <option value="@CardEffectType.PayEachPlayer">Trả cho mỗi người</option>
+                    </select>
+                    <input class="input" type="number" step="50" min="50" @bind="_customAmount" style="width:110px;" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" @onclick="() => _showCustomCardModal = false">Đóng</button>
+                <button type="button" class="btn btn-primary" @onclick="AddCustomCard">Thêm vào bộ bài</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private PlayerProfile _profile = new();
+    private List<PlayerSetup> _players = [];
+    private GameConfig Config { get; } = new();
+    private string _activePanel = "menu"; // menu | setup | online | wardrobe
+    private string _setupTab = "quick"; // quick | rules
+    private string _vipTab = "shinobi"; // shinobi | saiyan
+    private string _joinCode = string.Empty;
+    private bool _showCustomCardModal;
+
+    private string _customTitle = string.Empty;
+    private string _customDesc = string.Empty;
+    private CardDeckType _customDeck = CardDeckType.Chance;
+    private CardEffectType _customEffect = CardEffectType.AddMoney;
+    private int _customAmount = 500;
+
+    private int ExtraPlayers => Config.EnableDynamicBoardScaling ? Math.Max(0, _players.Count - 4) : 0;
+    private int PreviewTileCount => 40 + ExtraPlayers * 4;
+    private int PreviewDeckSize => 24 + ExtraPlayers * 3;
+    private int PreviewBankTotal => GameConfig.DefaultBankBaseMoney + Math.Max(0, _players.Count - 4) * GameConfig.BankMoneyPerExtraPlayer;
+
+    protected override void OnInitialized()
+    {
+        _profile = new PlayerProfile
+        {
+            Name = Session.LocalProfile.Name,
+            SkinId = Session.LocalProfile.SkinId,
+            ColorHex = Session.LocalProfile.ColorHex
+        };
+        if (CharacterSkinCatalog.GetById(_profile.SkinId).VipGroup == "saiyan")
+            _vipTab = "saiyan";
+
+        _players =
+        [
+            new PlayerSetup { Id = "p1", Name = _profile.Name, SkinId = _profile.SkinId, ColorHex = _profile.ColorHex, IsBot = false, IsHost = true },
+            new PlayerSetup { Id = "p2", Name = "Bot Minh", SkinId = "astronaut", ColorHex = "#38BDF8", IsBot = true },
+            new PlayerSetup { Id = "p3", Name = "Bot Lan", SkinId = "aodai", ColorHex = "#22C55E", IsBot = true },
+            new PlayerSetup { Id = "p4", Name = "Bot Huy", SkinId = "shipper", ColorHex = "#F43F5E", IsBot = true }
+        ];
+        Session.Changed += OnSessionChanged;
+    }
+
+    private bool _previewMounted;
+    private BoardShape _lastPreviewShape = BoardShape.Square;
+    private int _lastPreviewCount = 4;
+    private bool _lastPreviewDark;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_previewMounted)
+        {
+            try
+            {
+                _lastPreviewShape = Config.BoardShape;
+                _lastPreviewCount = _players.Count;
+                _lastPreviewDark = Session.IsDarkTheme;
+                _previewMounted = await JS.InvokeAsync<bool>("klineEngine3d.mountPreview", "lobby3dPreview", new
+                {
+                    theme = Session.IsDarkTheme ? "dark" : "light",
+                    quality = Session.GraphicsQuality,
+                    shape = Config.BoardShape.ToString(),
+                    playerCount = _players.Count,
+                    preset = "iso",
+                    autoOrbit = true,
+                    showcase = true
+                });
+            }
+            catch { }
+        }
+        else
+        {
+            if (_lastPreviewShape != Config.BoardShape || _lastPreviewCount != _players.Count)
+            {
+                _lastPreviewShape = Config.BoardShape;
+                _lastPreviewCount = _players.Count;
+                try { await JS.InvokeVoidAsync("klineEngine3d.setShapePreview", Config.BoardShape.ToString(), _players.Count); } catch { }
+            }
+            if (_lastPreviewDark != Session.IsDarkTheme)
+            {
+                _lastPreviewDark = Session.IsDarkTheme;
+                try { await JS.InvokeVoidAsync("klineEngine3d.setTheme", Session.IsDarkTheme ? "dark" : "light"); } catch { }
+            }
+        }
+    }
+
+    private void OpenWelcomeGuide()
+    {
+        Session.ShowWelcomeGuide = true;
+        Session.Notify();
+    }
+
+    private void OnSessionChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+        if (_previewMounted)
+        {
+            _ = JS.InvokeVoidAsync("klineEngine3d.unmount");
+        }
+    }
+
+    private async Task SyncProfileToHostPlayer()
+    {
+        if (_players.Count > 0)
+        {
+            _players[0].Name = string.IsNullOrWhiteSpace(_profile.Name) ? "Người chơi 1" : _profile.Name.Trim();
+            _players[0].SkinId = _profile.SkinId;
+            _players[0].ColorHex = _profile.ColorHex;
+        }
+        await Session.SaveProfileAsync(_profile);
+    }
+
+    private async Task SelectProfileSkin(CharacterSkin skin)
+    {
+        _profile.SkinId = skin.Id;
+        if (skin.VipGroup is not null) _vipTab = skin.VipGroup;
+        await SyncProfileToHostPlayer();
+    }
+
+    private async Task SelectProfileColor(string color)
+    {
+        _profile.ColorHex = color;
+        await SyncProfileToHostPlayer();
+    }
+
+    private void AddPlayer(bool isBot)
+    {
+        var idx = _players.Count;
+        var skin = CharacterSkinCatalog.All[idx % CharacterSkinCatalog.All.Count];
+        _players.Add(new PlayerSetup
+        {
+            Id = $"p{Guid.NewGuid().ToString("N")[..6]}",
+            Name = isBot ? $"Bot {idx + 1}" : $"Người chơi {idx + 1}",
+            SkinId = skin.Id,
+            ColorHex = CharacterSkinCatalog.GenerateColor(idx),
+            IsBot = isBot
+        });
+    }
+
+    private void ToggleBot(int idx)
+    {
+        if (idx >= 0 && idx < _players.Count)
+            _players[idx].IsBot = !_players[idx].IsBot;
+    }
+
+    private void RemovePlayer(int idx)
+    {
+        if (_players.Count > 2) _players.RemoveAt(idx);
+    }
+
+    private void AddCustomCard()
+    {
+        if (string.IsNullOrWhiteSpace(_customTitle)) return;
+        Config.CustomCards.Add(new CardDefinition
+        {
+            Id = $"custom_{Guid.NewGuid().ToString("N")[..6]}",
+            Deck = _customDeck,
+            Title = _customTitle.Trim(),
+            Description = string.IsNullOrWhiteSpace(_customDesc) ? $"{_customTitle.Trim()} ({_customAmount:N0}K)." : _customDesc.Trim(),
+            Effect = _customEffect,
+            Amount = Math.Max(50, _customAmount),
+            IsCustom = true
+        });
+        _customTitle = string.Empty;
+        _customDesc = string.Empty;
+    }
+
+    private async Task StartLocalGame()
+    {
+        await SyncProfileToHostPlayer();
+        Session.IsOnlineMode = false;
+        await Session.StartNewGameAsync(_players, Config);
+        Nav.NavigateTo("/game");
+    }
+
+    private async Task ContinueSavedGame()
+    {
+        if (await Session.LoadSavedGameAsync())
+            Nav.NavigateTo("/game");
+    }
+
+    private async Task CreateOnlineRoom()
+    {
+        await SyncProfileToHostPlayer();
+        Nav.NavigateTo("/online/host");
+    }
+
+    private async Task JoinOnlineRoom()
+    {
+        if (string.IsNullOrWhiteSpace(_joinCode)) return;
+        await SyncProfileToHostPlayer();
+        Nav.NavigateTo($"/online/join/{Uri.EscapeDataString(_joinCode.Trim().ToUpperInvariant())}");
+    }
+}

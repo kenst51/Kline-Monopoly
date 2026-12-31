@@ -1,0 +1,140 @@
+<div class="modal-backdrop" @onclick="() => OnClose.InvokeAsync(_dontShowAgain)">
+    <div class="modal-box guide-modal" @onclick:stopPropagation="true">
+        <div class="modal-header">
+            <div class="guide-head-title">
+                <span class="codex-badge">HƯỚNG DẪN NHANH · @(_step + 1)/5</span>
+                <h2>@_steps[_step].Title</h2>
+            </div>
+            <button type="button" class="btn btn-icon btn-sm" @onclick="() => OnClose.InvokeAsync(_dontShowAgain)" title="Đóng">
+                <UiIcon Name="close" />
+            </button>
+        </div>
+
+        <div class="guide-progress" role="tablist" aria-label="Các bước hướng dẫn">
+            @for (var i = 0; i < _steps.Length; i++)
+            {
+                var idx = i;
+                <button type="button"
+                        class="guide-step-dot @(idx == _step ? "active" : idx < _step ? "done" : "")"
+                        @onclick="() => _step = idx"
+                        title="@_steps[idx].Title">
+                    <span>@(idx + 1)</span>
+                    <small>@_steps[idx].ShortLabel</small>
+                </button>
+            }
+        </div>
+
+        <div class="guide-body">
+            @switch (_step)
+            {
+                case 0:
+                    <div class="codex-stats">
+                        <div class="codex-stat-card"><strong>15.000K</strong><span>Tiền khởi đầu</span></div>
+                        <div class="codex-stat-card"><strong>+2.000K</strong><span>Qua ô Xuất Phát</span></div>
+                        <div class="codex-stat-card"><strong>6 ô đích</strong><span>Khi tung viên 1</span></div>
+                    </div>
+                    <div class="guide-card">
+                        <h3>Hai cách tung xúc xắc 3D</h3>
+                        <p><strong>Tung 2 viên:</strong> Đổ cả 2 viên ngay trong khay trung tâm. Cả lượt của bạn, Bot và người chơi Online đều hiện xúc xắc 3D nảy đồng bộ trước khi quân cờ di chuyển.</p>
+                        <p><strong>Từng viên:</strong> Tung viên 1 để xem trước <strong>6 ô đích phát sáng</strong> trên bàn cờ, rồi mới tung viên 2.</p>
+                    </div>
+                    <div class="codex-tip">
+                        <strong>Mẹo nhỏ:</strong> Đổ đôi (2 viên bằng nhau) được tặng thêm 1 lượt. Đổ đôi <strong>3 lần liên tiếp</strong> sẽ vào thẳng Trại Giam.
+                    </div>
+                    break;
+
+                case 1:
+                    <div class="guide-key-grid">
+                        <div class="guide-key-item"><kbd class="kbd-chip">Kéo chuột</kbd><span>Xoay quanh đảo 3D Sài Gòn</span></div>
+                        <div class="guide-key-item"><kbd class="kbd-chip">Cuộn chuột</kbd><span>Phóng to / Thu nhỏ mượt</span></div>
+                        <div class="guide-key-item"><kbd class="kbd-chip">Bấm ô 3D</kbd><span>Mở ngay Sổ Đỏ địa danh</span></div>
+                        <div class="guide-key-item"><kbd class="kbd-chip">WASD / ↑↓←→</kbd><span>Dạo phố góc nhìn thứ nhất</span></div>
+                    </div>
+                    <div class="guide-card">
+                        <h3>5 góc camera &amp; chất lượng đồ họa</h3>
+                        <p>Dùng cụm nút góc phải trên để chuyển nhanh giữa <strong>Iso</strong>, <strong>Trên cao</strong>, <strong>Gần</strong>, <strong>Theo dõi</strong> và <strong>Dạo phố</strong>.</p>
+                        <p>Máy yếu hoặc điện thoại có thể bấm <strong>3D: Cao / 3D: Nhẹ</strong> để giảm tải bóng đổ mà vẫn giữ trọn lối chơi.</p>
+                    </div>
+                    break;
+
+                case 2:
+                    <div class="codex-stats">
+                        <div class="codex-stat-card"><strong>Hết vòng 1</strong><span>Mới mở mua đất</span></div>
+                        <div class="codex-stat-card"><strong>×2 tiền thuê</strong><span>Đủ trọn bộ màu</span></div>
+                        <div class="codex-stat-card"><strong>1–5 phút</strong><span>Bảo hiểm giữ chỗ</span></div>
+                    </div>
+                    <div class="guide-card">
+                        <h3>Xây nhà, Bảo hiểm &amp; Ngân hàng</h3>
+                        <p>Sở hữu đủ nhóm màu không thế chấp để xây đều <strong>1–4 căn nhà</strong> và nâng cấp <strong>Khách sạn / Công trình biểu tượng</strong> (Landmark 81, Bitexco, Chợ Bến Thành...).</p>
+                        <p>Bấm ô đất trống để mua <strong>Bảo hiểm đất</strong> khóa quyền mua của đối thủ (cần có ít nhất 1 BĐS), hoặc mở nút <strong>Ngân hàng</strong> để gửi tiết kiệm, vay vốn 50% giá đất và vay P2P giữa người chơi.</p>
+                    </div>
+                    break;
+
+                case 3:
+                    <div class="guide-card">
+                        <h3>Thẻ Cơ Hội / Khí Vận &amp; Giao dịch</h3>
+                        <p>Khi quân cờ đáp hẳn xuống ô <strong>Cơ Hội / Khí Vận</strong>, lá bài 3D sẽ phóng lên từ cọc trung tâm trước khi mở hộp thoại úp mặt để bạn bấm lật.</p>
+                        <p><strong>Thẻ Ra Tù Miễn Phí</strong> có thể giữ dùng, đem trao đổi hoặc <strong>bán nhanh cho Ngân hàng (+500K)</strong> bất cứ lúc nào.</p>
+                    </div>
+                    <div class="guide-card">
+                        <h3>Trại Giam &amp; Cơ chế Gỡ Nợ 3 lượt</h3>
+                        <p>Ra tù bằng Thẻ Ra Tù, đổ đôi, <strong>Bảo lãnh 2 chiều (500K)</strong>, hoặc được <strong>ân xá miễn phí ở lượt thứ 5</strong>.</p>
+                        <p>Khi bật Gỡ Nợ, số dư âm trong mức <strong>-5.000K</strong> có <strong>3 lượt</strong> để bán nhà / thế chấp (nhận 50%, chuộc 55%) kéo về dương.</p>
+                    </div>
+                    break;
+
+                default:
+                    <div class="guide-card">
+                        <h3>Nhân vật Sài Gòn &amp; 4 Shinobi VIP</h3>
+                        <p>Vào khối <strong>Tủ Nhân Vật</strong> để chọn trong <strong>12 nhân vật Sài Gòn</strong> hoặc <strong>4 Shinobi VIP</strong> (Naruto, Sasuke, Itachi, Minato) có hiệu ứng Nhẫn Thuật đặc biệt khi chạy, nhận tiền và rút thẻ (chỉ mang tính thẩm mỹ, không phá vỡ cân bằng luật).</p>
+                    </div>
+                    <div class="guide-card">
+                        <h3>Online P2P, Ngày/Đêm &amp; Âm thanh</h3>
+                        <p>Mở <strong>Phòng Online</strong> để tạo mã phòng (vd: <strong>SG8429</strong>) chơi cùng bạn bè không cần cài thêm app.</p>
+                        <p>Trên thanh trên cùng: đổi tốc độ <strong>0.5x/1x/2x</strong>, bấm nút <strong>Loa</strong> để chỉnh 3 thanh âm lượng (nhạc nền tự trộn 6 bài vui tươi), và bấm <strong>Mặt trời / Mặt trăng</strong> để chuyển <strong>Ban ngày / Phố đêm</strong>.</p>
+                    </div>
+                    break;
+            }
+        </div>
+
+        <label class="guide-check">
+            <input type="checkbox" @bind="_dontShowAgain" />
+            Không tự hiện lại lần sau
+        </label>
+
+        <div class="modal-footer guide-footer">
+            <button type="button" class="btn" @onclick="OnOpenFullRules">Mở Bộ Luật đầy đủ</button>
+            <div class="guide-nav-btns">
+                <button type="button" class="btn" disabled="@(_step == 0)" @onclick="PrevStep">← Trước</button>
+                @if (_step < _steps.Length - 1)
+                {
+                    <button type="button" class="btn btn-primary" @onclick="NextStep">Tiếp →</button>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-primary" @onclick="() => OnClose.InvokeAsync(_dontShowAgain)">Bắt đầu chơi</button>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public EventCallback<bool> OnClose { get; set; }
+    [Parameter] public EventCallback OnOpenFullRules { get; set; }
+
+    private int _step;
+    private bool _dontShowAgain = true;
+
+    private static readonly (string ShortLabel, string Title)[] _steps =
+    [
+        ("Xúc xắc", "1. Vòng chơi và Xúc xắc 3D"),
+        ("Điều khiển", "2. Điều khiển Đảo 3D & Camera"),
+        ("Xây dựng", "3. Mua đất, Bảo hiểm & Ngân hàng"),
+        ("Thẻ & Nợ", "4. Thẻ bài, Trại Giam & Gỡ nợ"),
+        ("Mở rộng", "5. Shinobi VIP, Online & Âm thanh")
+    ];
+
+    private void PrevStep() { if (_step > 0) _step--; }
+    private void NextStep() { if (_step < _steps.Length - 1) _step++; }
+}

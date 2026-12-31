@@ -1,0 +1,309 @@
+@inject GameSessionService Session
+@implements IDisposable
+
+@if (State.PendingTrade is { } pending)
+{
+    var from = Session.Engine!.GetPlayer(pending.FromPlayerId);
+    var to = Session.Engine!.GetPlayer(pending.ToPlayerId);
+    var canReply = to is not null && !to.IsBot && (!Session.IsOnlineMode || Session.LocalPlayerId == to.Id);
+
+    <div class="modal-backdrop">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2>Đề nghị giao dịch</h2>
+            </div>
+            <p style="font-size:0.88rem;margin:0 0 10px;">
+                <strong>@from?.Name</strong> gửi đề nghị tới <strong>@to?.Name</strong>
+                @if (pending.IncludesBailout)
+                {
+                    <span class="pill pill-gold" style="margin-left:6px;">Kèm bảo lãnh 500K</span>
+                }
+                else if (pending.RequestsBailout)
+                {
+                    <span class="pill pill-warn" style="margin-left:6px;">Kêu gọi bảo lãnh 500K</span>
+                }
+            </p>
+            <div class="trade-cols">
+                <div class="trade-col">
+                    <div class="field-label">@(pending.RequestsBailout ? $"Quyền lợi dành cho {to?.Name}" : $"{from?.Name} đưa ra")</div>
+                    <div style="font-size:0.84rem;">Tiền mặt: <strong>@pending.CashOffered.ToString("N0")K</strong></div>
+                    @if (pending.JailCardsOffered > 0)
+                    {
+                        <div style="font-size:0.84rem;">Thẻ Ra Tù: <strong>@pending.JailCardsOffered</strong></div>
+                    }
+                    @foreach (var idx in pending.PropertiesOffered)
+                    {
+                        <div style="font-size:0.82rem;">• @State.Tiles[idx].Name</div>
+                    }
+                </div>
+                <div class="trade-col">
+                    @if (pending.RequestsBailout)
+                    {
+                        <div class="field-label">Nghĩa vụ bảo lãnh</div>
+                        <div style="font-size:0.84rem;color:var(--text-muted);">
+                            Đóng <strong>@State.Config.JailBail.ToString("N0")K</strong> cho Ngân hàng để @from?.Name ra tù ngay.
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="field-label">@to?.Name đưa lại</div>
+                        <div style="font-size:0.84rem;">Tiền mặt: <strong>@pending.CashRequested.ToString("N0")K</strong></div>
+                        @if (pending.JailCardsRequested > 0)
+                        {
+                            <div style="font-size:0.84rem;">Thẻ Ra Tù: <strong>@pending.JailCardsRequested</strong></div>
+                        }
+                        @foreach (var idx in pending.PropertiesRequested)
+                        {
+                            <div style="font-size:0.82rem;">• @State.Tiles[idx].Name</div>
+                        }
+                    }
+                </div>
+            </div>
+            <div class="modal-footer">
+                @if (canReply)
+                {
+                    <button type="button" class="btn btn-danger" @onclick="Reject">Từ chối</button>
+                    <button type="button" class="btn btn-primary" @onclick="Accept">Đồng ý</button>
+                }
+                else
+                {
+                    <span style="font-size:0.84rem;color:var(--text-muted);">Đang chờ @to?.Name phản hồi...</span>
+                }
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    var me = State.CurrentPlayer;
+    var others = State.Players.Where(p => !p.IsBankrupt && p.Id != me.Id).ToList();
+    var target = others.FirstOrDefault(p => p.Id == _targetId) ?? others.FirstOrDefault();
+
+    <div class="modal-backdrop" @onclick="OnClose">
+        <div class="modal-box wide" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <h2>Tạo giao dịch / Bảo lãnh ra tù</h2>
+                <button type="button" class="btn btn-icon btn-sm" @onclick="OnClose"><UiIcon Name="close" /></button>
+            </div>
+
+            <div style="margin-bottom:12px;">
+                <label class="field-label">Chọn người giao dịch</label>
+                <select class="input" @bind="_targetId">
+                    @foreach (var o in others)
+                    {
+                        <option value="@o.Id">@o.Name (@o.Money.ToString("N0")K)@(o.InJail ? " [Đang ở tù]" : "")</option>
+                    }
+                </select>
+            </div>
+
+            @if (target is not null)
+            {
+                @if (target.InJail && me.Position == State.JailIndex && !me.InJail)
+                {
+                    <label style="display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:9px;background:var(--gold-soft);border:1px solid var(--border-strong);margin-bottom:12px;font-size:0.84rem;cursor:pointer;">
+                        <input type="checkbox" @bind="_includesBailout" />
+                        Đóng bảo lãnh 500K giúp @target.Name ra tù (có thể đổi lấy đất/tiền hoặc miễn phí)
+                    </label>
+                }
+                else if (target.InJail && !me.InJail)
+                {
+                    <div style="padding:8px 10px;border-radius:8px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:12px;font-size:0.8rem;color:var(--text-muted);">
+                        Chỉ được chủ động bảo lãnh khi bạn đang đứng tại ô Thăm Tù.
+                    </div>
+                }
+                else if (me.InJail && !target.InJail)
+                {
+                    <label style="display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:9px;background:var(--gold-soft);border:1px solid var(--border-strong);margin-bottom:12px;font-size:0.84rem;cursor:pointer;">
+                        <input type="checkbox" @bind="_requestsBailout" />
+                        Kêu gọi @target.Name đóng bảo lãnh 500K giúp bạn ra tù (kèm điều kiện bên dưới)
+                    </label>
+                }
+
+                <div class="trade-cols">
+                    @{
+                        var myProps = TradeableProps(me.Id).ToList();
+                        var targetProps = TradeableProps(target.Id).ToList();
+                    }
+                    <div class="trade-col">
+                        <div class="field-label">@(_requestsBailout ? $"Quyền lợi dành cho {target.Name} (người bảo lãnh)" : $"Bạn đưa ra ({me.Name})")</div>
+                        <label style="font-size:0.74rem;color:var(--text-muted);display:block;margin-bottom:3px;">Tiền mặt đưa ra (K)</label>
+                        <input class="input" type="number" step="50" min="0" max="@Math.Max(0, me.Money)" @bind="_cashOffered" />
+                        @if (me.GetOutOfJailCards.Count > 0)
+                        {
+                            <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:0.82rem;">
+                                <input type="checkbox" @bind="_offerJailCard" /> Đưa 1 Thẻ Ra Tù
+                            </label>
+                        }
+                        <div class="prop-check-list">
+                            @if (myProps.Count == 0)
+                            {
+                                <div style="font-size:0.76rem;color:var(--text-muted);padding:4px 0;">Chưa có đất khả dụng để giao dịch.</div>
+                            }
+                            else
+                            {
+                                @foreach (var prop in myProps)
+                                {
+                                    var tile = State.Tiles[prop.TileIndex];
+                                    <label class="prop-check-item">
+                                        <input type="checkbox" checked="@_propsOffered.Contains(prop.TileIndex)" @onchange="e => ToggleProp(_propsOffered, prop.TileIndex, e)" />
+                                        <span>@tile.Name (@tile.Price.ToString("N0")K)</span>
+                                    </label>
+                                }
+                            }
+                        </div>
+                    </div>
+
+                    <div class="trade-col">
+                        @if (_requestsBailout)
+                        {
+                            <div class="field-label">Quyền lợi người ở tù</div>
+                            <div style="font-size:0.82rem;color:var(--text-muted);line-height:1.45;padding:6px 0;">
+                                Người ở tù chỉ nhận quyền lợi duy nhất: Được <strong>@target.Name</strong> đóng <strong>@State.Config.JailBail.ToString("N0")K</strong> bảo lãnh ra tù ngay.
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="field-label">Bạn muốn nhận (@target.Name)</div>
+                            <label style="font-size:0.74rem;color:var(--text-muted);display:block;margin-bottom:3px;">Tiền mặt muốn nhận (K)</label>
+                            <input class="input" type="number" step="50" min="0" max="@Math.Max(0, target.Money)" @bind="_cashRequested" />
+                            @if (target.GetOutOfJailCards.Count > 0)
+                            {
+                                <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:0.82rem;">
+                                    <input type="checkbox" @bind="_requestJailCard" /> Xin 1 Thẻ Ra Tù
+                                </label>
+                            }
+                            <div class="prop-check-list">
+                                @if (targetProps.Count == 0)
+                                {
+                                    <div style="font-size:0.76rem;color:var(--text-muted);padding:4px 0;">Chưa có đất khả dụng để giao dịch.</div>
+                                }
+                                else
+                                {
+                                    @foreach (var prop in targetProps)
+                                    {
+                                        var tile = State.Tiles[prop.TileIndex];
+                                        <label class="prop-check-item">
+                                            <input type="checkbox" checked="@_propsRequested.Contains(prop.TileIndex)" @onchange="e => ToggleProp(_propsRequested, prop.TileIndex, e)" />
+                                            <span>@tile.Name (@tile.Price.ToString("N0")K)</span>
+                                        </label>
+                                    }
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+
+            @if (!string.IsNullOrEmpty(_error))
+            {
+                <div style="color:var(--red);font-size:0.82rem;margin-top:8px;">@_error</div>
+            }
+
+            <div class="modal-footer">
+                <button type="button" class="btn" @onclick="OnClose">Hủy</button>
+                <button type="button" class="btn btn-primary" @onclick="SendOffer">Gửi đề nghị</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool DefaultRequestBailout { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    private GameState State => Session.State!;
+    private string _targetId = string.Empty;
+    private int _cashOffered;
+    private int _cashRequested;
+    private bool _offerJailCard;
+    private bool _requestJailCard;
+    private bool _includesBailout;
+    private bool _requestsBailout;
+    private readonly HashSet<int> _propsOffered = [];
+    private readonly HashSet<int> _propsRequested = [];
+    private string _error = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnSessionChanged;
+        _requestsBailout = DefaultRequestBailout && State.CurrentPlayer.InJail;
+        var first = State.Players.FirstOrDefault(p => !p.IsBankrupt && p.Id != State.CurrentPlayer.Id && (!_requestsBailout || !p.InJail))
+                    ?? State.Players.FirstOrDefault(p => !p.IsBankrupt && p.Id != State.CurrentPlayer.Id);
+        if (first is not null) _targetId = first.Id;
+    }
+
+    private void OnSessionChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+
+    private IEnumerable<PropertyState> TradeableProps(string ownerId)
+        => State.Properties.Values.Where(p =>
+        {
+            if (p.OwnerId != ownerId || p.Houses > 0) return false;
+            var gid = State.Tiles[p.TileIndex].ColorGroupId;
+            return gid is null || Session.Engine!.GetGroupProperties(gid).All(gp => gp.Houses == 0);
+        });
+
+    private static void ToggleProp(HashSet<int> set, int index, ChangeEventArgs e)
+    {
+        if (e.Value is true) set.Add(index);
+        else set.Remove(index);
+    }
+
+    private async Task SendOffer()
+    {
+        if (string.IsNullOrEmpty(_targetId)) return;
+        var offer = new TradeOffer
+        {
+            FromPlayerId = State.CurrentPlayer.Id,
+            ToPlayerId = _targetId,
+            CashOffered = Math.Max(0, _cashOffered),
+            CashRequested = _requestsBailout ? 0 : Math.Max(0, _cashRequested),
+            PropertiesOffered = _propsOffered.ToList(),
+            PropertiesRequested = _requestsBailout ? [] : _propsRequested.ToList(),
+            JailCardsOffered = _offerJailCard ? 1 : 0,
+            JailCardsRequested = _requestsBailout ? 0 : (_requestJailCard ? 1 : 0),
+            IncludesBailout = _includesBailout,
+            RequestsBailout = _requestsBailout
+        };
+
+        if (!offer.IncludesBailout && !offer.RequestsBailout
+            && offer.PropertiesOffered.Count == 0
+            && offer.PropertiesRequested.Count == 0
+            && offer.JailCardsOffered == 0
+            && offer.JailCardsRequested == 0)
+        {
+            _error = "Giao dịch cần kèm ít nhất 1 ô đất, Thẻ Ra Tù hoặc bảo lãnh ra tù.";
+            return;
+        }
+
+        if (Session.IsOnlineMode && !Session.IsOnlineHost)
+        {
+            await Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.ProposeTrade, ActorPlayerId = State.CurrentPlayer.Id, TradeOffer = offer });
+            _error = string.Empty;
+            await OnClose.InvokeAsync();
+            return;
+        }
+
+        if (Session.Engine!.ProposeTrade(offer))
+        {
+            _error = string.Empty;
+            await Session.AfterMutationAsync();
+            await OnClose.InvokeAsync();
+        }
+        else
+        {
+            _error = "Đề nghị không hợp lệ hoặc không đủ tiền mặt (tính cả 500K bảo lãnh nếu có).";
+        }
+    }
+
+    private async Task Accept()
+    {
+        await Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.AcceptTrade, ActorPlayerId = State.PendingTrade?.ToPlayerId ?? "" });
+        await OnClose.InvokeAsync();
+    }
+
+    private async Task Reject()
+    {
+        await Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.RejectTrade, ActorPlayerId = State.PendingTrade?.ToPlayerId ?? "" });
+        await OnClose.InvokeAsync();
+    }
+}

@@ -1,0 +1,75 @@
+@inject GameSessionService Session
+@inject NavigationManager Nav
+
+@if (Session.State is { Phase: TurnPhase.GameOver } state)
+{
+    var ranked = state.Players
+        .OrderBy(p => p.IsBankrupt)
+        .ThenByDescending(p => Session.Engine!.CalculateNetWorth(p.Id))
+        .ToList();
+    var winner = ranked.FirstOrDefault();
+    var topRentPlayer = state.Players.OrderByDescending(p => p.Stats.TotalRentCollected).FirstOrDefault();
+    var topProp = state.Properties.Values.OrderByDescending(p => p.TotalRentCollected).FirstOrDefault();
+    var mostJailed = state.Players.OrderByDescending(p => p.Stats.TimesInJail).FirstOrDefault();
+
+    <div class="modal-backdrop">
+        <div class="modal-box wide">
+            <div class="modal-header">
+                <h2>Kết thúc ván đấu</h2>
+            </div>
+
+            @if (winner is not null)
+            {
+                <div style="display:flex;align-items:center;gap:14px;padding:14px;border-radius:12px;background:var(--gold-soft);border:1px solid var(--border-strong);margin-bottom:14px;">
+                    <CharacterAvatar SkinId="@winner.SkinId" ColorHex="@winner.ColorHex" Size="56" />
+                    <div>
+                        <div style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.12em;color:var(--gold);font-weight:700;">Chiến thắng</div>
+                        <div style="font-size:1.35rem;font-weight:800;">@winner.Name</div>
+                        <div style="font-size:0.84rem;color:var(--text-muted);">@state.GameOverReason</div>
+                    </div>
+                </div>
+            }
+
+            <table class="rent-table">
+                <thead><tr><th>Hạng</th><th>Người chơi</th><th>Tiền mặt</th><th>Tổng tài sản</th></tr></thead>
+                <tbody>
+                    @for (var i = 0; i < ranked.Count; i++)
+                    {
+                        var p = ranked[i];
+                        <tr>
+                            <td>@(i + 1)</td>
+                            <td>
+                                <span style="display:inline-flex;align-items:center;gap:7px;">
+                                    <CharacterAvatar SkinId="@p.SkinId" ColorHex="@p.ColorHex" Size="22" />
+                                    @p.Name @(p.IsBankrupt ? "(Phá sản)" : "")
+                                </span>
+                            </td>
+                            <td>@p.Money.ToString("N0")K</td>
+                            <td>@Session.Engine!.CalculateNetWorth(p.Id).ToString("N0")K</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            <div class="preview-strip" style="margin-top:14px;justify-content:space-between;">
+                <span>Tổng vòng: @state.RoundNumber</span>
+                @if (topRentPlayer is not null && topRentPlayer.Stats.TotalRentCollected > 0)
+                {
+                    <span>Thu thuê cao nhất: @topRentPlayer.Name (@topRentPlayer.Stats.TotalRentCollected.ToString("N0")K)</span>
+                }
+                @if (topProp is not null && topProp.TotalRentCollected > 0)
+                {
+                    <span>Địa danh sinh lời nhất: @state.Tiles[topProp.TileIndex].Name (@topProp.TotalRentCollected.ToString("N0")K)</span>
+                }
+                @if (mostJailed is not null && mostJailed.Stats.TimesInJail > 0)
+                {
+                    <span>Vào tù nhiều nhất: @mostJailed.Name (@mostJailed.Stats.TimesInJail lần)</span>
+                }
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" @onclick='() => Nav.NavigateTo("/")'>Về sảnh chờ chơi ván mới</button>
+            </div>
+        </div>
+    </div>
+}

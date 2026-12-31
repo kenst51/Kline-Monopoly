@@ -1,0 +1,82 @@
+@inject GameSessionService Session
+@implements IDisposable
+
+<div class="audio-popover-backdrop" @onclick="OnClose"></div>
+<div class="audio-popover" @onclick:stopPropagation="true">
+    <div class="audio-popover-head">
+        <strong>Âm thanh</strong>
+        <button type="button" class="btn btn-sm btn-icon" @onclick="OnClose" title="Đóng">
+            <UiIcon Name="close" />
+        </button>
+    </div>
+
+    <div class="audio-row">
+        <button type="button" class="audio-mute-btn @(Session.MasterMuted ? "muted" : "")"
+                @onclick="() => Session.ToggleMasterMuteAsync()"
+                title="@(Session.MasterMuted ? "Bật âm lượng tổng" : "Tắt toàn bộ âm thanh")">
+            <UiIcon Name="@(Session.MasterMuted ? "mute" : "sound")" />
+        </button>
+        <div class="audio-slider-wrap">
+            <div class="audio-label-line">
+                <span>Tổng</span>
+                <strong>@(Session.MasterMuted ? "Tắt" : $"{Math.Round(Session.MasterVolume * 100)}%")</strong>
+            </div>
+            <input type="range" min="0" max="100" step="1"
+                   class="audio-slider"
+                   value="@((int)Math.Round(Session.MasterVolume * 100))"
+                   @oninput="OnMasterInput" />
+        </div>
+    </div>
+
+    <div class="audio-row">
+        <button type="button" class="audio-mute-btn @(Session.MusicMuted || Session.MasterMuted ? "muted" : "")"
+                @onclick="() => Session.ToggleMusicAsync()"
+                title="@(Session.MusicMuted ? "Bật nhạc nền" : "Tắt nhạc nền")">
+            <UiIcon Name="@(Session.MusicMuted || Session.MasterMuted ? "music-off" : "music")" />
+        </button>
+        <div class="audio-slider-wrap">
+            <div class="audio-label-line">
+                <span>Nhạc nền</span>
+                <strong>@(Session.MusicMuted || Session.MasterMuted ? "Tắt" : $"{Math.Round(Session.MusicVolume * 100)}%")</strong>
+            </div>
+            <input type="range" min="0" max="100" step="1"
+                   class="audio-slider"
+                   value="@((int)Math.Round(Session.MusicVolume * 100))"
+                   @oninput="OnMusicInput" />
+        </div>
+    </div>
+
+    <div class="audio-row">
+        <button type="button" class="audio-mute-btn @(Session.SfxMuted || Session.MasterMuted ? "muted" : "")"
+                @onclick="() => Session.ToggleMuteAsync()"
+                title="@(Session.SfxMuted ? "Bật hiệu ứng" : "Tắt hiệu ứng")">
+            <UiIcon Name="@(Session.SfxMuted || Session.MasterMuted ? "mute" : "sound")" />
+        </button>
+        <div class="audio-slider-wrap">
+            <div class="audio-label-line">
+                <span>Hiệu ứng</span>
+                <strong>@(Session.SfxMuted || Session.MasterMuted ? "Tắt" : $"{Math.Round(Session.SfxVolume * 100)}%")</strong>
+            </div>
+            <input type="range" min="0" max="100" step="1"
+                   class="audio-slider"
+                   value="@((int)Math.Round(Session.SfxVolume * 100))"
+                   @oninput="OnSfxInput" />
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    protected override void OnInitialized() => Session.Changed += OnChanged;
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    private static double ParsePct(ChangeEventArgs e)
+        => double.TryParse(e.Value?.ToString(), out var pct) ? Math.Clamp(pct / 100.0, 0, 1) : 0;
+
+    private Task OnMasterInput(ChangeEventArgs e) => Session.SetMasterVolumeAsync(ParsePct(e));
+    private Task OnMusicInput(ChangeEventArgs e) => Session.SetMusicVolumeAsync(ParsePct(e));
+    private Task OnSfxInput(ChangeEventArgs e) => Session.SetSfxVolumeAsync(ParsePct(e));
+
+    public void Dispose() => Session.Changed -= OnChanged;
+}

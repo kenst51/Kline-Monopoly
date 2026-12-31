@@ -1,0 +1,220 @@
+<div class="modal-backdrop" @onclick="OnClose">
+    <div class="modal-box codex-modal" @onclick:stopPropagation="true">
+        <div class="modal-header codex-header">
+            <div>
+                <span class="codex-badge">SỔ TAY CHÍNH THỨC · KLINE SPACE</span>
+                <h2>Bộ Luật Kline Monopoly</h2>
+            </div>
+            <button type="button" class="btn btn-icon btn-sm" @onclick="OnClose" title="Đóng">
+                <UiIcon Name="close" />
+            </button>
+        </div>
+
+        <div class="codex-layout">
+            <nav class="codex-nav" aria-label="Mục lục bộ luật">
+                @for (var i = 0; i < _chapters.Length; i++)
+                {
+                    var idx = i;
+                    <button type="button"
+                            class="codex-nav-btn @(idx == _chapter ? "active" : "")"
+                            @onclick="() => _chapter = idx">
+                        <span class="codex-num">@(idx + 1)</span>
+                        <span>@_chapters[idx]</span>
+                    </button>
+                }
+            </nav>
+
+            <section class="codex-body">
+                @switch (_chapter)
+                {
+                    case 0:
+                        <h3>1. Tiền tệ, Khởi đầu &amp; Ngân quỹ</h3>
+                        <div class="codex-stats">
+                            <div class="codex-stat-card"><strong>15.000K</strong><span>Mỗi người khởi đầu</span></div>
+                            <div class="codex-stat-card"><strong>+2.000K</strong><span>Qua ô Xuất Phát</span></div>
+                            <div class="codex-stat-card"><strong>205.800K</strong><span>Quỹ chuẩn 4 người</span></div>
+                            <div class="codex-stat-card"><strong>+50.000K</strong><span>Mỗi người thêm</span></div>
+                        </div>
+                        <p>Đơn vị tiền là <strong>nghìn VNĐ (K)</strong> (tương ứng <code>1.500K = 1,5 triệu VNĐ</code>). Người chơi bắt đầu tại ô <strong>XUẤT PHÁT (ô 0)</strong>.</p>
+                        <ul class="codex-list">
+                            <li><strong>Ngân hàng Vô hạn (mặc định BẬT):</strong> Ngân hàng luôn đủ tiền chi thưởng, mua lại nhà, thế chấp và trả lãi gửi.</li>
+                            <li><strong>Ngân hàng Hữu hạn (khi tắt):</strong> Ngân hàng thu tiền mua đất/nhà/thuế vào quỹ và chi ra theo đúng số dư thực tế. Nếu chạm <code>0K</code>, chỉ chi tối đa phần còn lại cho tới khi có người nộp tiền vào.</li>
+                            <li><strong>Mục tiêu thắng:</strong> Trụ lại cuối cùng trên bàn cờ, hoặc sở hữu <strong>tổng tài sản lớn nhất</strong> (tiền mặt + đất + nhà + tiết kiệm - nợ vay) khi hết giới hạn vòng.</li>
+                        </ul>
+                        break;
+
+                    case 1:
+                        <h3>2. Bàn cờ 4 Hình Dáng &amp; Mở Rộng Động</h3>
+                        <p>Ngay tại khối <strong>Tạo Ván Mới</strong>, bạn có thể chọn 1 trong <strong>4 hình dáng bàn cờ</strong> (đảo 3D biến đổi trực tiếp): <strong>Vuông</strong>, <strong>Chữ nhật ngang</strong>, <strong>Vòng tròn</strong> và <strong>Đường uốn lượn</strong>.</p>
+                        <table class="codex-table">
+                            <thead>
+                                <tr><th>Số người (N)</th><th>Kích thước ô</th><th>Nhà Ngân hàng</th><th>Khách sạn</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr><td>2 – 4 người</td><td>40 ô (chuẩn)</td><td>32 căn</td><td>12 căn</td></tr>
+                                <tr><td>5 người (E=1)</td><td>44 ô (+4 ô)</td><td>40 căn (+8)</td><td>15 căn (+3)</td></tr>
+                                <tr><td>N &gt; 4 (E = N−4)</td><td>40 + 4E ô</td><td>32 + 8E căn</td><td>12 + 3E căn</td></tr>
+                            </tbody>
+                        </table>
+                        <div class="codex-tip">
+                            Mỗi 4 ô mở rộng thêm gồm <strong>2 ô đất TP.HCM mới + 1 Cơ Hội + 1 Khí Vận</strong>, đồng thời bộ thẻ tự động tổ hợp thêm <strong>+3 lá mới / bộ</strong> theo địa danh thực tế trên bàn cờ.
+                        </div>
+                        break;
+
+                    case 2:
+                        <h3>3. Quy Tắc Xúc Xắc &amp; Di Chuyển</h3>
+                        <ul class="codex-list">
+                            <li><strong>Tung 2 viên cùng lúc:</strong> Đổ cả 2 viên trong khay 3D, dừng 1 nhịp để nhìn rõ kết quả rồi quân cờ nhảy từng ô theo chiều kim đồng hồ.</li>
+                            <li><strong>Tung từng viên:</strong> Đổ viên 1 để bàn cờ làm sáng <strong>6 ô đích tiềm năng</strong>, sau đó bấm <strong>Tung viên 2</strong> để cộng tổng và di chuyển.</li>
+                            <li><strong>Đổ đôi (2 viên giống nhau):</strong> Được tặng thêm 1 lượt tung. Nếu <strong>đổ đôi 3 lần liên tiếp</strong>, bạn lập tức bị đưa thẳng vào <strong>Trại Giam</strong> (không nhận +2.000K qua Xuất Phát).</li>
+                            <li><strong>Đồng bộ đối phương:</strong> Cả lượt của Bot, hết giờ tự tung lẫn đối phương Online P2P đều phát hoạt ảnh xúc xắc 3D nảy thật trước khi nhảy quân cờ.</li>
+                        </ul>
+                        break;
+
+                    case 3:
+                        <h3>4. Mua Đất, Đấu Giá &amp; Bảo Hiểm Đất</h3>
+                        <ul class="codex-list">
+                            <li><strong>Luật hết vòng 1 mới mua (mặc định BẬT):</strong> Phải đi qua ô Xuất Phát ít nhất 1 lần (<code>LapsCompleted ≥ 1</code>) mới được mua đất, mua bảo hiểm hoặc đấu giá.</li>
+                            <li><strong>Đấu giá (mặc định TẮT):</strong> Khi tắt, bạn chọn <strong>Mua</strong> hoặc <strong>Bỏ qua</strong>. Khi bật tại Sảnh chờ, nút Bỏ qua bị ẩn — từ chối mua đất trống sẽ mở đấu giá công khai từ <strong>100K</strong>.</li>
+                            <li><strong>Bảo hiểm đất (thời gian thực):</strong> Yêu cầu đang sở hữu ít nhất <strong>1 bất động sản</strong> và không âm nợ. Mỗi người giữ tối đa <strong>1 ô đất trống</strong>; chỉ được bảo hiểm ô mới khi ô cũ đã có chủ.</li>
+                        </ul>
+                        <table class="codex-table">
+                            <thead>
+                                <tr><th>Thời lượng giữ chỗ</th><th>Tổng phí (% giá đất)</th><th>Ghi chú</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr><td>1 phút</td><td>15%</td><td>Khóa quyền mua ngay lập tức</td></tr>
+                                <tr><td>2 phút</td><td>35%</td><td>Gia hạn thêm +20%</td></tr>
+                                <tr><td>3 phút</td><td>60%</td><td>Gia hạn thêm +25%</td></tr>
+                                <tr><td>4 phút</td><td>90%</td><td>Gia hạn thêm +30%</td></tr>
+                                <tr><td>5 phút (tối đa)</td><td>125%</td><td>Không hoàn lại phí</td></tr>
+                            </tbody>
+                        </table>
+                        break;
+
+                    case 4:
+                        <h3>5. Tiền Thuê, Xây Nhà &amp; Thế Chấp</h3>
+                        <table class="codex-table">
+                            <thead>
+                                <tr><th>Loại ô</th><th>Mức tiền thuê</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr><td>Đất thường (chưa đủ bộ)</td><td>Theo mức cơ bản trên Sổ Đỏ</td></tr>
+                                <tr><td>Đất thường (đủ bộ, 0 nhà)</td><td><strong>Gấp đôi (×2)</strong> nếu không có ô thế chấp</td></tr>
+                                <tr><td>1–4 nhà / Khách sạn</td><td>Theo bảng giá từng cấp trên Sổ Đỏ</td></tr>
+                                <tr><td>Giao thông (1 / 2 / 3 / 4 trạm)</td><td><strong>250K / 500K / 1.000K / 2.000K</strong></td></tr>
+                                <tr><td>Tiện ích (1 / 2 công ty)</td><td><strong>40K ×</strong> hoặc <strong>100K ×</strong> tổng 2 xúc xắc</td></tr>
+                            </tbody>
+                        </table>
+                        <ul class="codex-list">
+                            <li><strong>Luật xây/bán đều:</strong> Chênh lệch số nhà giữa 2 ô cùng nhóm màu tối đa <strong>1 căn</strong>. Đủ 4 nhà trên mọi ô trong bộ mới được nâng lên <strong>Khách sạn (cấp 5)</strong>.</li>
+                            <li><strong>Bán nhà:</strong> Hoàn lại <strong>50% chi phí xây</strong>.</li>
+                            <li><strong>Thế chấp &amp; Chuộc lại:</strong> Chỉ thế chấp khi nhóm màu không còn nhà. Nhận <strong>50% giá gốc</strong> (không thu tiền thuê); chuộc lại trả <strong>55% giá gốc</strong>.</li>
+                        </ul>
+                        break;
+
+                    case 5:
+                        <h3>6. Thẻ Cơ Hội, Khí Vận &amp; Thẻ Tự Chế</h3>
+                        <p>Bộ gốc gồm <strong>48 lá</strong> (24 Cơ Hội + 24 Khí Vận) đậm chất đời sống Sài Gòn, tự động bổ sung lá mới khi chơi đông người. Bạn có thể thêm thẻ riêng qua khối <strong>Thẻ Tự Chế</strong> ở Màn hình chính.</p>
+                        <ul class="codex-list">
+                            <li><strong>Hiệu ứng bốc thẻ 3D:</strong> Khi quân cờ đáp hẳn xuống ô, cọc thẻ tương ứng ở quảng trường trung tâm sẽ phát sáng và phóng 1 lá bài bay lên trước khi mở thẻ úp mặt để bạn bấm lật.</li>
+                            <li><strong>Thẻ Ra Tù Miễn Phí:</strong> Giữ dùng để ra tù 0K, mang đi <strong>Giao dịch (Trade)</strong>, hoặc <strong>bán nhanh cho Ngân hàng nhận +500K</strong> bất cứ lúc nào trong lượt hoặc khi đang xử lý nợ.</li>
+                        </ul>
+                        break;
+
+                    case 6:
+                        <h3>7. Trại Giam, Bảo Lãnh 2 Chiều &amp; Ân Xá Lượt 5</h3>
+                        <table class="codex-table">
+                            <thead>
+                                <tr><th>Thời điểm ở tù</th><th>Cách ra tù hợp lệ</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr><td>Lượt 1 – 2</td><td>Dùng Thẻ Ra Tù, đổ đôi, hoặc được người chơi khác <strong>bảo lãnh 500K</strong> (không tự đóng 500K sớm)</td></tr>
+                                <tr><td>Lượt 3</td><td>Nếu không đổ đôi: tự trừ <strong>500K</strong> để ra tù nếu đủ tiền</td></tr>
+                                <tr><td>Lượt 4</td><td>Nếu thiếu tiền ở lượt 3: tiếp tục ở tù, chờ đổ đôi / bảo lãnh / Thẻ Ra Tù</td></tr>
+                                <tr><td><strong>Lượt 5</strong></td><td><strong>Ân Xá miễn phí (0K)</strong> và di chuyển ngay theo xúc xắc lượt 5</td></tr>
+                            </tbody>
+                        </table>
+                        <div class="codex-tip">
+                            <strong>Quy tắc Bảo Lãnh 2 chiều:</strong> Người tự do chỉ được chủ động bảo lãnh khi <strong>đứng đúng ô Thăm Tù</strong>. Ngược lại, người ở tù được bấm <strong>Kêu gọi bảo lãnh</strong> tới bất kỳ ai đang tự do (chỉ người bảo lãnh mới được đặt điều kiện kèm theo).
+                        </div>
+                        break;
+
+                    case 7:
+                        <h3>8. Ngân Hàng (Gửi Tiết Kiệm, Vay Vốn &amp; Vay P2P)</h3>
+                        <table class="codex-table">
+                            <thead>
+                                <tr><th>Hình thức</th><th>Điều kiện &amp; Hạn mức</th><th>Lãi suất mặc định</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr><td><strong>Gửi tiết kiệm</strong></td><td>Mở sau khi qua vòng 1</td><td><strong>5%/vòng</strong> (tùy chỉnh 3% / 5% / 8%)</td></tr>
+                                <tr><td><strong>Vay Ngân hàng</strong></td><td>Có ≥ 1 BĐS · tối đa <strong>50% giá đất</strong> (trần <strong>10.000K</strong>)</td><td><strong>10%/vòng</strong> (tùy chỉnh 8% / 10% / 15%)</td></tr>
+                                <tr><td><strong>Vay P2P</strong></td><td>Thỏa thuận trực tiếp giữa 2 người chơi</td><td><strong>0% – 25%/vòng</strong></td></tr>
+                            </tbody>
+                        </table>
+                        <p>Tiền lãi gửi tiết kiệm và lãi vay được tính tự động mỗi khi người chơi đi qua ô <strong>XUẤT PHÁT</strong>.</p>
+                        break;
+
+                    case 8:
+                        <h3>9. Gỡ Nợ 3 Lượt, Phá Sản &amp; Đầu Hàng</h3>
+                        <div class="codex-stats">
+                            <div class="codex-stat-card"><strong>−5.000K</strong><span>Trần nợ cho phép</span></div>
+                            <div class="codex-stat-card"><strong>3 lượt</strong><span>Thời hạn gỡ nợ</span></div>
+                            <div class="codex-stat-card"><strong>+500K</strong><span>Bán nhanh Thẻ Ra Tù</span></div>
+                        </div>
+                        <ul class="codex-list">
+                            <li><strong>Khi đang âm tiền (bật Gỡ Nợ):</strong> Không được mua đất mới, đấu giá hay xây nhà. Nếu kéo số dư về <strong>≥ 0K</strong> trong 3 lượt sẽ thoát nợ bình thường.</li>
+                            <li><strong>Phá sản:</strong> Vượt quá <strong>−5.000K</strong> ngay lúc phát sinh nợ, hoặc hết 3 lượt vẫn âm tiền mà không bán/thế chấp đủ tài sản.</li>
+                            <li><strong>Đầu hàng chủ động:</strong> Bấm nút <strong>Đầu hàng</strong> ở thanh hành động dưới màn hình; toàn bộ đất, nhà và Thẻ Ra Tù được trả sạch về Ngân hàng để những người còn lại tiếp tục.</li>
+                        </ul>
+                        break;
+
+                    default:
+                        <h3>10. Shinobi VIP, Online P2P &amp; Điều Khiển</h3>
+                        <table class="codex-table">
+                            <thead>
+                                <tr><th>Nhân vật VIP</th><th>Di chuyển</th><th>Nhận tiền</th><th>Rút thẻ</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr><td><strong>Naruto</strong></td><td>Chạy Ninja</td><td>Ảnh Phân Thân</td><td>Rasengan</td></tr>
+                                <tr><td><strong>Sasuke</strong></td><td>Chạy Ninja</td><td>Hỏa Độn</td><td>Chidori</td></tr>
+                                <tr><td><strong>Itachi</strong></td><td>Đàn Quạ</td><td>Hỏa Độn</td><td>Sharingan</td></tr>
+                                <tr><td><strong>Minato</strong></td><td>Phi Lôi Thần</td><td>Triệu Hồi Cóc</td><td>Rasengan</td></tr>
+                            </tbody>
+                        </table>
+                        <div class="codex-tip">
+                            Hiệu ứng Nhẫn Thuật của 4 nhân vật Shinobi VIP chỉ mang tính <strong>hình ảnh &amp; âm thanh giải trí</strong>, giữ nguyên 100% cân bằng luật chơi với 12 nhân vật Sài Gòn.
+                        </div>
+                        <ul class="codex-list">
+                            <li><strong>Online P2P:</strong> Tạo mã phòng (dạng <code>SG...</code>) tại khối <strong>Phòng Online</strong>. Nếu có người mất kết nối, Chủ phòng có thể bấm <strong>Cho Bot chơi thay</strong> để ván không bị kẹt.</li>
+                            <li><strong>Điều khiển 3D &amp; Âm thanh:</strong> 5 góc camera (<code>Iso</code>, <code>Trên cao</code>, <code>Gần</code>, <code>Theo dõi</code>, <code>Dạo phố WASD</code>), nút <code>3D: Cao / Nhẹ</code>, đổi <strong>Ban ngày / Phố đêm</strong>, và nút <strong>Loa</strong> mở 3 thanh trượt âm lượng (nhạc nền tự trộn ngẫu nhiên 6 bài vui tươi).</li>
+                        </ul>
+                        break;
+                }
+            </section>
+        </div>
+
+        <div class="modal-footer">
+            <button type="button" class="btn btn-primary" @onclick="OnClose">Đóng Sổ Tay</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public EventCallback OnClose { get; set; }
+    private int _chapter;
+
+    private static readonly string[] _chapters =
+    [
+        "Tiền tệ & Quỹ",
+        "4 Hình dáng & Mở rộng",
+        "Xúc xắc & Di chuyển",
+        "Mua đất & Bảo hiểm",
+        "Tiền thuê & Xây nhà",
+        "Cơ Hội & Khí Vận",
+        "Trại Giam & Bảo lãnh",
+        "Ngân hàng & Vay vốn",
+        "Gỡ nợ & Đầu hàng",
+        "Shinobi VIP & Online"
+    ];
+}

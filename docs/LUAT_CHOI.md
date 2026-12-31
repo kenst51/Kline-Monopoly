@@ -1,0 +1,217 @@
+# Bộ Luật Chính Thức: Kline Monopoly
+*Một sản phẩm thuộc hệ sinh thái **Kline Space***
+
+---
+
+## 1. Hướng Dẫn Nhanh 3 Bước Cho Người Mới
+
+1. **Tung Xúc Xắc & Di Chuyển:** Bấm **Tung Xúc Xắc** để di chuyển quanh các địa danh nổi tiếng TP. Hồ Chí Minh. Mỗi lần đi qua (hoặc dừng tại) ô **XUẤT PHÁT**, bạn nhận ngay **+2.000K** (2 triệu VNĐ).
+2. **Mua Đất & Gom Trọn Bộ Màu:** Dừng ở ô đất trống, bạn có thể **Mua** để thu tiền thuê từ người chơi khác. Khi sở hữu **đủ tất cả các ô cùng màu**, tiền thuê tăng **gấp đôi** và bạn được phép **Xây Nhà / Khách Sạn** để tăng tiền thuê lên gấp nhiều lần.
+3. **Giao Dịch & Giành Chiến Thắng:** Thương lượng **Giao dịch (Trade)** đất với người khác để hoàn thiện bộ màu, giữ đủ tiền mặt tránh phá sản. Người **cuối cùng còn trụ lại** (hoặc có **tổng tài sản lớn nhất** khi hết giới hạn vòng) là **Tỷ Phú Sài Gòn**!
+
+---
+
+## 2. Thiết Lập Ván Chơi & Tiền Tệ
+
+- **Đơn vị tiền tệ:** Nghìn VNĐ (`K`), ví dụ `1.500K` = 1,5 triệu đồng.
+- **Tiền khởi đầu:** Mỗi người chơi bắt đầu với **15.000K** (15 triệu VNĐ) tại ô **XUẤT PHÁT (Ô 0)**.
+- **Ngân quỹ Ngân hàng:**
+  - Mặc định cho 4 người chơi: tổng quỹ ban đầu **205.800K** (sau khi phát `60.000K` cho 4 người, còn lại **145.800K** dự trữ).
+  - Khi thêm người chơi ($N > 4$): quỹ Ngân hàng tự động tăng thêm **+50.000K / mỗi người thêm** (đảm bảo đủ thanh khoản).
+  - **Tùy chọn "Ngân hàng vô hạn tiền" (Mặc định BẬT):** Khi **BẬT**, Ngân hàng không bao giờ cạn tiền (tự phát hành thêm nếu cần). Khi **TẮT**, Ngân hàng vận hành theo đúng số dư thực tế (thu tiền mua đất/nhà/thuế vào quỹ, chi thưởng/thế chấp ra từ quỹ — nếu quỹ chạm `0K` sẽ chỉ chi tối đa số tiền hiện có cho đến khi có người nộp tiền lại vào Ngân hàng).
+- **Số người chơi:** Mặc định **4 người** (tối thiểu 2 người, hỗ trợ thêm **không giới hạn** người chơi / Bot AI).
+- **Chế độ chơi:**
+  - **Chơi Offline (Local):** Nhiều người chơi trên cùng một máy (Pass & Play) hoặc đấu với Bot AI.
+  - **Chơi Online (Room Code):** Tạo phòng lấy mã 6 ký tự (ví dụ `SG-8429`) và gửi cho bạn bè cùng tham gia thời gian thực. Chủ phòng (Host) có thể **thêm/xóa Bot AI với số lượng tùy ý** ngay trong Phòng Chờ Online (tổng số Người + Bot được tính để mở rộng bàn cờ), và có quyền bấm **Cho Bot chơi thay** nếu có người chơi thật thoát giữa ván.
+
+---
+
+## 3. Tùy Chọn: Bàn Cờ Mở Rộng Theo Số Người Chơi *(Dynamic Board Scaling)*
+
+Khi bật tùy chọn này tại Sảnh chờ:
+- **Từ 2 đến 4 người chơi:** Dùng bàn cờ chuẩn **40 ô** (`11×11`).
+- **Từ người chơi thứ 5 trở đi ($N > 4$, đặt $E = N - 4$):**
+  - Mỗi khi thêm **1 người chơi**, bàn cờ mở rộng thêm **+4 ô** (1 ô cho mỗi cạnh để bàn cờ luôn vuông vức: kích thước $(11+E)\times(11+E)$, tổng cộng $40 + 4E$ ô).
+  - **4 ô tăng thêm cho mỗi người** gồm: **2 ô đất TP.HCM mới + 1 ô Cơ Hội + 1 ô Khí Vận** phân bổ đều 4 cạnh.
+  - **Bộ bài Cơ Hội & Khí Vận** tự động tăng thêm số lượng thẻ tương ứng để tránh lặp bài.
+  - **Quỹ nhà & khách sạn ngân hàng** tự động mở rộng (`32 + 8E` nhà, `12 + 3E` khách sạn) để không bị thiếu nhà khi đông người.
+  - Khi số người chơi lớn (> 6 người), bàn cờ tự bật chế độ **Zoom / Kéo thả** và **Tự căn giữa vào quân cờ đang đi lượt**.
+
+---
+
+## 4. Quy Tắc Xúc Xắc & Di Chuyển
+
+- Mỗi lượt, người chơi sử dụng **2 viên xúc xắc 6 mặt** và được tự do chọn **1 trong 2 cách tung**:
+  - **Tung 2 Viên Cùng Lúc:** Đổ cả 2 viên ngay lập tức, cộng tổng và di chuyển quân cờ theo chiều kim đồng hồ.
+  - **Tung Lần Lượt Từng Viên:**
+    1. Bấm **Tung Viên 1** $\rightarrow$ hiện kết quả viên 1 (quân cờ chưa di chuyển, bàn cờ tự động **sáng nhẹ 6 ô đích tiềm năng** bạn có thể đáp xuống).
+    2. Bấm **Tung Viên 2** $\rightarrow$ hiện kết quả viên 2, cộng tổng 2 viên rồi quân cờ di chuyển 1 mạch và áp dụng luật Đổ Đôi như bình thường.
+- **Đổ Đôi (2 viên cùng số):** Sau khi xử lý xong ô vừa đến, bạn được **tặng thêm 1 lượt tung xúc xắc** nữa.
+- **Đổ Đôi 3 Lần Liên Tiếp:** Bị coi là "vượt tốc độ" — hủy lượt đi thứ 3 và phải **Vào Trại Giam** ngay lập tức (không nhận thưởng qua ô Xuất Phát).
+- **Qua Ô Xuất Phát:** Bất cứ khi nào đi ngang qua hoặc dừng đúng ô `0`, nhận **+2.000K** (trừ trường hợp bị đưa thẳng vào tù).
+
+---
+
+## 5. Mua Đất, Tiền Thuê & Đấu Giá
+
+### 5.1. Mua Đất, Bảo Hiểm Đất & Đấu Giá
+- **Luật đi hết vòng đầu mới được mua *(Mặc định BẬT — có thể tắt tại Sảnh chờ)*:** Người chơi phải đi qua ô **XUẤT PHÁT** ít nhất 1 lần (`LapsCompleted >= 1`) mới được mua bất động sản, mua bảo hiểm đất hoặc tham gia đấu giá.
+- **Đấu Giá *(Mặc định TẮT — có thể bật tại Sảnh chờ)*:**
+  - Khi **TẮT (mặc định):** Người chơi dừng vào ô đất trống có thể chọn **Mua** hoặc **Bỏ qua** (ô đất vẫn để trống, không đấu giá).
+  - Khi **BẬT:** Nút **Bỏ qua** được ẩn; nếu từ chối mua hoặc không đủ tiền, ô đất lập tức mở **Đấu Giá Công Khai** bắt đầu từ `100K`.
+- **Bảo Hiểm Đất *(theo thời gian thực)*:**
+  - Yêu cầu đang sở hữu **tối thiểu 1 bất động sản** (không âm nợ) và mỗi người chỉ được bảo hiểm **tối đa 1 ô đất trống**.
+  - Biểu phí lũy tiến theo thời gian giữ: **1 phút = 15%**, **2 phút = 35%**, **3 phút = 60%**, gia hạn phút 4 **+30% (90%)**, phút 5 **+35% (125%)** giá đất (không hoàn lại).
+  - Khi còn thời gian bảo hiểm, người khác không thể mua hay đấu giá ô đất đó. Hết thời gian bảo hiểm sẽ tự mở lại cho mọi người, nhưng bạn chỉ được bảo hiểm ô mới sau khi **ô đó đã có chủ** (bạn mua hoặc người khác mua sau khi hết hạn).
+
+### 5.2. Tính Tiền Thuê (Rent)
+Khi dừng vào ô đã có chủ (và không bị thế chấp):
+- **Đất thường (8 nhóm màu):**
+  - Chưa đủ bộ màu: trả theo mức tiền thuê cơ bản.
+  - Chủ đất sở hữu **trọn bộ màu** (chưa xây nhà và không có ô nào trong bộ bị thế chấp): tiền thuê **gấp đôi (×2)**.
+  - Có nhà (1–4 căn) hoặc Khách sạn: trả theo bảng giá trên sổ đỏ.
+- **Hệ thống Giao Thông (4 ô: Bến Xe Miền Tây, Bến Xe Miền Đông Mới, Ga Metro Bến Thành, Sân Bay Tân Sơn Nhất):**
+  - Chủ đất sở hữu 1 / 2 / 3 / 4 trạm $\rightarrow$ tiền thuê lần lượt là **250K / 500K / 1.000K / 2.000K**.
+- **Tiện Ích (2 ô: Điện Lực EVNHCMC & Cấp Nước SAWACO):**
+  - Chủ sở hữu 1 công ty: tiền thuê $= 40\text{K} \times \text{tổng 2 xúc xắc}$.
+  - Chủ sở hữu cả 2 công ty: tiền thuê $= 100\text{K} \times \text{tổng 2 xúc xắc}$.
+
+---
+
+## 6. Xây Nhà & Khách Sạn
+
+- **Điều kiện:** Bạn phải sở hữu **trọn bộ tất cả các ô cùng màu** và **không có ô nào trong bộ đang bị thế chấp**.
+- **Luật Xây Đều (Even Building Rule):** Phải xây rải đều trên các ô cùng màu — số nhà giữa 2 ô bất kỳ trong cùng nhóm màu không được chênh nhau quá **1 căn**.
+- **Nâng cấp Khách Sạn:** Khi tất cả các ô trong nhóm màu đều đã có **4 căn nhà**, bạn có thể đổi 4 căn nhà trên một ô + trả phí xây để nâng lên **1 Khách Sạn** (mức thu tiền thuê cao nhất).
+- **Bán lại nhà/khách sạn:** Có thể bán lại cho ngân hàng bất cứ lúc nào trong lượt để lấy lại **50% chi phí xây**, cũng phải tuân thủ quy tắc bán đều.
+
+---
+
+## 7. Thế Chấp & Chuộc Lại
+
+- Chỉ được thế chấp ô đất khi **toàn bộ nhóm màu đó không còn nhà/khách sạn** (phải bán nhà trước).
+- **Thế chấp:** Nhận ngay **50% giá gốc** của ô đất từ ngân hàng.
+- **Trong khi thế chấp:** Không được thu tiền thuê khi người khác dừng vào ô này (vẫn tính là sở hữu để xét trọn bộ màu, nhưng không được xây nhà).
+- **Chuộc lại:** Trả lại **55% giá gốc** (50% gốc + 10% lãi thế chấp) để khôi phục quyền thu tiền thuê.
+
+---
+
+## 8. Giao Dịch Giữa Người Chơi (Trade)
+
+- Trong lượt của mình (trước hoặc sau khi tung xúc xắc), người chơi có thể gửi đề nghị **Giao Dịch** với bất kỳ người chơi nào khác.
+- Vật phẩm có thể trao đổi: **Tiền mặt**, **Sổ đỏ bất động sản** (nhóm màu đó chưa có nhà/khách sạn) và **Thẻ Ra Tù Miễn Phí**.
+- Nếu giao dịch một ô đất đang bị thế chấp, người nhận giữ nguyên trạng thái thế chấp của ô đất đó.
+
+---
+
+## 9. Thẻ Cơ Hội & Khí Vận
+
+- Khi dừng vào ô **Cơ Hội** hoặc **Khí Vận**, bạn rút lá trên cùng của bộ bài tương ứng và thực hiện ngay hiệu ứng.
+- **Bộ 48+ lá bài đời sống Sài Gòn đa dạng** (tự mở rộng thêm khi đông người), gồm các nhóm tình huống đặc sắc:
+  - **Di chuyển & Giao thông:** Đi Metro số 1 bay thẳng tới Trạm Giao Thông gần nhất, Kẹt xe Ngã Tư Hàng Xanh lùi 3 ô, Dạo Phố Đi Bộ Nguyễn Huệ / Landmark 81 / Chợ Bến Thành, Về thẳng ô Xuất Phát (+2.000K)...
+  - **Kinh tế & Tài lộc:** Trúng số Kiến Thiết TP.HCM, Thưởng Tết, Cổ tức kinh doanh, Lợi nhuận cho thuê mặt bằng...
+  - **Tương tác mọi người:** Mở quán Cà phê Bệt đông khách / Tiệc sinh nhật (mỗi người chơi khác gửi tặng tiền cho bạn), hoặc Đắc cử Chủ tịch khu phố (mời cà phê mỗi người chơi khác)...
+  - **Sự cố & Bảo trì:** Triều cường Nguyễn Hữu Cảnh / Sửa chữa nâng cấp cơ sở vật chất (nộp phí theo số nhà & khách sạn đang sở hữu), Phạt vi phạm giao thông, Đóng thuế bổ sung...
+- **Quy tắc riêng cho Thẻ Ra Tù Miễn Phí:**
+  - Được giữ lại trên tay để dùng khi ở Trại Giam (ra tù miễn phí không tốn 500K).
+  - **Có thể bán theo 2 cách:**
+    1. **Bán nhanh lại cho Ngân hàng:** Nhận ngay **500K** tiền mặt (dùng được bất cứ lúc nào trong lượt hoặc khi đang xử lý nợ); thẻ được trả về cuối bộ bài tương ứng.
+    2. **Bán / Trao đổi với người chơi khác:** Tự do thỏa thuận giá tiền hoặc đổi lấy bất động sản qua mục **Giao Dịch (Trade)**.
+
+---
+
+## 10. Trại Giam (Jail)
+
+### 3 Cách Vào Tù
+1. Dừng đúng ô **VÀO TÙ!** (góc trên-phải).
+2. Rút phải thẻ **Cơ Hội / Khí Vận** có lệnh vào tù.
+3. Tung xúc xắc **đổ đôi 3 lần liên tiếp** trong cùng một lượt.
+
+*(Lưu ý: Nếu di chuyển bình thường và dừng ở ô Trại Giam thì chỉ là **Thăm Tù** — hoàn toàn miễn phí!)*
+
+### 3 Cách Ra Tù Chủ Động (không cho phép tự đóng 500K đầu lượt)
+1. **Dùng Thẻ Ra Tù Miễn Phí** trước khi tung xúc xắc.
+2. **Thử vận may đổ đôi:** Nếu đổ đôi sẽ được ra tù và đi ngay theo số xúc xắc đó (không được thưởng thêm lượt).
+3. **Bảo Lãnh Ra Tù 2 Chiều (500K):**
+   - **Chủ động bảo lãnh từ bên ngoài:** Chỉ được phép gửi đề nghị đóng `500K` bảo lãnh khi chính người bảo lãnh đang **đứng tại ô Thăm Tù** (`Position == JailIndex && !InJail`). Có thể bảo lãnh miễn phí hoặc kèm điều kiện trao đổi đất/tiền.
+   - **Kêu gọi bảo lãnh từ người đang ở tù:** Người đang trong Trại Giam được quyền bấm **Kêu gọi bảo lãnh** gửi tới **bất kỳ người chơi hoặc Bot nào đang tự do** (không cần họ đứng ở ô Thăm Tù). Mọi điều kiện đi kèm (tiền/đất/thẻ) **chỉ thuộc về quyền lợi của người bảo lãnh** — người ở tù không được đòi thêm quyền lợi nào ngoài việc được đóng `500K` ra tù ngay.
+
+### Quy Tắc Khi Không Đủ 500K Để Ra Tù & Ân Xá Lượt 5
+- Nếu qua **3 lượt** vẫn không đổ đôi:
+  - **Trường hợp đủ 500K:** Bắt buộc đóng `500K` và di chuyển theo lần tung thứ 3.
+  - **Trường hợp KHÔNG đủ 500K:** Người chơi **không bị ép ghi nợ hay phá sản** mà tiếp tục ở lại tù lượt 4 và lượt 5 (vẫn được thử đổ đôi mỗi lượt, thu tiền thuê đất, bán tài sản hoặc nhận bảo lãnh từ người chơi khác).
+- **Ân Xá Lượt Thứ 5:** Nếu đến **lượt thứ 5** trong tù mà vẫn không đủ `500K` và chưa đổ đôi, người chơi được **Ân Xá Ra Tù Miễn Phí (0K)** và di chuyển ngay theo xúc xắc lượt thứ 5!
+
+*(Trong khi ở tù, bạn vẫn được thu tiền thuê, xây nhà, thế chấp, đấu giá và giao dịch bình thường.)*
+
+---
+
+## 11. Nợ, Cơ Chế Gỡ Nợ & Phá Sản
+
+### 11.1. Cơ Chế Gỡ Nợ 3 Lượt *(Mặc định BẬT — có thể tắt tại Sảnh chờ)*
+- Khi bạn phải trả một khoản tiền lớn hơn số tiền mặt hiện có, bạn **không bị phá sản ngay lập tức** mà chuyển sang trạng thái **Đang Ghi Nợ (Số Dư Âm)**:
+  - Chủ nợ (người chơi khác hoặc Ngân hàng) vẫn nhận đủ tiền; số dư của bạn chuyển sang số âm (hạn mức nợ tối đa **-5.000K**).
+  - Bạn có **3 lượt liên tiếp để gỡ nợ** (đưa số dư về $\ge 0\text{K}$) bằng mọi cách hợp lệ: đi qua ô Xuất Phát (`+2.000K`), thu tiền thuê từ bất động sản, rút thẻ thưởng, **bán Thẻ Ra Tù Miễn Phí (+500K)**, bán nhà/khách sạn, thế chấp đất hoặc giao dịch.
+  - **Hạn chế khi đang âm tiền:** Không được mua ô đất mới, không được tham gia đấu giá và không được xây thêm nhà/khách sạn.
+  - Ngay khi số dư quay về $\ge 0\text{K}$, trạng thái nợ lập tức được xóa bỏ!
+- **Khi nào bị Phá Sản?**
+  - Hết **3 lượt gỡ nợ** mà số dư vẫn $< 0\text{K}$, **HOẶC**
+  - Số dư tụt vượt quá hạn mức nợ **-5.000K** mà không thể bán/thế chấp tài sản kéo lên trên `-5.000K`.
+
+### 11.2. Xử Lý Tài Sản Khi Phá Sản
+- Khi chính thức **Phá Sản**, bạn rời khỏi ván đấu:
+  - **Nợ người chơi khác:** Toàn bộ tiền mặt còn lại (nếu có), Thẻ Ra Tù Miễn Phí và sổ đỏ của bạn được chuyển sang cho chủ nợ gần nhất.
+  - **Nợ Ngân hàng (thuế / thẻ phạt):** Toàn bộ sổ đỏ của bạn được trả về ngân hàng (xóa thế chấp) để người chơi khác mua/đấu giá lại.
+- *(Nếu tắt tùy chọn Gỡ Nợ tại Sảnh chờ, game áp dụng luật Monopoly cổ điển: phải bán/thế chấp ngay trong lượt để trả đủ nợ, nếu không đủ thì phá sản ngay lập tức.)*
+
+### 11.3. Đầu Hàng (Surrender)
+- Người chơi có thể chủ động bấm **Đầu hàng** (có bước xác nhận) bất cứ lúc nào trong lượt của mình.
+- Khi đầu hàng: toàn bộ nhà/khách sạn được hoàn về quỹ Ngân hàng, trạng thái thế chấp bị xóa, **tất cả đất và Thẻ Ra Tù được trả về Ngân hàng** để các người chơi còn lại tiếp tục mua/đấu giá công bằng. Nếu chỉ còn 1 người chơi trụ lại, người đó chiến thắng ngay.
+
+---
+
+## 12. Tùy Chọn House Rules (Bật/Tắt Tại Sảnh Chờ)
+
+1. **Quỹ Bãi Đậu Xe Miễn Phí (Free Parking Jackpot):**
+   - Khi **BẬT:** Mọi khoản tiền Thuế và tiền phạt nộp Ngân hàng sẽ được gom vào **Quỹ Bãi Đậu Xe**. Người nào dừng đúng ô **Bãi Đậu Xe Miễn Phí** sẽ hốt trọn quỹ thưởng!
+   - Khi **TẮT:** Ô Bãi Đậu Xe chỉ là ô nghỉ ngơi an toàn theo đúng luật Monopoly cổ điển.
+2. **Chế Độ Giới Hạn Số Vòng (ví dụ 30 / 50 vòng):**
+   - Khi **BẬT:** Hết số vòng quy định, ván đấu kết thúc ngay và tính **Tổng Tài Sản** (`Tiền mặt + Giá trị đất chưa thế chấp + 50% đất thế chấp + Giá trị nhà/khách sạn`). Người giàu nhất chiến thắng.
+   - Khi **TẮT:** Chơi theo luật sinh tồn cổ điển đến khi chỉ còn **1 người duy nhất** chưa phá sản.
+3. **Cơ Chế Gỡ Nợ 3 Lượt (Mặc định BẬT):**
+   - Cho phép người chơi âm tiền tối đa `-5.000K` và có 3 lượt để gỡ về $\ge 0\text{K}$ trước khi phá sản (xem Mục 11). Có thể tắt để chơi luật phá sản tức thì cổ điển.
+4. **Ngân Hàng Vô Hạn Tiền (Mặc định BẬT):**
+   - Khi **BẬT:** Ngân hàng không bao giờ hết tiền.
+   - Khi **TẮT:** Ngân hàng dùng quỹ hữu hạn (`205.800K` cho 4 người, tự tăng `+50.000K` mỗi người thêm) hiển thị trực tiếp trên giao diện.
+5. **Hệ Thống Ngân Hàng (Gửi Tiết Kiệm, Vay Ngân Hàng & Vay P2P):**
+   - **Gửi tiết kiệm:** Phải đi hết vòng đầu (`LapsCompleted >= 1`) mới được gửi; rút tự do trong lượt; nhận lãi suất quy định (`3% / 5% / 8%`, mặc định `5%/vòng`) mỗi khi qua ô Xuất Phát.
+   - **Vay Ngân hàng:** Phải sở hữu ít nhất 1 bất động sản; hạn mức tối đa `50%` tổng giá gốc đất (trần `10.000K`); lãi vay quy định (`8% / 10% / 15%`, mặc định `10%/vòng`) tự trừ khi qua ô Xuất Phát; được trả gốc hoặc tất toán bất cứ lúc nào.
+   - **Vay giữa người chơi (P2P Loan):** Thỏa thuận số tiền và lãi suất `0%–25%/vòng`; khi người cho vay đồng ý, lãi tự động chuyển cho chủ nợ mỗi lần người vay qua ô Xuất Phát; có thể trả gốc bất cứ lúc nào trong bảng Ngân hàng.
+
+
+---
+
+## 13. Bàn Cờ 4 Hình Dáng, Nhân Vật Shinobi VIP & Đồng Bộ 3D
+
+### 13.1. Bốn Hình Dáng Bàn Cờ
+Ngay tại khối **Tạo Ván Mới** trên Màn hình chính, người chơi chọn 1 trong 4 hình dáng bàn cờ (đảo 3D Sài Gòn phía sau biến đổi trực tiếp):
+1. **Hình vuông:** Bố cục 4 cạnh cổ điển.
+2. **Chữ nhật ngang:** Tối ưu tỷ lệ màn hình rộng `16:9`.
+3. **Vòng tròn (Elip):** Khép kín mềm mại với đường nối liền mạch.
+4. **Đường uốn lượn:** 4 cánh lượn sóng hữu cơ quanh quảng trường trung tâm.
+
+### 13.2. Bộ 4 Nhân Vật Shinobi VIP & Hiệu Ứng Nhẫn Thuật
+Ngoài 12 nhân vật Sài Gòn truyền thống, **Tủ Nhân Vật** có thêm **4 nhân vật Shinobi VIP** kèm hiệu ứng hình ảnh & âm thanh riêng:
+
+| Nhân vật VIP | Di chuyển | Nhận tiền | Rút thẻ |
+|---|---|---|---|
+| **Naruto** | Chạy Ninja | Ảnh Phân Thân | Rasengan |
+| **Sasuke** | Chạy Ninja | Hỏa Độn | Chidori |
+| **Itachi** | Đàn Quạ | Hỏa Độn | Sharingan |
+| **Minato** | Phi Lôi Thần Thuật | Triệu Hồi Cóc | Rasengan |
+
+*(Lưu ý: toàn bộ hiệu ứng Nhẫn Thuật chỉ mang tính **hình ảnh & âm thanh giải trí**, giữ nguyên 100% cân bằng luật chơi với 12 nhân vật còn lại.)*
+
+### 13.3. Nhịp Hoạt Ảnh 3D Đồng Bộ
+- **Xúc xắc 3D:** Cả lượt của bạn, Bot AI, lượt đổ đôi thưởng, hết giờ tự tung lẫn đối phương Online P2P đều nảy xúc xắc 3D trong khay trung tâm và dừng 1 nhịp trước khi quân cờ nhảy từng ô.
+- **Thẻ Cơ Hội / Khí Vận:** Quân cờ phải đáp hẳn xuống ô → cọc thẻ trung tâm phát sáng & phóng lá bài 3D bay lên → hộp thoại thẻ úp mặt mới hiện ra để bạn bấm lật.

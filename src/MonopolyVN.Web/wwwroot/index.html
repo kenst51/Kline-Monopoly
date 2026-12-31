@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Kline Monopoly</title>
+    <base href="/" />
+    <link rel="icon" type="image/jpeg" href="images/kline-space-logo.jpg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="css/monopoly.css" />
+    <link href="MonopolyVN.Web.styles.css" rel="stylesheet" />
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
+        }
+    }
+    </script>
+</head>
+
+<body>
+    <div id="app">
+        <div class="boot-screen">
+            <img src="images/kline-space-logo.jpg" alt="Kline Space" class="boot-logo" />
+            <div class="boot-title">Kline Monopoly</div>
+            <div class="boot-sub">Kline Space Ecosystem</div>
+            <div class="boot-bar"><div class="boot-bar-fill"></div></div>
+        </div>
+    </div>
+
+    <div id="blazor-error-ui" class="error-banner" style="display:none">
+        <span>Đã xảy ra lỗi hiển thị.</span>
+        <a href="." class="btn-link">Tải lại</a>
+        <button type="button" onclick="this.parentElement.style.display='none'">Đóng</button>
+    </div>
+
+    <canvas id="fx-confetti" class="fx-confetti-canvas"></canvas>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <script src="js/audio/soundEngine.js"></script>
+    <script src="js/gameEffects.js"></script>
+    <script type="module" src="js/engine3d/engineBridge.js"></script>
+    <script src="js/peerRoom.js"></script>
+    <script src="_framework/blazor.webassembly.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,512 @@
+import { SceneCore } from './SceneCore.js';
+import { LightingRig } from './LightingRig.js';
+import { CameraRig } from './CameraRig.js';
+import { TextureFactory } from './TextureFactory.js';
+import { BoardBuilder, buildSampleBoardSnapshot } from './BoardBuilder.js';
+import { BuildingFactory } from './BuildingFactory.js';
+import { TokenFactory } from './TokenFactory.js';
+import { DiceRig } from './DiceRig.js';
+import { VfxSystem } from './VfxSystem.js';
+
+/**
+ * engineBridge.js: single public entry point exposed on window.klineEngine3d
+ * for Blazor IJSRuntime and the standalone engine3d-preview.html sandbox.
+ */
+let active = null;
+
+function createPreviewPlayers() {
+    return [
+        { id: 'p1', name: 'Tỷ Phú', skinId: 'tycoon', colorHex: '#F5A623', position: 0, isBankrupt: false },
+        { id: 'p2', name: 'Phi Hành Gia', skinId: 'astronaut', colorHex: '#38BDF8', position: 10, isBankrupt: false },
+        { id: 'p3', name: 'Áo Dài', skinId: 'aodai', colorHex: '#F472B6', position: 20, isBankrupt: false },
+        { id: 'p4', name: 'Shipper', skinId: 'shipper', colorHex: '#22C55E', position: 30, isBankrupt: false }
+    ];
+}
+
+function populateShowcaseBuildings(snapshot) {
+    if (!snapshot?.tiles) return;
+    const sampleLevels = {
+        1: [1, '#F5A623'], 3: [5, '#F5A623'], 6: [2, '#38BDF8'], 9: [3, '#38BDF8'],
+        11: [4, '#F472B6'], 18: [5, '#22C55E'], 19: [5, '#F472B6'],
+        23: [5, '#38BDF8'], 29: [5, '#F5A623'], 34: [5, '#22C55E'], 39: [5, '#F5A623']
+    };
+    for (const [idxStr, [lvl, col]] of Object.entries(sampleLevels)) {
+        const t = snapshot.tiles[Number(idxStr)];
+        if (t) {
+            t.houses = lvl;
+            t.ownerColor = col;
+        }
+    }
+}
+
+function syncAllVisuals(animateBuildings = false) {
+    if (!active) return;
+    active.buildingFactory.reRegisterEmissives();
+    for (const entry of active.boardBuilder.tileEntries.values()) {
+        active.buildingFactory.syncTile(entry, animateBuildings);
+    }
+    const players = active.currentSnapshot?.players || [];
+    active.tokenFactory.syncPlayers(players, active.boardBuilder.tileEntries);
+    active.diceRig.setRestPosition(active.boardBuilder.diceTrayCenter);
+    active.vfx.setTileEntries(active.boardBuilder.tileEntries);
+}
+
+function mountInternal(containerId, options = {}) {
+    unmount();
+    const el = document.getElementById(containerId);
+    if (!el) return false;
+
+    const quality = options.quality === 'low' ? 'low' : 'high';
+    const theme = options.theme === 'dark' ? 'dark' : 'light';
+    const snapshot = options.snapshot || buildSampleBoardSnapshot(options.shape || 'Square', options.playerCount || 4);
+    if (!options.snapshot) {
+        snapshot.players = createPreviewPlayers();
+        if (options.showcase !== false) populateShowcaseBuildings(snapshot);
+    }
+
+    const core = new SceneCore(el, { quality });
+    const lighting = new LightingRig(core);
+    lighting.setTheme(theme, true);
+
+    const maxAniso = core.renderer.capabilities.getMaxAnisotropy?.() || 4;
+    const textureFactory = new TextureFactory(maxAniso);
+    const boardBuilder = new BoardBuilder(core.scene, lighting, textureFactory);
+    boardBuilder.setTheme(theme);
+    boardBuilder.buildBoard(snapshot, theme);
+
+    const buildingFactory = new BuildingFactory(lighting);
+    const tokenFactory = new TokenFactory(core.scene);
+    const diceRig = new DiceRig(core.scene, textureFactory);
+    const vfx = new VfxSystem(core.scene, core.camera, core.renderer.domElement, quality);
+
+    const cameraRig = new CameraRig(core);
+    cameraRig.setBoardSpan(boardBuilder.currentSpan);
+    cameraRig.setPreset(options.preset || 'iso', true);
+    cameraRig.setAutoOrbit(!!options.autoOrbit);
+
+    const dotNetRef = options.dotNetRef || null;
+
+    tokenFactory.onLanded = (pos, colorHex, tileIndex) => {
+        vfx.spawnLandingRing(pos, colorHex);
+        vfx.spawnBurst(pos, colorHex, quality === 'high' ? 8 : 3);
+        if (options.onTileLanded) options.onTileLanded(tileIndex);
+    };
+
+    tokenFactory.onStepTrail = (pos, colorHex) => {
+        vfx.spawnBurst(pos, colorHex, quality === 'high' ? 3 : 2);
+    };
+
+    diceRig.onBounce = () => {
+        cameraRig.addTrauma(0.18);
+    };
+
+    vfx.onTileHovered = (tileIndex) => {
+        if (options.onTileHovered) options.onTileHovered(tileIndex);
+        if (dotNetRef) {
+            try { dotNetRef.invokeMethodAsync('OnTileHovered', tileIndex); } catch {}
+        }
+    };
+
+    vfx.onTileClicked = (tileIndex) => {
+        if (options.onTileClicked) options.onTileClicked(tileIndex);
+        if (dotNetRef) {
+            try { dotNetRef.invokeMethodAsync('OnTileClicked', tileIndex); } catch {}
+        }
+    };
+
+    active = {
+        core,
+        lighting,
+        cameraRig,
+        textureFactory,
+        boardBuilder,
+        buildingFactory,
+        tokenFactory,
+        diceRig,
+        vfx,
+        currentSnapshot: snapshot,
+        dotNetRef
+    };
+
+    syncAllVisuals(false);
+
+    core.start((dt, elapsed) => {
+        lighting.update(dt);
+        cameraRig.update(dt);
+        boardBuilder.update(elapsed, dt);
+        buildingFactory.update(dt);
+        tokenFactory.update(dt);
+        diceRig.update(dt);
+        vfx.update(dt);
+    });
+
+    if (options.exposeDebug) {
+        window.__kline3dDebug = { core, lighting, cameraRig, boardBuilder, buildingFactory, tokenFactory, diceRig, vfx };
+    }
+    return true;
+}
+
+function mount(containerId, snapshot, options = {}) {
+    return mountInternal(containerId, { ...options, snapshot });
+}
+
+function mountPreview(containerId, options = {}) {
+    return mountInternal(containerId, { ...options, autoOrbit: options.autoOrbit !== false, exposeDebug: true });
+}
+
+function syncState(snapshot, animateBuildings = true) {
+    if (!active || !snapshot) return;
+    const prevShape = active.currentSnapshot?.boardShape;
+    const prevCount = active.currentSnapshot?.tiles?.length || 0;
+    active.currentSnapshot = snapshot;
+
+    if (snapshot.boardShape !== prevShape || (snapshot.tiles?.length || 0) !== prevCount) {
+        active.buildingFactory.clear();
+        active.boardBuilder.buildBoard(snapshot, active.lighting.theme);
+        active.cameraRig.setBoardSpan(active.boardBuilder.currentSpan);
+    } else {
+        // Patch tile data & visual flags in-place without rebuilding entire board
+        for (const t of (snapshot.tiles || [])) {
+            const entry = active.boardBuilder.tileEntries.get(t.index);
+            if (!entry) continue;
+            entry.data = t;
+            if (entry.ownerRing) {
+                entry.ownerRing.visible = !!t.ownerColor;
+                if (t.ownerColor) {
+                    entry.ownerRing.material.color.set(t.ownerColor);
+                    entry.ownerRing.material.emissive.set(t.ownerColor);
+                }
+            }
+            if (entry.mortgageStamp) {
+                entry.mortgageStamp.visible = !!t.isMortgaged;
+            }
+            if (entry.baseMesh?.material?.[2]) {
+                entry.baseMesh.material[2].color.setHex(t.isMortgaged ? 0x8b8b8b : 0xffffff);
+            }
+        }
+    }
+
+    syncAllVisuals(animateBuildings);
+}
+
+function playDiceRoll(die1, die2, mode = 'both') {
+    if (!active) return;
+    active.diceRig.roll(die1, die2, mode);
+}
+
+function hopToken(playerId, toTileIndex, followCamera = false) {
+    if (!active) return;
+    const dest = active.tokenFactory.hopToTile(playerId, toTileIndex, active.boardBuilder.tileEntries);
+    if (dest && followCamera) {
+        active.cameraRig.setFollowFocus(dest.x, dest.y + 0.6, dest.z);
+    }
+    const tile = active.boardBuilder.tileEntries.get(toTileIndex);
+    if (tile) {
+        active.cameraRig.setFpvPose(tile.worldX, tile.worldZ, tile.faceYaw);
+    }
+}
+
+function triggerBuildFx(tileIndex, colorHex = '#FFB800') {
+    if (!active) return;
+    const entry = active.boardBuilder.tileEntries.get(tileIndex);
+    if (!entry) return;
+    active.buildingFactory.syncTile(entry, true);
+    active.vfx.spawnBurst({ x: entry.worldX, y: entry.baseY + 0.35, z: entry.worldZ }, colorHex, 14);
+    active.cameraRig.addTrauma(0.16);
+}
+
+function playCardDrawFx(deckKind = 'chance') {
+    if (!active) return;
+    active.boardBuilder.playCardDrawFx(deckKind);
+}
+
+function setPotentialTargets(tileIndices = []) {
+    if (!active) return;
+    active.vfx.setPotentialTargets(tileIndices);
+}
+
+function setShapePreview(shape, playerCount = 4) {
+    if (!active) return;
+    const snapshot = buildSampleBoardSnapshot(shape, playerCount);
+    snapshot.players = createPreviewPlayers();
+    populateShowcaseBuildings(snapshot);
+    active.currentSnapshot = snapshot;
+    active.buildingFactory.clear();
+    active.boardBuilder.buildBoard(snapshot, active.lighting.theme);
+    active.cameraRig.setBoardSpan(active.boardBuilder.currentSpan);
+    syncAllVisuals(true);
+    active.cameraRig.fitBoard();
+}
+
+function previewHopRandom() {
+    if (!active) return;
+    const n = active.currentSnapshot?.tiles?.length || 40;
+    const p1 = active.currentSnapshot?.players?.[0];
+    if (!p1) return;
+    const nextIdx = (p1.position + 1 + Math.floor(Math.random() * 4)) % n;
+    p1.position = nextIdx;
+    hopToken('p1', nextIdx, active.cameraRig.preset === 'follow');
+}
+
+function previewBuildWave() {
+    if (!active) return;
+    const idx = [1, 6, 9, 11, 18, 29, 34, 39][Math.floor(Math.random() * 8)];
+    const t = active.currentSnapshot?.tiles?.[idx];
+    if (!t) return;
+    t.ownerColor = '#F5A623';
+    t.houses = ((t.houses || 0) % 5) + 1;
+    triggerBuildFx(idx, '#FFB800');
+}
+
+function setTheme(theme) {
+    if (!active) return;
+    active.lighting.setTheme(theme, false);
+    active.boardBuilder.setTheme(theme);
+    if (active.currentSnapshot) {
+        active.buildingFactory.clear();
+        active.boardBuilder.buildBoard(active.currentSnapshot, theme);
+        syncAllVisuals(false);
+    }
+}
+
+function playVipJutsu(playerId, triggerType = 'income') {
+    if (!active) return;
+    const info = active.tokenFactory.getTokenInfo(playerId);
+    if (!info) return;
+    const skin = (info.skinId || '').toLowerCase();
+    const pos = info.pos;
+    const yaw = info.group?.rotation?.y || 0;
+    const isCard = triggerType === 'card_tile' || triggerType === 'community_tile' || triggerType === 'chance_tile';
+
+    // --- Shinobi VIP ---
+    if (triggerType === 'income') {
+        if (skin === 'naruto') {
+            active.tokenFactory.playActionPose(playerId, 'shadow_clone');
+            active.vfx.spawnShadowClone(pos, info.colorHex);
+            active.cameraRig.addTrauma(0.14);
+        } else if (skin === 'sasuke' || skin === 'itachi') {
+            active.tokenFactory.playActionPose(playerId, 'fireball');
+            active.vfx.spawnFireball(pos);
+            active.cameraRig.addTrauma(0.18);
+        } else if (skin === 'minato') {
+            active.tokenFactory.playActionPose(playerId, 'toad_summon');
+            active.vfx.spawnToadSummon(pos);
+            active.cameraRig.addTrauma(0.18);
+        }
+    } else if (isCard) {
+        if (skin === 'naruto' || skin === 'minato') {
+            active.tokenFactory.playActionPose(playerId, 'rasengan');
+            active.vfx.spawnRasengan(pos);
+            active.cameraRig.addTrauma(0.22);
+        } else if (skin === 'sasuke') {
+            active.tokenFactory.playActionPose(playerId, 'chidori');
+            active.vfx.spawnChidori(pos);
+            active.cameraRig.addTrauma(0.24);
+        } else if (skin === 'itachi') {
+            active.tokenFactory.playActionPose(playerId, 'sharingan');
+            active.vfx.spawnSharingan3D(pos);
+            active.cameraRig.addTrauma(0.2);
+            window.klineFx?.triggerSharinganOverlay();
+        }
+    }
+
+    // --- Saiyan VIP ---
+    if (skin === 'goku') {
+        if (triggerType === 'income') {
+            active.tokenFactory.setSaiyanForm(playerId, 'ssj2', 1.45);
+            active.tokenFactory.playActionPose(playerId, 'kamehameha');
+            active.vfx.spawnSaiyanBeam(pos, yaw, { color: '#38BDF8' });
+            active.cameraRig.addTrauma(0.22);
+        } else if (triggerType === 'community_tile') {
+            active.tokenFactory.setSaiyanForm(playerId, 'ssjblue', 1.55);
+            active.tokenFactory.playActionPose(playerId, 'genkidama');
+            active.vfx.spawnGenkidama(pos);
+            active.cameraRig.addTrauma(0.26);
+        } else if (triggerType === 'chance_tile' || triggerType === 'card_tile') {
+            active.tokenFactory.setSaiyanForm(playerId, 'ssjgod', 1.55);
+            active.tokenFactory.playActionPose(playerId, 'dragon_fist');
+            active.vfx.spawnDragonFist(pos);
+            active.cameraRig.addTrauma(0.26);
+        }
+    } else if (skin === 'vegeta') {
+        if (triggerType === 'income') {
+            active.tokenFactory.setSaiyanForm(playerId, 'ssj2', 1.45);
+            active.tokenFactory.playActionPose(playerId, 'final_flash');
+            active.vfx.spawnSaiyanBeam(pos, yaw, { color: '#FACC15' });
+            active.cameraRig.addTrauma(0.22);
+        } else if (triggerType === 'community_tile') {
+            active.tokenFactory.setSaiyanForm(playerId, 'ssjblue', 1.55);
+            active.tokenFactory.playActionPose(playerId, 'final_explosion');
+            active.vfx.spawnFinalExplosion(pos);
+            active.cameraRig.addTrauma(0.28);
+        } else if (triggerType === 'chance_tile' || triggerType === 'card_tile') {
+            active.tokenFactory.setSaiyanForm(playerId, 'ssjgod', 1.55);
+            active.tokenFactory.playActionPose(playerId, 'galick_gun');
+            active.vfx.spawnSaiyanBeam(pos, yaw, { color: '#A855F7' });
+            active.cameraRig.addTrauma(0.22);
+        }
+    } else if (skin === 'gohan') {
+        if (triggerType === 'income') {
+            active.tokenFactory.setSaiyanForm(playerId, 'great_saiyaman', 1.45);
+            active.tokenFactory.playActionPose(playerId, 'kamehameha');
+            active.vfx.spawnSaiyanBeam(pos, yaw, { color: '#38BDF8' });
+            active.cameraRig.addTrauma(0.22);
+        } else if (triggerType === 'community_tile') {
+            active.tokenFactory.setSaiyanForm(playerId, 'mystic', 1.5);
+            active.tokenFactory.playActionPose(playerId, 'masenko');
+            active.vfx.spawnSaiyanBeam(pos, yaw, { color: '#FDE047' });
+            active.cameraRig.addTrauma(0.22);
+        } else if (triggerType === 'chance_tile' || triggerType === 'card_tile') {
+            active.tokenFactory.setSaiyanForm(playerId, 'beast', 1.6);
+            active.tokenFactory.playActionPose(playerId, 'makankosappo');
+            active.vfx.spawnSaiyanBeam(pos, yaw, { color: '#E879F9', spiral: true });
+            active.cameraRig.addTrauma(0.26);
+        }
+    } else if (skin === 'trunks') {
+        if (triggerType === 'income') {
+            active.tokenFactory.setSaiyanForm(playerId, 'ssj2', 1.45);
+            active.tokenFactory.playActionPose(playerId, 'burning_attack');
+            active.vfx.spawnSaiyanBeam(pos, yaw, { color: '#FB923C' });
+            active.cameraRig.addTrauma(0.22);
+        } else if (triggerType === 'community_tile') {
+            active.tokenFactory.setSaiyanForm(playerId, 'ssj_rage', 1.55);
+            active.tokenFactory.playActionPose(playerId, 'sword_of_hope');
+            active.vfx.spawnSwordOfHope(pos, yaw);
+            active.cameraRig.addTrauma(0.26);
+        } else if (triggerType === 'chance_tile' || triggerType === 'card_tile') {
+            active.tokenFactory.setSaiyanForm(playerId, 'ssj4', 1.55);
+            active.tokenFactory.playActionPose(playerId, 'final_flash');
+            active.vfx.spawnSaiyanBeam(pos, yaw, { color: '#EF4444' });
+            active.cameraRig.addTrauma(0.24);
+        }
+    }
+}
+
+function setPreviewVipSquad() {
+    if (!active || !active.currentSnapshot) return;
+    active.currentSnapshot.players = [
+        { id: 'vip_naruto', name: 'Naruto', skinId: 'naruto', colorHex: '#F97316', position: 0, isBankrupt: false },
+        { id: 'vip_sasuke', name: 'Sasuke', skinId: 'sasuke', colorHex: '#3B82F6', position: 2, isBankrupt: false },
+        { id: 'vip_itachi', name: 'Itachi', skinId: 'itachi', colorHex: '#DC2626', position: 4, isBankrupt: false },
+        { id: 'vip_minato', name: 'Minato', skinId: 'minato', colorHex: '#FACC15', position: 6, isBankrupt: false }
+    ];
+    syncAllVisuals(false);
+}
+
+function setPreviewSaiyanSquad() {
+    if (!active || !active.currentSnapshot) return;
+    active.currentSnapshot.players = [
+        { id: 'vip_goku', name: 'Goku', skinId: 'goku', colorHex: '#F97316', position: 0, isBankrupt: false },
+        { id: 'vip_vegeta', name: 'Vegeta', skinId: 'vegeta', colorHex: '#2563EB', position: 2, isBankrupt: false },
+        { id: 'vip_gohan', name: 'Gohan', skinId: 'gohan', colorHex: '#7C3AED', position: 4, isBankrupt: false },
+        { id: 'vip_trunks', name: 'Trunks', skinId: 'trunks', colorHex: '#38BDF8', position: 6, isBankrupt: false }
+    ];
+    syncAllVisuals(false);
+}
+
+function previewVipAction(action = 'hop') {
+    if (!active || !active.currentSnapshot?.players?.length) return;
+    const n = active.currentSnapshot.tiles?.length || 40;
+    for (const p of active.currentSnapshot.players) {
+        if (action === 'hop') {
+            const nextIdx = (p.position + 1) % n;
+            p.position = nextIdx;
+            hopToken(p.id, nextIdx, false);
+        } else if (action === 'income' || action === 'card_tile' || action === 'community_tile' || action === 'chance_tile') {
+            playVipJutsu(p.id, action);
+        }
+    }
+}
+
+function setQuality(quality) {
+    if (!active) return;
+    active.core.applyQuality(quality);
+    active.lighting.applyQuality(quality);
+    active.vfx.setQuality(quality);
+}
+
+function setCameraPreset(preset, instant = false) {
+    if (!active) return;
+    active.cameraRig.setPreset(preset, instant);
+}
+
+function rotateBoard90() {
+    if (!active) return;
+    active.cameraRig.rotateBoard90();
+}
+
+function fitBoard() {
+    if (!active) return;
+    active.cameraRig.fitBoard();
+}
+
+function setFreeWalk(enabled) {
+    if (!active) return;
+    active.cameraRig.setFreeWalk(enabled);
+}
+
+function setAutoOrbit(enabled) {
+    if (!active) return;
+    active.cameraRig.setAutoOrbit(enabled);
+}
+
+function addShake(amount = 0.32) {
+    if (!active) return;
+    active.cameraRig.addTrauma(amount);
+}
+
+async function loadCustomVipGlb(skinId, fileUrl) {
+    if (!active) return false;
+    return await active.tokenFactory.loadCustomVipGlb(skinId, fileUrl);
+}
+
+function getDiagnostics() {
+    if (!active) return null;
+    return active.core.getDiagnostics();
+}
+
+function unmount() {
+    if (!active) return;
+    active.vfx.dispose();
+    active.diceRig.dispose();
+    active.tokenFactory.dispose();
+    active.buildingFactory.clear();
+    active.boardBuilder.dispose();
+    active.textureFactory.dispose();
+    active.lighting.dispose();
+    active.cameraRig.dispose();
+    active.core.dispose();
+    active = null;
+    if (window.__kline3dDebug) {
+        delete window.__kline3dDebug;
+    }
+}
+
+window.klineEngine3d = {
+    mount,
+    mountPreview,
+    syncState,
+    playDiceRoll,
+    hopToken,
+    triggerBuildFx,
+    playCardDrawFx,
+    playVipJutsu,
+    setPotentialTargets,
+    setShapePreview,
+    previewHopRandom,
+    previewBuildWave,
+    setPreviewVipSquad,
+    setPreviewSaiyanSquad,
+    previewVipAction,
+    loadCustomVipGlb,
+    setTheme,
+    setQuality,
+    setCameraPreset,
+    rotateBoard90,
+    fitBoard,
+    setFreeWalk,
+    setAutoOrbit,
+    addShake,
+    getDiagnostics,
+    unmount
+};

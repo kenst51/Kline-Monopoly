@@ -1,0 +1,99 @@
+@inject GameSessionService Session
+@inject IJSRuntime JS
+@implements IDisposable
+
+<aside class="side-panel">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+        <strong style="font-size:0.9rem;display:inline-flex;align-items:center;gap:6px;">
+            <UiIcon Name="chat" /> Trò chuyện
+        </strong>
+        <button type="button" class="btn btn-sm btn-icon" @onclick="OnCollapse" title="Ẩn khung chat">
+            <UiIcon Name="close" />
+        </button>
+    </div>
+
+    <div id="chatScroll" class="chat-messages">
+        @if (Session.State is { ChatMessages.Count: > 0 })
+        {
+            @foreach (var msg in Session.State.ChatMessages)
+            {
+                <div class="chat-item">
+                    <div class="chat-item-head" style="color:@msg.ColorHex;">
+                        <CharacterAvatar SkinId="@msg.SkinId" ColorHex="@msg.ColorHex" Size="18" />
+                        <span>@msg.PlayerName</span>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                        @if (!string.IsNullOrEmpty(msg.ReactionId))
+                        {
+                            <UiIcon Name="@msg.ReactionId" />
+                        }
+                        @if (!string.IsNullOrEmpty(msg.Text))
+                        {
+                            <span>@msg.Text</span>
+                        }
+                    </div>
+                </div>
+            }
+        }
+        else
+        {
+            <div style="font-size:0.78rem;color:var(--text-muted);text-align:center;margin-top:20px;">
+                Chưa có tin nhắn. Gửi lời chào hoặc thả biểu cảm lên bàn cờ.
+            </div>
+        }
+    </div>
+
+    <div class="chat-react-bar">
+        @foreach (var r in Reactions)
+        {
+            <button type="button" class="react-btn" title="@r.Label" @onclick="() => SendReaction(r.Id)">
+                <UiIcon Name="@r.Id" />
+            </button>
+        }
+    </div>
+
+    <form class="chat-input-row" @onsubmit="SendText">
+        <input class="input" style="padding:6px 9px;font-size:0.82rem;" maxlength="120" placeholder="Nhập tin nhắn..." @bind="_draft" />
+        <button type="submit" class="btn btn-primary btn-sm btn-icon" title="Gửi">
+            <UiIcon Name="send" />
+        </button>
+    </form>
+</aside>
+
+@code {
+    [Parameter] public EventCallback OnCollapse { get; set; }
+    private string _draft = string.Empty;
+
+    protected override void OnInitialized() => Session.Changed += OnSessionChanged;
+    private void OnSessionChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+
+    private static readonly (string Id, string Label)[] Reactions =
+    [
+        ("smile", "Vui vẻ"),
+        ("clap", "Vỗ tay"),
+        ("wow", "Bất ngờ"),
+        ("sigh", "Bất lực"),
+        ("trophy", "Chúc mừng")
+    ];
+
+    private async Task SendText()
+    {
+        if (string.IsNullOrWhiteSpace(_draft)) return;
+        var text = _draft;
+        _draft = string.Empty;
+        await Session.SendChatAsync(text);
+        await ScrollDown();
+    }
+
+    private async Task SendReaction(string reactionId)
+    {
+        await Session.SendChatAsync(string.Empty, reactionId);
+        await ScrollDown();
+    }
+
+    private async Task ScrollDown()
+    {
+        try { await JS.InvokeVoidAsync("klineFx.scrollToBottom", "chatScroll"); } catch { }
+    }
+}

@@ -1,0 +1,128 @@
+@inject GameSessionService Session
+@implements IDisposable
+
+@if (Session.State?.DrawnCard is { } card)
+{
+    if (_lastCardId != card.Id)
+    {
+        _lastCardId = card.Id;
+        _isRevealed = false;
+        _autoFlipScheduled = false;
+    }
+
+    var isChance = card.Deck == CardDeckType.Chance;
+    var isBotTurn = Session.State.CurrentPlayer.IsBot;
+    var canAct = !isBotTurn && (!Session.IsOnlineMode || Session.LocalPlayerId == Session.State.CurrentPlayer.Id);
+    var deckLabel = isChance ? "CƠ HỘI" : "KHÍ VẬN";
+
+    <div class="modal-backdrop card-backdrop">
+        <div class="card-dialog @(isChance ? "deck-chance" : "deck-chest")">
+            <div class="card-scene">
+                <div class="drawn-card-3d @(isChance ? "is-chance" : "is-chest") @(_isRevealed ? "is-revealed" : "is-facedown")"
+                     style="cursor:@(!_isRevealed && canAct ? "pointer" : "default");"
+                     @onclick="RevealIfAllowed">
+                    @* Back Face: embossed Saigon illustrated cardstock artwork *@
+                    <div class="card-face card-back card-back-art">
+                        <img src="images/cards/@(isChance ? "chance-back.jpg" : "community-back.jpg")"
+                             alt="@deckLabel"
+                             class="card-back-img" />
+                        <div class="card-back-overlay">
+                            <span class="card-back-badge">@deckLabel</span>
+                            <span class="card-back-hint">@(canAct ? "Bấm để mở thẻ" : "Đang rút thẻ...")</span>
+                        </div>
+                    </div>
+
+                    @* Front Face: crisp card layout *@
+                    <div class="card-face card-front">
+                        <div class="card-inner-frame card-front-frame">
+                            <div class="card-front-ribbon">@deckLabel</div>
+                            <div class="card-front-body">
+                                <div class="drawn-card-title">@card.Title</div>
+                                <div class="drawn-card-desc">@card.Description</div>
+                            </div>
+                            <div class="card-front-foot">
+                                <img src="images/kline-space-logo.jpg" alt="Kline Space" />
+                                <span>Kline Space</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-actions">
+                @if (canAct)
+                {
+                    if (!_isRevealed)
+                    {
+                        <button type="button" class="btn btn-primary" style="min-width:160px;padding:10px 20px;" @onclick="RevealCard">Mở thẻ</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-primary" style="min-width:160px;padding:10px 20px;" @onclick="Acknowledge">Thực hiện</button>
+                    }
+                }
+                else
+                {
+                    <span class="card-wait-pill">
+                        @Session.State.CurrentPlayer.Name @(_isRevealed ? "đang áp dụng thẻ..." : "đang mở thẻ...")
+                    </span>
+                }
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    _lastCardId = null;
+    _isRevealed = false;
+    _autoFlipScheduled = false;
+}
+
+@code {
+    private string? _lastCardId;
+    private bool _isRevealed;
+    private bool _autoFlipScheduled;
+
+    protected override void OnInitialized() => Session.Changed += OnSessionChanged;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (Session.State?.DrawnCard is { } card && Session.State.CurrentPlayer.IsBot && !_isRevealed && !_autoFlipScheduled)
+        {
+            _autoFlipScheduled = true;
+            _ = AutoRevealForBotAsync(card.Id);
+        }
+    }
+
+    private async Task AutoRevealForBotAsync(string cardId)
+    {
+        await Task.Delay(Session.ScaleMs(450));
+        if (Session.State?.DrawnCard?.Id == cardId && !_isRevealed)
+        {
+            _isRevealed = true;
+            await Session.PlaySfxAsync("card");
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private Task RevealIfAllowed()
+    {
+        if (!_isRevealed && Session.State is not null && !Session.State.CurrentPlayer.IsBot &&
+            (!Session.IsOnlineMode || Session.LocalPlayerId == Session.State.CurrentPlayer.Id))
+            return RevealCard();
+        return Task.CompletedTask;
+    }
+
+    private async Task RevealCard()
+    {
+        _isRevealed = true;
+        await Session.PlaySfxAsync("card");
+        StateHasChanged();
+    }
+
+    private Task Acknowledge()
+        => Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.AcknowledgeCard, ActorPlayerId = Session.State!.CurrentPlayer.Id });
+
+    private void OnSessionChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+}

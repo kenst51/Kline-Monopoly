@@ -1,0 +1,108 @@
+{
+  "chance": [
+    { "id": "ch01", "deck": "Chance", "title": "Tiến Về Xuất Phát", "description": "Đón nắng sớm Sài Gòn, di chuyển thẳng về ô Xuất Phát.", "effect": "MoveToTile", "targetTileIndex": 0, "targetLandmarkKey": "go", "grantGoBonus": true },
+    { "id": "ch02", "deck": "Chance", "title": "Đi Metro Số 1 Siêu Tốc", "description": "Lên tuyến Metro Bến Thành - Suối Tiên, di chuyển tới Trạm Giao Thông gần nhất.", "effect": "MoveToNearestType", "nearestTileType": "Transport", "grantGoBonus": true },
+    { "id": "ch03", "deck": "Chance", "title": "Kẹt Xe Ngã Tư Hàng Xanh", "description": "Giờ cao điểm đông đúc, bạn quay xe đi đường vòng và lùi lại 3 ô.", "effect": "MoveRelative", "amount": -3, "grantGoBonus": false },
+    { "id": "ch04", "deck": "Chance", "title": "Dạo Phố Đi Bộ Nguyễn Huệ", "description": "Cuối tuần lên Phố Đi Bộ hóng gió. Di chuyển tới Phố Đi Bộ Nguyễn Huệ.", "effect": "MoveToTile", "targetLandmarkKey": "nguyen_hue", "grantGoBonus": true },
+    { "id": "ch05", "deck": "Chance", "title": "Lên Landmark 81", "description": "Ngắm hoàng hôn trên đỉnh tháp cao nhất Việt Nam. Tới ngay Landmark 81.", "effect": "MoveToTile", "targetLandmarkKey": "landmark_81", "grantGoBonus": false },
+    { "id": "ch06", "deck": "Chance", "title": "Ghé Chợ Bến Thành", "description": "Đi mua đặc sản Sài Gòn tại Chợ Bến Thành.", "effect": "MoveToTile", "targetLandmarkKey": "ben_thanh", "grantGoBonus": true },
+    { "id": "ch07", "deck": "Chance", "title": "Kiểm Tra Điện Nước", "description": "Di chuyển tới Công ty Tiện Ích gần nhất (EVNHCMC hoặc SAWACO).", "effect": "MoveToNearestType", "nearestTileType": "Utility", "grantGoBonus": true },
+    { "id": "ch08", "deck": "Chance", "title": "Thẻ Ra Tù Miễn Phí", "description": "Có luật sư uy tín bảo trợ. Giữ thẻ để ra tù miễn phí, giao dịch hoặc bán lại 500K.", "effect": "GetOutOfJail" },
+    { "id": "ch09", "deck": "Chance", "title": "Giấy Công Dân Gương Mẫu", "description": "Giữ Thẻ Ra Tù Miễn Phí này để dùng khi cần hoặc bán lại cho Ngân hàng lấy 500K.", "effect": "GetOutOfJail" },
+    { "id": "ch10", "deck": "Chance", "title": "Vào Trại Giam", "description": "Đi sai làn đường trên đại lộ Võ Văn Kiệt. Chuyển thẳng vào Trại Giam.", "effect": "GoToJail", "grantGoBonus": false },
+    { "id": "ch11", "deck": "Chance", "title": "Triều Cường Nguyễn Hữu Cảnh", "description": "Nước dâng cao cần chống ngập và sửa chữa nhà cửa: trả 250K/nhà và 1.000K/khách sạn.", "effect": "PayPerBuilding", "amount": 250, "secondaryAmount": 1000 },
+    { "id": "ch12", "deck": "Chance", "title": "Cổ Tức Công Nghệ", "description": "Khoản đầu tư tại Khu CNC Thủ Đức sinh lời tốt. Nhận 1.500K.", "effect": "AddMoney", "amount": 1500 },
+    { "id": "ch13", "deck": "Chance", "title": "Lãi Suất Ngân Hàng", "description": "Ngân hàng chi trả lãi định kỳ cho tài khoản của bạn. Nhận 500K.", "effect": "AddMoney", "amount": 500 },
+    { "id": "ch14", "deck": "Chance", "title": "Phạt Quá Tốc Độ", "description": "Chạy quá tốc độ qua hầm Thủ Thiêm. Nộp phạt 150K.", "effect": "PayMoney", "amount": 150 },
+    { "id": "ch15", "deck": "Chance", "title": "Đắc Cử Tổ Trưởng Khu Phố", "description": "Mời cà phê sữa đá toàn bộ hàng xóm ăn mừng: trả 500K cho mỗi người chơi khác.", "effect": "PayEachPlayer", "amount": 500 },
+    { "id": "ch16", "deck": "Chance", "title": "Thưởng Dự Án Khởi Nghiệp", "description": "Gọi vốn thành công tại trung tâm đổi mới sáng tạo TP.HCM. Nhận 1.000K.", "effect": "AddMoney", "amount": 1000 },
+    { "id": "ch17", "deck": "Chance", "title": "Mưa Giông Bất Chợt", "description": "Đặt xe công nghệ giờ cao điểm giá tăng cao. Chi 300K.", "effect": "PayMoney", "amount": 300 },
+    { "id": "ch18", "deck": "Chance", "title": "Đầu Tư Căn Hộ Cho Thuê", "description": "Mùa du lịch cao điểm, khách thuê kín phòng. Thu về 1.200K.", "effect": "AddMoney", "amount": 1200 },
+    { "id": "ch19", "deck": "Chance", "title": "Về Miền Tây Cuối Tuần", "description": "Di chuyển tới Bến Xe Miền Tây (nhận 2.000K nếu đi qua Xuất Phát).", "effect": "MoveToTile", "targetLandmarkKey": "bx_mientay", "grantGoBonus": true },
+    { "id": "ch20", "deck": "Chance", "title": "Đón Đối Tác Ở Sân Bay", "description": "Di chuyển tới Sân Bay Tân Sơn Nhất (nhận 2.000K nếu đi qua Xuất Phát).", "effect": "MoveToTile", "targetLandmarkKey": "tsn_airport", "grantGoBonus": true },
+    { "id": "ch21", "deck": "Chance", "title": "Chuyến Xe Buýt 2 Tầng", "description": "Tham quan trung tâm thành phố, tiến nhanh về phía trước 4 ô.", "effect": "MoveRelative", "amount": 4, "grantGoBonus": true },
+    { "id": "ch22", "deck": "Chance", "title": "Sốt Đất Khu Đông", "description": "Giá bất động sản TP. Thủ Đức tăng mạnh, bạn nhận hoa hồng 800K.", "effect": "AddMoney", "amount": 800 },
+    { "id": "ch23", "deck": "Chance", "title": "Phí Quản Lý Chung Cư", "description": "Đến kỳ đóng phí quản lý và gửi xe quý này. Nộp 400K.", "effect": "PayMoney", "amount": 400 },
+    { "id": "ch24", "deck": "Chance", "title": "Kẹt Phà Cát Lái", "description": "Đợi phà lâu phải quay đầu: lùi 2 ô và tốn 100K chi phí dọc đường.", "effect": "MoveRelative", "amount": -2, "secondaryAmount": -100, "grantGoBonus": false }
+  ],
+  "communityChest": [
+    { "id": "cc01", "deck": "CommunityChest", "title": "Trúng Số Kiến Thiết TP.HCM", "description": "Tờ vé số mua buổi sáng trúng giải lớn. Nhận 2.000K.", "effect": "AddMoney", "amount": 2000 },
+    { "id": "cc02", "deck": "CommunityChest", "title": "Về Ô Xuất Phát", "description": "Đường thông hè thoáng, tiến thẳng về Xuất Phát và nhận 2.000K.", "effect": "MoveToTile", "targetTileIndex": 0, "targetLandmarkKey": "go", "grantGoBonus": true },
+    { "id": "cc03", "deck": "CommunityChest", "title": "Mở Quán Cà Phê Bệt", "description": "Quán đông nghịt khách gần Nhà thờ Đức Bà. Thu 200K từ mỗi người chơi khác.", "effect": "CollectFromEachPlayer", "amount": 200 },
+    { "id": "cc04", "deck": "CommunityChest", "title": "Sinh Nhật Trên Du Thuyền", "description": "Tiệc trên sông Sài Gòn, mỗi người chơi khác gửi tặng bạn 150K.", "effect": "CollectFromEachPlayer", "amount": 150 },
+    { "id": "cc05", "deck": "CommunityChest", "title": "Thưởng Tết Nguyên Đán", "description": "Nhận lương tháng 13 và thưởng hiệu suất cuối năm. Nhận 1.500K.", "effect": "AddMoney", "amount": 1500 },
+    { "id": "cc06", "deck": "CommunityChest", "title": "Hoàn Thuế Thu Nhập", "description": "Khoản hoàn thuế thu nhập cá nhân đã chuyển về tài khoản. Nhận 200K.", "effect": "AddMoney", "amount": 200 },
+    { "id": "cc07", "deck": "CommunityChest", "title": "Chốt Đơn Livestream", "description": "Phiên bán hàng buổi tối vượt chỉ tiêu. Thu lời 1.000K.", "effect": "AddMoney", "amount": 1000 },
+    { "id": "cc08", "deck": "CommunityChest", "title": "Giải Ẩm Thực Vĩnh Khánh", "description": "Quán ăn của bạn lọt danh sách ẩm thực nổi bật. Nhận thưởng 500K.", "effect": "AddMoney", "amount": 500 },
+    { "id": "cc09", "deck": "CommunityChest", "title": "Bảo Hiểm Đáo Hạn", "description": "Hợp đồng tiết kiệm đến kỳ tất toán. Nhận 1.000K.", "effect": "AddMoney", "amount": 1000 },
+    { "id": "cc10", "deck": "CommunityChest", "title": "Khám Sức Khỏe Tổng Quát", "description": "Đóng viện phí khám định kỳ tại bệnh viện Quận 7. Chi 500K.", "effect": "PayMoney", "amount": 500 },
+    { "id": "cc11", "deck": "CommunityChest", "title": "Học Phí Nâng Cao", "description": "Đăng ký khóa học tài chính và quản lý bất động sản. Chi 500K.", "effect": "PayMoney", "amount": 500 },
+    { "id": "cc12", "deck": "CommunityChest", "title": "Chỉnh Trang Đô Thị", "description": "Đóng góp nâng cấp hè phố và cây xanh: trả 400K/nhà và 1.150K/khách sạn.", "effect": "PayPerBuilding", "amount": 400, "secondaryAmount": 1150 },
+    { "id": "cc13", "deck": "CommunityChest", "title": "Hoàn Phí Ngân Hàng", "description": "Ngân hàng phát hiện thu nhầm phí và hoàn trả 1.000K cho bạn.", "effect": "AddMoney", "amount": 1000 },
+    { "id": "cc14", "deck": "CommunityChest", "title": "Thẻ Ra Tù Miễn Phí", "description": "Nhận giấy đặc xá từ quỹ cộng đồng. Giữ dùng, giao dịch hoặc bán lại 500K.", "effect": "GetOutOfJail" },
+    { "id": "cc15", "deck": "CommunityChest", "title": "Giấy Bảo Lãnh Ưu Tiên", "description": "Giữ Thẻ Ra Tù Miễn Phí này để rời Trại Giam không mất phí hoặc bán lại 500K.", "effect": "GetOutOfJail" },
+    { "id": "cc16", "deck": "CommunityChest", "title": "Vào Trại Giam", "description": "Bị thanh tra phát hiện thiếu giấy phép kinh doanh. Chuyển thẳng vào Trại Giam.", "effect": "GoToJail", "grantGoBonus": false },
+    { "id": "cc17", "deck": "CommunityChest", "title": "Ủng Hộ Bếp Ăn 0 Đồng", "description": "Đóng góp thiện nguyện tại bệnh viện TP.HCM. Chi 300K.", "effect": "PayMoney", "amount": 300 },
+    { "id": "cc18", "deck": "CommunityChest", "title": "Đặt Nhầm Đơn Trà Sữa", "description": "Lỡ tay mời cả nhóm uống trà sữa nhiều topping. Chi 250K.", "effect": "PayMoney", "amount": 250 },
+    { "id": "cc19", "deck": "CommunityChest", "title": "Cho Thuê Bối Cảnh Quay MV", "description": "Đoàn làm phim thuê mặt bằng của bạn trong một ngày. Nhận 750K.", "effect": "AddMoney", "amount": 750 },
+    { "id": "cc20", "deck": "CommunityChest", "title": "Bảo Trì Thang Máy & PCCC", "description": "Kiểm định định kỳ các công trình: trả 200K/nhà và 800K/khách sạn.", "effect": "PayPerBuilding", "amount": 200, "secondaryAmount": 800 },
+    { "id": "cc21", "deck": "CommunityChest", "title": "Trả Lại Của Rơi", "description": "Người đánh rơi ví gửi tặng bạn khoản hậu tạ. Nhận 400K.", "effect": "AddMoney", "amount": 400 },
+    { "id": "cc22", "deck": "CommunityChest", "title": "Mất Thẻ Giữ Xe", "description": "Đóng phạt làm mất vé gửi xe tại trung tâm thương mại. Chi 200K.", "effect": "PayMoney", "amount": 200 },
+    { "id": "cc23", "deck": "CommunityChest", "title": "Quà Lì Xì Đầu Năm", "description": "Đối tác và người thân gửi lì xì may mắn. Nhận 600K.", "effect": "AddMoney", "amount": 600 },
+    { "id": "cc24", "deck": "CommunityChest", "title": "Bữa Tối Ven Sông", "description": "Mời cả nhóm bạn bữa ăn tối ngắm cầu Ba Son: trả 200K cho mỗi người chơi khác.", "effect": "PayEachPlayer", "amount": 200 }
+  ],
+  "ideaAtoms": {
+    "positiveContexts": [
+      "Hợp đồng quảng cáo ngoài trời ký thành công",
+      "Quán ăn gia đình bất ngờ kín bàn cuối tuần",
+      "Nhận thưởng sáng kiến tại khu đô thị mới",
+      "Bán thanh lý bộ sưu tập đồ cổ ở chợ đồ cũ",
+      "Khoản đặt cọc mặt bằng tăng giá vượt dự kiến",
+      "Mùa du lịch bùng nổ quanh bờ sông Sài Gòn",
+      "Tài khoản tiết kiệm cộng lãi sớm",
+      "Nhận hoa hồng giới thiệu khách thuê dài hạn"
+    ],
+    "negativeContexts": [
+      "Quên gia hạn bảo hiểm tài sản đúng hạn",
+      "Đường ngập nước phải gọi xe cứu hộ gấp",
+      "Phạt đỗ xe sai quy định ở khu trung tâm",
+      "Sửa lại bảng hiệu bị gió lớn làm hỏng",
+      "Đặt giao đồ ăn nhầm địa chỉ xa",
+      "Phí vệ sinh môi trường tăng đột xuất",
+      "Bồi thường vỡ cửa kính do đá bóng",
+      "Đóng phạt trễ hạn hóa đơn tiện ích"
+    ],
+    "movementContexts": [
+      "Rẽ nhanh vào đường tránh giờ tan tầm",
+      "Lên chuyến xe buýt nhanh xuyên quận",
+      "Đi theo bản đồ chỉ đường bị vòng xa",
+      "Gặp công trình thi công phải chuyển hướng",
+      "Đi dạo ven kênh theo lời rủ của bạn bè",
+      "Thử tuyến đường ven sông mới thông xe"
+    ],
+    "socialCollectContexts": [
+      "Khai trương xe cà phê mang đi đông khách",
+      "Tổ chức đêm nhạc nhỏ trên sân thượng",
+      "Mở lớp chia sẻ kinh nghiệm đầu tư",
+      "Thắng giải đố vui cuối tuần cùng nhóm bạn"
+    ],
+    "socialPayContexts": [
+      "Bao chầu bánh tráng nướng ven đường",
+      "Góp quỹ liên hoan cuối tháng cho cả nhóm",
+      "Mời nước mía giải nhiệt trưa nắng Sài Gòn",
+      "Tài trợ áo đấu cho giải bóng đá phong trào"
+    ],
+    "propertyBonusContexts": [
+      "Lễ hội ánh sáng làm tăng giá trị toàn bộ sổ đỏ",
+      "Hạ tầng giao thông mở rộng nâng giá mặt bằng",
+      "Du khách đổ về tham quan các khu đất bạn sở hữu",
+      "Phí quản lý đô thị ưu đãi cho chủ đất uy tín"
+    ],
+    "jailCardStories": [
+      "Giấy giới thiệu từ câu lạc bộ doanh nhân Sài Gòn",
+      "Chứng nhận hoàn thành hoạt động cộng đồng",
+      "Quyết định miễn trừ xử phạt hành chính lần đầu",
+      "Thư bảo đảm của đối tác uy tín tại TP.HCM"
+    ]
+  }
+}
