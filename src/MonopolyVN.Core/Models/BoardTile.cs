@@ -61,17 +61,45 @@ public sealed class BoardTile
     public int MortgageValue => Price / 2;
     public int UnmortgageCost => (int)Math.Ceiling(Price * 0.55);
     public bool IsOwnable => Type is TileType.Property or TileType.Transport or TileType.Utility;
+
+    public string SceneryLabel => Scenery switch
+    {
+        SceneryType.River => "Ven sông",
+        SceneryType.Market => "Chợ & Giao thương",
+        SceneryType.Park => "Công viên",
+        SceneryType.Nightlife => "Phố đêm",
+        SceneryType.Heritage => "Di sản",
+        SceneryType.Suburb => "Biệt thự",
+        SceneryType.Tower => "Cao ốc",
+        SceneryType.City => "Đại lộ",
+        SceneryType.Transport => "Trạm giao thông",
+        SceneryType.Utility => "Tiện ích",
+        _ => "Đặc biệt"
+    };
+}
+
+public enum Tier5BuildingType
+{
+    None,
+    Hotel,
+    Mall,
+    Park,
+    OfficeTower,
+    Entertainment,
+    Headquarters
 }
 
 public sealed class PropertyState
 {
     public int TileIndex { get; set; }
     public string? OwnerId { get; set; }
-    /// <summary>0..4 = houses, 5 = hotel.</summary>
+    /// <summary>0..4 = houses, 5 = hotel / tier-5 landmark.</summary>
     public int Houses { get; set; }
+    public Tier5BuildingType BuildingType { get; set; } = Tier5BuildingType.None;
     public bool IsMortgaged { get; set; }
     public int TotalRentCollected { get; set; }
     public string? InsuredByPlayerId { get; set; }
     public int InsuranceSecondsRemaining { get; set; }
     public bool IsInsured => !string.IsNullOrEmpty(InsuredByPlayerId) && InsuranceSecondsRemaining > 0;
+    public string? ShareholderPlayerId { get; set; }
 }

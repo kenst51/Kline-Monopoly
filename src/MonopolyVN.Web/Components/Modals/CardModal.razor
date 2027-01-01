@@ -66,6 +66,17 @@
                     <span class="card-wait-pill">
                         @Session.State.CurrentPlayer.Name @(_isRevealed ? "đang áp dụng thẻ..." : "đang mở thẻ...")
                     </span>
+                    @if (isBotTurn && _isRevealed)
+                    {
+                        var drainMs = Session.ScaleMs(2650);
+                        <div class="bot-card-progress" style="--drain-ms:@(drainMs)ms;">
+                            <span></span>
+                        </div>
+                        @if (!Session.IsOnlineMode || Session.IsOnlineHost)
+                        {
+                            <button type="button" class="btn btn-sm" @onclick="() => Session.SkipBotCardWaitAsync()">Đóng nhanh</button>
+                        }
+                    }
                 }
             </div>
         </div>
@@ -96,7 +107,7 @@ else
 
     private async Task AutoRevealForBotAsync(string cardId)
     {
-        await Task.Delay(Session.ScaleMs(450));
+        await Task.Delay(Session.ScaleMs(550));
         if (Session.State?.DrawnCard?.Id == cardId && !_isRevealed)
         {
             _isRevealed = true;

@@ -39,6 +39,27 @@ else
                 </span>
             </div>
 
+            @if (state.Config.EnableMarketEvents)
+            {
+                if (state.ActiveMarketEvent is { } mkt)
+                {
+                    <div class="hud-glass hud-room-pill" style="flex-direction:column;align-items:flex-start;gap:2px;font-size:0.74rem;" title="@mkt.Description">
+                        <div style="display:flex;width:100%;justify-content:space-between;gap:6px;">
+                            <strong style="color:var(--gold);">@mkt.Title</strong>
+                            <span class="pill pill-gold">@MonopolyEngine.FormatRemainingTime(mkt.SecondsRemaining)</span>
+                        </div>
+                        <span style="color:var(--text-muted);font-size:0.69rem;">@mkt.RarityLabel · @mkt.Description</span>
+                    </div>
+                }
+                else
+                {
+                    <div class="hud-glass hud-room-pill" style="font-size:0.72rem;color:var(--text-muted);">
+                        <span>Thị trường bình ổn</span>
+                        <strong>@MonopolyEngine.FormatRemainingTime(state.MarketSecondsUntilNextCheck)</strong>
+                    </div>
+                }
+            }
+
             @if (Session.IsOnlineMode && !string.IsNullOrEmpty(Session.RoomCode))
             {
                 <div class="hud-glass hud-room-pill">
@@ -66,13 +87,19 @@ else
                             <div class="hud-player-info">
                                 <div class="hud-player-name-line">
                                     <span class="hud-player-name">@p.Name</span>
-                                    @if (p.IsBot) { <span class="pill">Bot</span> }
+                                    @if (p.IsBot) { <span class="pill">Bot · @BotAiPlayer.GetDifficultyLabel(p.BotDifficulty)</span> }
                                 </div>
                                 <div class="hud-player-money-line">
                                     <strong class="@(p.Money < 0 ? "neg" : "")">@p.Money.ToString("N0")K</strong>
                                     <button type="button" class="mini-link-btn" @onclick="() => _portfolioPlayerId = p.Id">
                                         @ownedProps.Count đất
                                     </button>
+                                    @if (!p.IsBankrupt)
+                                    {
+                                        <button type="button" class="mini-link-btn" title="Soi vị trí trên bàn cờ" @onclick="() => FocusPlayer(p.Id)">
+                                            Soi
+                                        </button>
+                                    }
                                 </div>
                             </div>
                         </div>
@@ -147,6 +174,8 @@ else
                     <button type="button" class="tactile-chip @(_cameraView == "fpv" ? "active" : "")" @onclick='async () => { await SetView("fpv"); _showMobileCamMenu = false; }'>Dạo phố</button>
                     <button type="button" class="tactile-chip" @onclick="RotateBoard">Xoay</button>
                     <button type="button" class="tactile-chip" @onclick="FitBoard">Vừa khung</button>
+                    <button type="button" class="tactile-chip" @onclick="() => ZoomBy(1.18)">−</button>
+                    <button type="button" class="tactile-chip" @onclick="() => ZoomBy(0.84)">+</button>
                     <button type="button" class="tactile-chip @(Session.GraphicsQuality == "low" ? "active" : "")" @onclick="ToggleQuality">
                         @(Session.GraphicsQuality == "high" ? "3D: Cao" : "3D: Nhẹ")
                     </button>
@@ -161,6 +190,8 @@ else
                 <button type="button" class="tactile-chip @(_cameraView == "fpv" ? "active" : "")" @onclick='() => SetView("fpv")'>Dạo phố</button>
             </div>
             <div class="hud-glass hud-util-bar desktop-only-cam">
+                <button type="button" class="tactile-chip" @onclick="() => ZoomBy(1.18)" title="Thu nhỏ">−</button>
+                <button type="button" class="tactile-chip" @onclick="() => ZoomBy(0.84)" title="Phóng to">+</button>
                 <button type="button" class="tactile-chip" @onclick="RotateBoard" title="Xoay 90°">Xoay</button>
                 <button type="button" class="tactile-chip" @onclick="FitBoard" title="Vừa khung">Vừa khung</button>
                 <button type="button" class="tactile-chip @(Session.GraphicsQuality == "low" ? "active" : "")" @onclick="ToggleQuality" title="Chất lượng đồ họa 3D">
@@ -194,6 +225,10 @@ else
                     }
                     <div class="callout-title">@calloutTile.Name</div>
                     <div class="callout-sub">
+                        @if (calloutTile.IsOwnable)
+                        {
+                            <span style="color:var(--gold);font-weight:700;">@calloutTile.SceneryLabel · </span>
+                        }
                         @if (!string.IsNullOrEmpty(calloutTile.District))
                         {
                             <span>@calloutTile.District · </span>
@@ -262,7 +297,7 @@ else
                         var buyTile = state.Tiles[state.PendingBuyTileIndex];
                         var canAfford = current.Money >= buyTile.Price;
                         var canQuickInsure = Session.Engine!.CanBuyOrExtendLandInsurance(current.Id, buyTile.Index, 1, out _);
-                        var quickInsCost = Session.Engine.GetLandInsuranceCost(buyTile.Index, 1);
+                        var quickInsCost = Session.Engine.GetLandInsuranceCost(buyTile.Index, 1, current.Id);
                         if (!canAfford)
                         {
                             <span class="debt-hint">Thiếu @((buyTile.Price - current.Money).ToString("N0"))K</span>
@@ -404,6 +439,8 @@ else
 @code {
     private DotNetObjectReference<GameBoard>? _dotNetRef;
     private bool _engineMounted;
+    private string _lastEngineSyncSig = "";
+    private string _lastTargetSig = "";
     private string _cameraView = "iso";
     private bool _fpvFreeWalk;
     private bool _chatCollapsed = true;
@@ -440,22 +477,35 @@ else
                     autoOrbit = false,
                     dotNetRef = _dotNetRef
                 });
+                _lastEngineSyncSig = ComputeEngineSyncSig(state);
             }
             catch { }
         }
         else
         {
-            var snapshot = BuildEngineSnapshot(state);
-            try { await JS.InvokeVoidAsync("klineEngine3d.syncState", snapshot, true); } catch { }
-
-            if (state.Phase == TurnPhase.WaitingForSecondDie)
+            var syncSig = ComputeEngineSyncSig(state);
+            if (syncSig != _lastEngineSyncSig)
             {
-                var targets = Session.Engine!.GetPotentialTargets(state.CurrentPlayer.Id, state.Die1).ToArray();
-                try { await JS.InvokeVoidAsync("klineEngine3d.setPotentialTargets", targets); } catch { }
+                _lastEngineSyncSig = syncSig;
+                var snapshot = BuildEngineSnapshot(state);
+                try { await JS.InvokeVoidAsync("klineEngine3d.syncState", snapshot, true); } catch { }
             }
-            else
+
+            var targetSig = state.Phase == TurnPhase.WaitingForSecondDie
+                ? $"2:{state.CurrentPlayer.Id}:{state.Die1}"
+                : "none";
+            if (targetSig != _lastTargetSig)
             {
-                try { await JS.InvokeVoidAsync("klineEngine3d.setPotentialTargets", Array.Empty<int>()); } catch { }
+                _lastTargetSig = targetSig;
+                if (state.Phase == TurnPhase.WaitingForSecondDie)
+                {
+                    var targets = Session.Engine!.GetPotentialTargets(state.CurrentPlayer.Id, state.Die1).ToArray();
+                    try { await JS.InvokeVoidAsync("klineEngine3d.setPotentialTargets", targets); } catch { }
+                }
+                else
+                {
+                    try { await JS.InvokeVoidAsync("klineEngine3d.setPotentialTargets", Array.Empty<int>()); } catch { }
+                }
             }
         }
 
@@ -464,6 +514,28 @@ else
             _lastLandedTokenSeen = Session.LastLandedToken;
             _landingCalloutIndex = Session.LastLandedTileIndex;
         }
+    }
+
+    private string ComputeEngineSyncSig(GameState state)
+    {
+        var sb = new System.Text.StringBuilder(256);
+        sb.Append(state.Config.BoardShape).Append('|').Append(state.Tiles.Count).Append('|');
+        sb.Append(Session.IsDarkTheme ? 'd' : 'l').Append('|');
+        foreach (var p in state.Players)
+        {
+            sb.Append(p.Id).Append(':').Append(Session.GetDisplayPosition(p)).Append(':')
+              .Append(p.SkinId).Append(':').Append(p.ColorHex).Append(':').Append(p.Name).Append(':')
+              .Append(p.IsBankrupt ? '1' : '0').Append(';');
+        }
+        sb.Append('|');
+        foreach (var kv in state.Properties)
+        {
+            var pr = kv.Value;
+            if (pr.OwnerId is null && pr.Houses == 0 && !pr.IsMortgaged) continue;
+            sb.Append(kv.Key).Append(':').Append(pr.OwnerId ?? "").Append(':')
+              .Append(pr.Houses).Append(':').Append(pr.IsMortgaged ? '1' : '0').Append(';');
+        }
+        return sb.ToString();
     }
 
     private object BuildEngineSnapshot(GameState state)
@@ -489,10 +561,12 @@ else
                     price = t.Price,
                     taxAmount = t.TaxAmount,
                     district = t.District,
+                    scenery = t.Scenery.ToString(),
                     landmarkKey = t.LandmarkKey,
                     groupColor = group?.ColorHex ?? "",
                     houses = prop?.Houses ?? 0,
                     ownerColor = owner?.ColorHex ?? "",
+                    ownerName = owner?.Name ?? "",
                     isMortgaged = prop?.IsMortgaged ?? false,
                     layoutX = t.LayoutX,
                     layoutY = t.LayoutY,
@@ -526,6 +600,63 @@ else
         StateHasChanged();
     }
 
+    [JSInvokable]
+    public async Task OnDiceTrayClicked()
+    {
+        var state = Session.State;
+        if (state is null || Session.IsRollingAnim) return;
+        var current = state.CurrentPlayer;
+        var canAct = !current.IsBot && (!Session.IsOnlineMode || Session.LocalPlayerId == current.Id);
+        if (!canAct) return;
+        if (state.Phase == TurnPhase.WaitingForRoll)
+            await Session.RollBothWithAnimAsync();
+        else if (state.Phase == TurnPhase.WaitingForSecondDie)
+            await Session.RollSecondWithAnimAsync();
+    }
+
+    [JSInvokable]
+    public async Task OnKeyShortcut(string key)
+    {
+        var state = Session.State;
+        if (state is null) return;
+        var current = state.CurrentPlayer;
+        var canAct = !current.IsBot && (!Session.IsOnlineMode || Session.LocalPlayerId == current.Id);
+
+        switch (key)
+        {
+            case "escape":
+                _selectedTileIndex = -1;
+                _portfolioPlayerId = null;
+                _showTradeModal = false;
+                _showBankModal = false;
+                _showSurrenderConfirm = false;
+                StateHasChanged();
+                break;
+            case "r": await RotateBoard(); break;
+            case "f": await FitBoard(); break;
+            case "1": await SetView("iso"); StateHasChanged(); break;
+            case "2": await SetView("top"); StateHasChanged(); break;
+            case "3": await SetView("tilt"); StateHasChanged(); break;
+            case "4": await SetView("follow"); StateHasChanged(); break;
+            case "5": await SetView("fpv"); StateHasChanged(); break;
+            case "b":
+                if (canAct && !Session.IsTurnVisualBusy && state.Phase == TurnPhase.AwaitingBuyDecision && state.PendingBuyTileIndex >= 0)
+                    await BuyProperty();
+                break;
+            case "space":
+                if (!canAct || Session.IsRollingAnim) break;
+                if (state.Phase == TurnPhase.WaitingForRoll) await Session.RollBothWithAnimAsync();
+                else if (state.Phase == TurnPhase.WaitingForSecondDie) await Session.RollSecondWithAnimAsync();
+                else if (state.Phase == TurnPhase.TurnEndReady) await EndTurn();
+                break;
+        }
+    }
+
+    private async Task FocusPlayer(string playerId)
+    {
+        try { await JS.InvokeVoidAsync("klineEngine3d.focusPlayer", playerId); } catch { }
+    }
+
     private async Task SetView(string view)
     {
         _cameraView = view;
@@ -552,6 +683,11 @@ else
     private async Task FitBoard()
     {
         try { await JS.InvokeVoidAsync("klineEngine3d.fitBoard"); } catch { }
+    }
+
+    private async Task ZoomBy(double factor)
+    {
+        try { await JS.InvokeVoidAsync("klineEngine3d.zoomBy", factor); } catch { }
     }
 
     private Task ToggleQuality() => Session.ToggleQualityAsync();

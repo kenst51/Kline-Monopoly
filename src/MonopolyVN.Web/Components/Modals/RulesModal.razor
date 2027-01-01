@@ -87,9 +87,12 @@
                                 <tr><td>2 phút</td><td>35%</td><td>Gia hạn thêm +20%</td></tr>
                                 <tr><td>3 phút</td><td>60%</td><td>Gia hạn thêm +25%</td></tr>
                                 <tr><td>4 phút</td><td>90%</td><td>Gia hạn thêm +30%</td></tr>
-                                <tr><td>5 phút (tối đa)</td><td>125%</td><td>Không hoàn lại phí</td></tr>
+                                <tr><td>5 phút (tối đa)</td><td>125%</td><td>Không hoàn lại phí; hủy sớm tự hạ hệ số</td></tr>
                             </tbody>
                         </table>
+                        <div class="codex-tip">
+                            Có thể <strong>bật/tắt Bảo hiểm đất</strong> tại tab <em>Luật nâng cao</em>. Không cần sở hữu sẵn bất động sản và không giới hạn số ô đồng thời, nhưng phí nhân thêm hệ số <strong>×(1 + 0,5 × số ô khác đang bảo hiểm)</strong>.
+                        </div>
                         break;
 
                     case 4:
@@ -190,6 +193,17 @@
                             <li><strong>Điều khiển 3D &amp; Âm thanh:</strong> 5 góc camera (<code>Iso</code>, <code>Trên cao</code>, <code>Gần</code>, <code>Theo dõi</code>, <code>Dạo phố WASD</code>), nút <code>3D: Cao / Nhẹ</code>, đổi <strong>Ban ngày / Phố đêm</strong>, và nút <strong>Loa</strong> mở 3 thanh trượt âm lượng (nhạc nền tự trộn ngẫu nhiên 6 bài vui tươi).</li>
                         </ul>
                         break;
+
+                    case 10:
+                        <h3>11. Kinh Tế Vĩ Mô, 6 Công Trình Cấp 5 &amp; Cổ Phần Đất</h3>
+                        <p>Cả 4 cơ chế đều có công tắc bật/tắt độc lập tại Sảnh chờ (mặc định <strong>BẬT</strong>).</p>
+                        <ul class="codex-list">
+                            <li><strong>Biến động thị trường vĩ mô:</strong> Cứ mỗi <strong>120 giây</strong> có 35% xảy ra 1 trong 9 sự kiện kéo dài 120–180s (<em>Phổ biến 5–6%</em>: Kích cầu, Lạm phát, Sốt đất cục bộ, Lãi suất vàng; <em>Trung bình 2.5–4%</em>: Suy thoái nhẹ, Cao điểm giao thông, Siết tín dụng; <em>Hiếm 1–1.5%</em>: Bùng nổ du lịch, Khủng hoảng thanh khoản).</li>
+                            <li><strong>6 Công trình Cấp 5:</strong> Khách Sạn (100%), TT Thương Mại (80% + 300K/khách), Công Viên (65% + 25% cả bộ), Tháp Văn Phòng (75% + 350K qua Xuất Phát), TT Giải Trí (85%, kháng suy thoái, +30% đổ đôi), Trụ Sở Tài Chính (85%, chặn cổ phần cả bộ, -2% lãi vay).</li>
+                            <li><strong>Cổ phần đất đối thủ (25%):</strong> Mua trực tiếp 40% giá gốc (35% khi Siết tín dụng) trên đất đối thủ chưa thế chấp (tối đa 2 suất/người); chia 25% cổ tức tiền thuê hoặc giảm 25% khi cổ đông dừng vào; chủ đất được mua lại 50% giá gốc.</li>
+                            <li><strong>Lãi vay tăng bậc &amp; Quỹ Ngân hàng:</strong> Qua Xuất Phát còn nợ vay Ngân hàng lãi tăng +2% (tối đa +10%); tắt Ngân hàng vô hạn tiền sẽ cho phép tự chỉnh quỹ Ngân hàng gốc (tối thiểu 50.000K). Quỹ Bãi Đậu Xe mặc định <strong>TẮT</strong>.</li>
+                        </ul>
+                        break;
                 }
             </section>
         </div>
@@ -215,6 +229,7 @@
         "Trại Giam & Bảo lãnh",
         "Ngân hàng & Vay vốn",
         "Gỡ nợ & Đầu hàng",
-        "Shinobi VIP & Online"
+        "Shinobi VIP & Online",
+        "Kinh tế & Cấp 5"
     ];
 }

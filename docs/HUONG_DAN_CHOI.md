@@ -16,12 +16,12 @@ Tài liệu hướng dẫn từng bước để bắt đầu và sử dụng đ�
 Màn hình chính là **Đảo Diorama 3D Sài Gòn** tràn toàn màn hình với 6 khối chức năng nổi:
 1. **Tủ Nhân Vật (hoặc thẻ Hồ Sơ góc trên-trái):** Nhập tên, chọn trong **12 nhân vật Sài Gòn + 4 Shinobi VIP** (`Naruto`, `Sasuke`, `Itachi`, `Minato`) và 12 màu hào quang.
 2. **Chơi Ngay (khối Tạo Ván Mới — 2 tab):**
-   - **Tab Thiết lập nhanh:** Chọn 1 trong 4 hình dáng bàn cờ (**Vuông**, **Chữ nhật ngang**, **Vòng tròn**, **Đường uốn lượn** — đảo 3D phía sau đổi trực tiếp), thêm/xóa Người hoặc Bot không giới hạn.
-   - **Tab Luật nâng cao:** Tùy chỉnh 10 luật phụ (Vòng 1 mới mua, Đấu giá, Mở rộng bàn cờ `40+4E`, Ngân hàng vô hạn/hữu hạn, Gửi/Vay Ngân hàng & lãi suất, Gỡ nợ 3 lượt, Quỹ Bãi Đậu Xe, Giới hạn vòng, Đồng hồ lượt).
+   - **Tab Thiết lập nhanh:** Chọn 1 trong 4 hình dáng bàn cờ (**Vuông**, **Chữ nhật ngang**, **Vòng tròn**, **Đường uốn lượn** — đảo 3D phía sau đổi trực tiếp), thêm/xóa Người hoặc Bot không giới hạn, chọn **độ khó riêng cho từng Bot (Dễ / TB / Khó)**.
+   - **Tab Luật nâng cao:** Tùy chỉnh các luật phụ (Vòng 1 mới mua, Đấu giá, Mở rộng bàn cờ `40+4E`, Ngân hàng vô hạn/hữu hạn tự chỉnh quỹ gốc, Gửi lãi kép / Vay tăng bậc, Biến động thị trường 9 sự kiện, 6 công trình Cấp 5, Cổ phần đất 25%, Gỡ nợ 3 lượt, Quỹ Bãi Đậu Xe mặc định tắt, Giới hạn vòng, Đồng hồ lượt).
 3. **Tiếp Tục Ván:** Tự hiện nổi bật khi trình duyệt có ván đấu đã lưu.
 4. **Phòng Online:** Tạo phòng P2P lấy mã (vd: `SG8429`) hoặc nhập mã để vào phòng bạn bè.
 5. **Thẻ Tự Chế:** Thêm ý tưởng Cơ Hội / Khí Vận riêng vào bộ bài.
-6. **Hướng Dẫn & Bộ Luật:** Mở **Hướng dẫn nhanh 5 bước tương tác** hoặc **Sổ Tay Bộ Luật 10 chương** (nút `Bộ Luật` trên Header).
+6. **Hướng Dẫn & Bộ Luật:** Mở **Hướng dẫn nhanh 5 bước tương tác** hoặc **Sổ Tay Bộ Luật 11 chương** (nút `Bộ Luật` trên Header).
 
 ---
 

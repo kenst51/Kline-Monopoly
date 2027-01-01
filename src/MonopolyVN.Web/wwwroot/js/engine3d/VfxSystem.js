@@ -30,12 +30,15 @@ export class VfxSystem {
         this._raycaster = new THREE.Raycaster();
         this._pointer = new THREE.Vector2(-10, -10);
         this._hoveredIndex = -1;
+        this._hoveredDiceTray = false;
+        this._diceTrayMesh = null;
         this._downPos = { x: 0, y: 0 };
         this._tileEntries = new Map();
         this._beaconTime = 0;
 
         this.onTileHovered = null;
         this.onTileClicked = null;
+        this.onDiceTrayClicked = null;
         this._bindPointer();
     }
 
@@ -46,6 +49,11 @@ export class VfxSystem {
     setTileEntries(tileEntries) {
         this._tileEntries = tileEntries;
         this._hoveredIndex = -1;
+    }
+
+    setInteractiveDiceTray(mesh) {
+        this._diceTrayMesh = mesh || null;
+        this._hoveredDiceTray = false;
     }
 
     _bindPointer() {
@@ -64,15 +72,30 @@ export class VfxSystem {
             const rect = this.domElement.getBoundingClientRect();
             this._pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
             this._pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            if (this._hitDiceTray()) {
+                if (this.onDiceTrayClicked) this.onDiceTrayClicked();
+                return;
+            }
             const idx = this._pickTileIndex();
             if (idx >= 0 && this.onTileClicked) {
                 this.onTileClicked(idx);
             }
         };
 
+        this._onContextMenu = (e) => {
+            e.preventDefault();
+        };
+
         this.domElement.addEventListener('pointermove', this._onMove);
         this.domElement.addEventListener('pointerdown', this._onDown);
         this.domElement.addEventListener('pointerup', this._onUp);
+        this.domElement.addEventListener('contextmenu', this._onContextMenu);
+    }
+
+    _hitDiceTray() {
+        if (!this._diceTrayMesh) return false;
+        this._raycaster.setFromCamera(this._pointer, this.camera);
+        return this._raycaster.intersectObject(this._diceTrayMesh, false).length > 0;
     }
 
     _pickTileIndex() {
@@ -90,6 +113,21 @@ export class VfxSystem {
     }
 
     _checkHover() {
+        const hitTray = this._hitDiceTray();
+        if (hitTray !== this._hoveredDiceTray) {
+            this._hoveredDiceTray = hitTray;
+            if (hitTray) {
+                this.domElement.style.cursor = 'pointer';
+                if (this._hoveredIndex >= 0) {
+                    const prev = this._tileEntries.get(this._hoveredIndex);
+                    if (prev) prev.root.position.y = prev.baseY;
+                    this._hoveredIndex = -1;
+                }
+                return;
+            }
+        }
+        if (hitTray) return;
+
         const idx = this._pickTileIndex();
         if (idx === this._hoveredIndex) return;
 
@@ -103,6 +141,7 @@ export class VfxSystem {
             const cur = this._tileEntries.get(idx);
             if (cur) cur.root.position.y = cur.baseY + 0.14;
             this.domElement.style.cursor = 'pointer';
+            window.klineAudio?.playSfx?.('tick');
         } else {
             this.domElement.style.cursor = 'grab';
         }
@@ -1038,6 +1077,102 @@ export class VfxSystem {
         }
     }
 
+    spawnMoneyTransfer(fromPos, toPos, amount = 500) {
+        if (!fromPos || !toPos) return;
+        const count = this.quality === 'low' ? 4 : Math.min(12, Math.max(6, Math.round(amount / 350)));
+        const start = new THREE.Vector3(fromPos.x, (fromPos.y || 0.6) + 1.0, fromPos.z);
+        const end = new THREE.Vector3(toPos.x, (toPos.y || 0.6) + 1.0, toPos.z);
+        const container = new THREE.Group();
+        const billGeo = new THREE.BoxGeometry(0.46, 0.04, 0.24);
+        const coinGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.06, 12);
+        const billMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 0.25, roughness: 0.4 });
+        const coinMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.35, metalness: 0.78, roughness: 0.22 });
+
+        const items = [];
+        for (let i = 0; i < count; i++) {
+            const isCoin = i % 2 === 1;
+            const mesh = new THREE.Mesh(isCoin ? coinGeo : billGeo, isCoin ? coinMat : billMat);
+            mesh.position.copy(start);
+            container.add(mesh);
+            items.push({
+                mesh,
+                delay: i * 0.045,
+                sideOffset: (Math.random() - 0.5) * 1.4,
+                arcHeight: 3.4 + Math.random() * 1.8,
+                spinX: (Math.random() - 0.5) * 10,
+                spinY: 6 + Math.random() * 6
+            });
+        }
+        this.group.add(container);
+
+        let burstDone = false;
+        this._effects.push({
+            container,
+            t: 0,
+            duration: 0.92 + count * 0.045,
+            update: (p, dt) => {
+                const elapsed = p * (0.92 + count * 0.045);
+                for (const it of items) {
+                    const localT = Math.max(0, Math.min(1, (elapsed - it.delay) / 0.72));
+                    const ease = localT < 0.5 ? 2 * localT * localT : 1 - Math.pow(-2 * localT + 2, 2) / 2;
+                    it.mesh.visible = elapsed >= it.delay && localT < 1;
+                    if (!it.mesh.visible) continue;
+                    it.mesh.position.lerpVectors(start, end, ease);
+                    it.mesh.position.y += Math.sin(ease * Math.PI) * it.arcHeight;
+                    it.mesh.position.x += Math.sin(ease * Math.PI) * it.sideOffset;
+                    it.mesh.rotation.x += it.spinX * dt;
+                    it.mesh.rotation.y += it.spinY * dt;
+                }
+                if (!burstDone && p > 0.72) {
+                    burstDone = true;
+                    this.spawnBurst(end, '#facc15', this.quality === 'low' ? 4 : 10);
+                }
+            }
+        });
+    }
+
+    spawnConfettiBurst(pos, count = 28) {
+        if (!pos) return;
+        const n = this.quality === 'low' ? Math.min(10, count) : count;
+        const origin = new THREE.Vector3(pos.x, (pos.y || 0.6) + 1.8, pos.z);
+        const palette = [0xf59e0b, 0x22c55e, 0x38bdf8, 0xf472b6, 0xef4444, 0xfde047];
+        const geo = new THREE.BoxGeometry(0.18, 0.04, 0.12);
+        const container = new THREE.Group();
+        const pieces = [];
+        for (let i = 0; i < n; i++) {
+            const mat = new THREE.MeshBasicMaterial({ color: palette[i % palette.length] });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.copy(origin);
+            container.add(mesh);
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 2.6 + Math.random() * 4.4;
+            pieces.push({
+                mesh,
+                vel: new THREE.Vector3(Math.cos(ang) * spd, 6.2 + Math.random() * 4.8, Math.sin(ang) * spd),
+                rx: (Math.random() - 0.5) * 14,
+                ry: (Math.random() - 0.5) * 14
+            });
+        }
+        this.group.add(container);
+        this._effects.push({
+            container,
+            t: 0,
+            duration: 1.9,
+            update: (p, dt) => {
+                for (const pc of pieces) {
+                    pc.vel.y -= 8.8 * dt;
+                    pc.vel.x *= 0.985;
+                    pc.vel.z *= 0.985;
+                    pc.mesh.position.addScaledVector(pc.vel, dt);
+                    pc.mesh.rotation.x += pc.rx * dt;
+                    pc.mesh.rotation.y += pc.ry * dt;
+                    const s = Math.max(0.01, 1 - Math.max(0, (p - 0.65) / 0.35));
+                    pc.mesh.scale.set(s, s, s);
+                }
+            }
+        });
+    }
+
     update(dt) {
         this._beaconTime += dt;
         const pulse = 0.85 + Math.sin(this._beaconTime * 6) * 0.18;
@@ -1095,6 +1230,7 @@ export class VfxSystem {
         this.domElement.removeEventListener('pointermove', this._onMove);
         this.domElement.removeEventListener('pointerdown', this._onDown);
         this.domElement.removeEventListener('pointerup', this._onUp);
+        this.domElement.removeEventListener('contextmenu', this._onContextMenu);
         for (const ef of this._effects) {
             this.group.remove(ef.container);
             this._disposeObjectTree(ef.container);

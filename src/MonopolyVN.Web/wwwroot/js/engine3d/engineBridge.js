@@ -49,6 +49,7 @@ function syncAllVisuals(animateBuildings = false) {
     active.tokenFactory.syncPlayers(players, active.boardBuilder.tileEntries);
     active.diceRig.setRestPosition(active.boardBuilder.diceTrayCenter);
     active.vfx.setTileEntries(active.boardBuilder.tileEntries);
+    active.vfx.setInteractiveDiceTray(active.boardBuilder.diceTrayHitMesh);
 }
 
 function mountInternal(containerId, options = {}) {
@@ -114,6 +115,29 @@ function mountInternal(containerId, options = {}) {
         }
     };
 
+    vfx.onDiceTrayClicked = () => {
+        if (options.onDiceTrayClicked) options.onDiceTrayClicked();
+        if (dotNetRef) {
+            try { dotNetRef.invokeMethodAsync('OnDiceTrayClicked'); } catch {}
+        }
+    };
+
+    // Global Desktop keyboard shortcut bridge (ignores text inputs)
+    const onKeyShortcut = (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        const tag = (e.target?.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) return;
+        if (cameraRig.preset === 'fpv' && cameraRig.freeWalk) return;
+        const key = e.key === ' ' ? 'Space' : e.key;
+        if (['Space', 'b', 'B', 'r', 'R', 'f', 'F', '1', '2', '3', '4', '5', 'Escape'].includes(key)) {
+            if (key === 'Space') e.preventDefault();
+            if (dotNetRef) {
+                try { dotNetRef.invokeMethodAsync('OnKeyShortcut', key.toLowerCase()); } catch {}
+            }
+        }
+    };
+    window.addEventListener('keydown', onKeyShortcut);
+
     active = {
         core,
         lighting,
@@ -125,7 +149,8 @@ function mountInternal(containerId, options = {}) {
         diceRig,
         vfx,
         currentSnapshot: snapshot,
-        dotNetRef
+        dotNetRef,
+        onKeyShortcut
     };
 
     syncAllVisuals(false);
@@ -169,6 +194,10 @@ function syncState(snapshot, animateBuildings = true) {
         for (const t of (snapshot.tiles || [])) {
             const entry = active.boardBuilder.tileEntries.get(t.index);
             if (!entry) continue;
+            const prev = entry.data || {};
+            const texDirty = prev.ownerColor !== t.ownerColor
+                || prev.ownerName !== t.ownerName
+                || (prev.houses || 0) !== (t.houses || 0);
             entry.data = t;
             if (entry.ownerRing) {
                 entry.ownerRing.visible = !!t.ownerColor;
@@ -181,6 +210,10 @@ function syncState(snapshot, animateBuildings = true) {
                 entry.mortgageStamp.visible = !!t.isMortgaged;
             }
             if (entry.baseMesh?.material?.[2]) {
+                if (texDirty) {
+                    entry.baseMesh.material[2].map = active.textureFactory.getTileTexture(t, active.lighting.theme);
+                    entry.baseMesh.material[2].needsUpdate = true;
+                }
                 entry.baseMesh.material[2].color.setHex(t.isMortgaged ? 0x8b8b8b : 0xffffff);
             }
         }
@@ -455,9 +488,53 @@ function addShake(amount = 0.32) {
     active.cameraRig.addTrauma(amount);
 }
 
+function setShakeEnabled(enabled) {
+    if (!active) return;
+    active.cameraRig.setShakeEnabled(!!enabled);
+}
+
+function playMoneyTransferFx(fromPlayerId, toPlayerId, amount = 500) {
+    if (!active) return;
+    const fromInfo = active.tokenFactory.getTokenInfo(fromPlayerId);
+    const toInfo = active.tokenFactory.getTokenInfo(toPlayerId);
+    if (!fromInfo?.pos || !toInfo?.pos) return;
+    active.vfx.spawnMoneyTransfer(fromInfo.pos, toInfo.pos, amount);
+}
+
+function playConfettiFx(tileIndex = -1) {
+    if (!active) return;
+    if (tileIndex >= 0) {
+        const entry = active.boardBuilder.tileEntries.get(tileIndex);
+        if (entry) {
+            active.vfx.spawnConfettiBurst({ x: entry.worldX, y: entry.baseY + 0.8, z: entry.worldZ }, 30);
+            return;
+        }
+    }
+    active.vfx.spawnConfettiBurst({ x: 0, y: 1.5, z: 0 }, 42);
+}
+
 async function loadCustomVipGlb(skinId, fileUrl) {
     if (!active) return false;
     return await active.tokenFactory.loadCustomVipGlb(skinId, fileUrl);
+}
+
+function zoomBy(factor = 1.0) {
+    if (!active) return;
+    active.cameraRig.zoomBy(factor);
+}
+
+function focusPlayer(playerId) {
+    if (!active) return;
+    const info = active.tokenFactory.getTokenInfo(playerId);
+    if (!info?.pos) return;
+    active.cameraRig.focusWorldPoint(info.pos.x, info.pos.y + 0.6, info.pos.z, true);
+}
+
+function focusTile(tileIndex) {
+    if (!active) return;
+    const entry = active.boardBuilder.tileEntries.get(tileIndex);
+    if (!entry) return;
+    active.cameraRig.focusWorldPoint(entry.worldX, entry.baseY + 0.5, entry.worldZ, true);
 }
 
 function getDiagnostics() {
@@ -467,6 +544,7 @@ function getDiagnostics() {
 
 function unmount() {
     if (!active) return;
+    if (active.onKeyShortcut) window.removeEventListener('keydown', active.onKeyShortcut);
     active.vfx.dispose();
     active.diceRig.dispose();
     active.tokenFactory.dispose();
@@ -490,7 +568,10 @@ window.klineEngine3d = {
     hopToken,
     triggerBuildFx,
     playCardDrawFx,
+    playMoneyTransferFx,
+    playConfettiFx,
     playVipJutsu,
+    setShakeEnabled,
     setPotentialTargets,
     setShapePreview,
     previewHopRandom,
@@ -504,6 +585,9 @@ window.klineEngine3d = {
     setCameraPreset,
     rotateBoard90,
     fitBoard,
+    zoomBy,
+    focusPlayer,
+    focusTile,
     setFreeWalk,
     setAutoOrbit,
     addShake,

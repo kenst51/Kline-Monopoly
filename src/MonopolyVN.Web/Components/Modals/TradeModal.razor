@@ -87,22 +87,28 @@ else
             </div>
 
             <div style="margin-bottom:12px;">
-                <label class="field-label">Chọn người giao dịch</label>
-                <select class="input" @bind="_targetId">
+                <div class="field-label" style="margin-bottom:6px;">Chọn người giao dịch</div>
+                <div class="partner-chip-grid">
                     @foreach (var o in others)
                     {
-                        <option value="@o.Id">@o.Name (@o.Money.ToString("N0")K)@(o.InJail ? " [Đang ở tù]" : "")</option>
+                        <button type="button" class="partner-chip @(_targetId == o.Id ? "active" : "")" @onclick="() => _targetId = o.Id">
+                            <CharacterAvatar SkinId="@o.SkinId" ColorHex="@o.ColorHex" Size="30" />
+                            <div class="partner-chip-meta">
+                                <strong>@o.Name</strong>
+                                <span>@o.Money.ToString("N0")K@(o.InJail ? " · Tù" : "")</span>
+                            </div>
+                        </button>
                     }
-                </select>
+                </div>
             </div>
 
             @if (target is not null)
             {
                 @if (target.InJail && me.Position == State.JailIndex && !me.InJail)
                 {
-                    <label style="display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:9px;background:var(--gold-soft);border:1px solid var(--border-strong);margin-bottom:12px;font-size:0.84rem;cursor:pointer;">
-                        <input type="checkbox" @bind="_includesBailout" />
-                        Đóng bảo lãnh 500K giúp @target.Name ra tù (có thể đổi lấy đất/tiền hoặc miễn phí)
+                    <label class="rule-card-pro" style="margin-bottom:12px;cursor:pointer;background:var(--gold-soft);border-color:rgba(245,166,35,0.45);">
+                        <div><strong>Đóng bảo lãnh 500K giúp @target.Name ra tù</strong><small>Có thể đổi lấy đất/tiền hoặc miễn phí</small></div>
+                        <span class="game-switch"><input type="checkbox" @bind="_includesBailout" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
                     </label>
                 }
                 else if (target.InJail && !me.InJail)

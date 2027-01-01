@@ -29,19 +29,28 @@ public sealed class GameConfig
     public bool EnableDynamicBoardScaling { get; set; } = true;
     public bool RequireFirstLapToBuy { get; set; } = true;
     public bool EnableAuction { get; set; } = false;
+    public bool EnableLandInsurance { get; set; } = true;
     public bool EnableBanking { get; set; } = true;
     public int DepositInterestRatePercent { get; set; } = 5;
     public int LoanInterestRatePercent { get; set; } = 10;
+    public bool EnableProgressiveLoanRate { get; set; } = true;
     public int MaxLoanCap { get; set; } = 10_000;
     public bool UnlimitedBankMoney { get; set; } = true;
+    public int CustomBankBaseMoney { get; set; } = DefaultBankBaseMoney;
+    public bool EnableMarketEvents { get; set; } = true;
+    public int MarketCheckIntervalSeconds { get; set; } = 120;
+    public bool EnableTier5SpecialBuildings { get; set; } = true;
+    public bool EnablePropertyShares { get; set; } = true;
+    public int MaxSharesPerPlayer { get; set; } = 2;
     public bool EnableDebtRecovery { get; set; } = true;
     public int DebtLimit { get; set; } = DefaultDebtLimit;
     public int DebtGraceTurns { get; set; } = DefaultDebtGraceTurns;
-    public bool EnableFreeParkingJackpot { get; set; } = true;
+    public bool EnableFreeParkingJackpot { get; set; } = false;
     /// <summary>0 = unlimited rounds (play until 1 player remains).</summary>
     public int MaxRounds { get; set; }
     /// <summary>0 = no timer, otherwise 30 or 60 seconds.</summary>
     public int TurnTimerSeconds { get; set; }
     public int BotDelayMs { get; set; } = 850;
+    public BotDifficulty DefaultBotDifficulty { get; set; } = BotDifficulty.Medium;
     public List<CardDefinition> CustomCards { get; set; } = [];
 }

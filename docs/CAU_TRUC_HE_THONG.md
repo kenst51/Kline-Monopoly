@@ -100,7 +100,7 @@ Phụ thuộc giữa các project đi theo một chiều: `MonopolyVN.Web` và `
 | `Engine/ProceduralCardComposer.cs` | Tổ hợp thẻ Cơ Hội/Khí Vận mới từ `ideaAtoms` + các ô đất thực tế trên bàn cờ mở rộng và trộn thẻ tự chế. |
 | `Models/OnlineGameAction.cs` | Định nghĩa `OnlineActionType` (30 lệnh) và DTO `OnlineGameAction` tuần tự hóa qua JSON cho giao thức Online P2P. |
 | `Engine/MonopolyEngine.cs` | Máy trạng thái và toàn bộ luật chơi: xúc xắc 2 viên/từng viên, luật vòng 1 mới mua, bảo hiểm đất lũy tiến theo thời gian, mua/đấu giá (mặc định tắt), xây đều/khách sạn, thế chấp, giao dịch + bảo lãnh 2 chiều, bán Thẻ Ra Tù (+500K), ân xá tù lượt 5, gỡ nợ 3 lượt, đầu hàng (`Surrender`), phá sản, ngân quỹ hữu hạn/vô hạn, gửi lãi kép/vay Ngân hàng & P2P, `ExecuteOnlineAction`, Save/Load JSON, chat. |
-| `AI/BotAiPlayer.cs` | Bot AI theo heuristic xử lý mọi `TurnPhase` (tung xúc xắc, mua/đấu giá, xây đều, chuộc/thế chấp, phản hồi giao dịch, thoát nợ). |
+| `AI/BotAiPlayer.cs` | Bot AI 3 cấp độ khó (`Easy` / `Medium` / `Hard`) xử lý mọi `TurnPhase`, Ngân hàng (gửi/rút/vay/trả), chọn 6 công trình Cấp 5, đầu tư/mua lại cổ phần 25%, bảo hiểm mảnh ghép bộ màu, phản ứng 9 sự kiện vĩ mô và chặn độc quyền trong Giao dịch/Đấu giá. |
 
 ### `src/MonopolyVN.Web/` — Giao diện Blazor WebAssembly & JS Interop
 | File | Vai trò |
@@ -134,16 +134,16 @@ Phụ thuộc giữa các project đi theo một chiều: `MonopolyVN.Web` và `
 | `wwwroot/images/kline-space-logo.jpg` | Logo thương hiệu Kline Space dùng ở loading, header, lobby, tâm bàn cờ và mặt thẻ. |
 | `wwwroot/js/audio/soundEngine.js` | Đối tượng `window.klineAudio`: bộ trộn Web Audio 3 bus (`Master` + Limiter, `MusicDuck` -> `Music`, `SFX`), **6 bản nhạc nền vui tươi tự động trộn bài ngẫu nhiên**, SFX biến thiên cao độ, lưu `kline_monopoly_audio_v2`. |
 | `wwwroot/js/gameEffects.js` | Đối tượng `window.klineFx`: chuyển tiếp hàm âm thanh sang `window.klineAudio`, quản lý `localStorage`, theme (mặc định `light`), rung màn hình, pháo giấy vàng kim. |
-| `wwwroot/js/engine3d/engineBridge.js` | Điểm giao tiếp duy nhất `window.klineEngine3d` cho Blazor WASM & trang sandbox tĩnh `engine3d-preview.html`. |
+| `wwwroot/js/engine3d/engineBridge.js` | Điểm giao tiếp duy nhất `window.klineEngine3d` cho Blazor WASM & trang sandbox tĩnh `engine3d-preview.html` (bao gồm `focusPlayer`, `focusTile`, `zoomBy`, `playMoneyTransferFx`, `playConfettiFx`, `setShakeEnabled`, listener phím tắt Desktop). |
 | `wwwroot/js/engine3d/SceneCore.js` | Lõi WebGL (`WebGLRenderer`, `ACESFilmicToneMapping`, `PCFShadowMap`, `THREE.Timer`, `ResizeObserver`, chất lượng `high`/`low`, `dispose()`). |
-| `wwwroot/js/engine3d/LightingRig.js` | IBL `RoomEnvironment` + `PMREMGenerator`, chuyển đổi mượt giữa **Saigon Daylight** và **Saigon Nightlife** kèm registry vật liệu phát sáng về đêm. |
-| `wwwroot/js/engine3d/CameraRig.js` | `OrbitControls` damping, 5 góc nhìn mượt (`iso`, `top`, `tilt`, `follow`, `fpv`), xoay 90°, `fitBoard()`, `WASD` dạo phố & trauma shake. |
-| `wwwroot/js/engine3d/TextureFactory.js` | Sinh & cache HiDPI `CanvasTexture` (`SRGBColorSpace`) cho ô đất, 4 ô góc, vân gỗ đảo, quảng trường Kline Space, 2 cọc thẻ, bảng thế chấp & mặt xúc xắc. |
-| `wwwroot/js/engine3d/BoardBuilder.js` | Dựng đảo Diorama Sài Gòn nổi cho cả 4 hình dáng (`Square`, `Rectangle`, `Circle`, `Winding`), Custom Water Shader sông Sài Gòn, mây & quảng trường trung tâm. |
-| `wwwroot/js/engine3d/BuildingFactory.js` | Nhà phố Sài Gòn 1–4 căn (cửa sổ phát sáng đêm), cờ chủ sở hữu, khách sạn 5 sao & 9 landmark biểu tượng TP.HCM kèm animation mọc `easeOutBack`. |
+| `wwwroot/js/engine3d/LightingRig.js` | IBL `RoomEnvironment` + `PMREMGenerator`, chuyển đổi mượt giữa **Saigon Daylight** (chống lóa) và **Saigon Nightlife** kèm registry vật liệu phát sáng về đêm. |
+| `wwwroot/js/engine3d/CameraRig.js` | `OrbitControls` damping, 5 góc nhìn mượt (`iso`, `top`, `tilt`, `follow`, `fpv`) có bù trừ Dock HUD-safe, `focusWorldPoint`, `zoomBy`, xoay 90°, `fitBoard()`, `WASD` dạo phố & trauma shake. |
+| `wwwroot/js/engine3d/TextureFactory.js` | Sinh & cache HiDPI `CanvasTexture` (`512×640`, `SRGBColorSpace`): icon vector sắc nét cho mọi ô đặc biệt, **dải chủ sở hữu + sao/vương miện cấp nhà**, vân gỗ đảo, quảng trường Kline Space, 2 cọc thẻ, bảng thế chấp & mặt xúc xắc. |
+| `wwwroot/js/engine3d/BoardBuilder.js` | Dựng đảo Diorama Sài Gòn tỉ lệ Monopoly chuẩn cho cả 4 hình dáng (`Square`, `Rectangle`, `Circle`, `Winding`), viền đồng, công viên nhiều tầng tán + đèn phố cổ điển + ghế đá, **đài phun nước động**, **2 Buýt sông Sài Gòn**, **cầu tàu gỗ**, shader sông Sài Gòn mượt, mây & quảng trường trung tâm. |
+| `wwwroot/js/engine3d/BuildingFactory.js` | Nhà phố Sài Gòn 1–4 căn (tỉ lệ phóng lớn `1.26×`, cửa sổ phát sáng đêm), cờ chủ sở hữu (`1.18×`), khách sạn 5 sao, trạm xe buýt & 9 landmark biểu tượng TP.HCM kèm animation mọc `easeOutBack`. |
 | `wwwroot/js/engine3d/TokenFactory.js` | 12 tượng figurine 3D stylized với đế màu hào quang, tự dàn hàng khi đứng chung ô & animation nhảy parabol `squash & stretch`. |
 | `wwwroot/js/engine3d/DiceRig.js` | 2 viên xúc xắc 3D nảy vật lý trong khay nỉ trung tâm, khóa mặt trên chính xác theo `Die1`/`Die2`. |
-| `wwwroot/js/engine3d/VfxSystem.js` | Hệ thống hạt nhẹ, `Landing Ring`, vòng nhấp nháy ô tiềm năng & Raycasting hover/click ô 3D gửi ngược về Blazor. |
+| `wwwroot/js/engine3d/VfxSystem.js` | Hệ thống hạt nhẹ, `Landing Ring`, **Tiền bay 3D parabol** (`spawnMoneyTransfer`), **Pháo giấy 3D** (`spawnConfettiBurst`), vòng nhấp nháy ô tiềm năng & Raycasting ô đất + **khay xúc xắc 3D** (`OnTileHovered`, `OnTileClicked`, `OnDiceTrayClicked`). |
 | `wwwroot/engine3d-preview.html` | Trang sandbox tĩnh độc lập dùng trực tiếp `engine3d/` để test ánh sáng, 4 hình dáng bàn cờ, landmark, xúc xắc & chất lượng 3D không cần chạy Blazor. |
 | `wwwroot/images/avatars/*.jpg` | Bộ chân dung nhân vật phong cách *Stylized 3D Toy / Figurine Render* (`tycoon`, `astronaut`, `aodai`, `shipper`, `businessman`, `trader`, `barista`, `hacker`, `artist`, `robot`; `cyclo`/`vip` tạm fallback SVG). |
 | `wwwroot/images/cards/*.jpg` | 2 artwork mặt lưng thẻ bài đắp nổi 3D (`chance-back.jpg`, `community-back.jpg`). |

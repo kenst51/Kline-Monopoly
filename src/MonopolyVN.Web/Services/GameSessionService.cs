@@ -40,6 +40,7 @@ public sealed class GameSessionService : IDisposable
     private const string ProfileKey = "kline_monopoly_profile_v1";
     private const string GuideSeenKey = "kline_monopoly_guide_seen_v1";
     private const string QualityKey = "kline_monopoly_quality_v1";
+    private const string ReduceMotionKey = "kline_monopoly_reduce_motion_v1";
 
     private readonly IJSRuntime _js;
     private CancellationTokenSource? _botCts;
@@ -57,12 +58,13 @@ public sealed class GameSessionService : IDisposable
     public bool IsDarkTheme { get; private set; } = false;
     public bool IsMuted { get; private set; }
     public bool IsMusicOn { get; private set; } = true;
-    public double MasterVolume { get; private set; } = 0.85;
-    public double MusicVolume { get; private set; } = 0.65;
+    public double MasterVolume { get; private set; } = 0.90;
+    public double MusicVolume { get; private set; } = 0.80;
     public double SfxVolume { get; private set; } = 0.85;
     public bool MasterMuted { get; private set; }
     public bool MusicMuted { get; private set; }
     public bool SfxMuted { get; private set; }
+    public bool ReduceMotion { get; private set; }
     public string GraphicsQuality { get; private set; } = "high";
     public double SpeedMultiplier { get; private set; } = 1.0;
     public string SpeedLabel => SpeedMultiplier switch { <= 0.51 => "0.5x", >= 1.9 => "2x", _ => "1x" };
@@ -160,6 +162,10 @@ public sealed class GameSessionService : IDisposable
             var savedQuality = await _js.InvokeAsync<string?>("klineFx.loadStorage", QualityKey);
             GraphicsQuality = savedQuality == "low" ? "low" : "high";
 
+            var savedMotion = await _js.InvokeAsync<string?>("klineFx.loadStorage", ReduceMotionKey);
+            ReduceMotion = savedMotion == "1";
+            try { await _js.InvokeVoidAsync("klineEngine3d.setShakeEnabled", !ReduceMotion); } catch { }
+
             var guideSeen = await _js.InvokeAsync<string?>("klineFx.loadStorage", GuideSeenKey);
             ShowWelcomeGuide = guideSeen != "1";
 
@@ -214,6 +220,14 @@ public sealed class GameSessionService : IDisposable
         GraphicsQuality = GraphicsQuality == "high" ? "low" : "high";
         try { await _js.InvokeVoidAsync("klineFx.saveStorage", QualityKey, GraphicsQuality); } catch { }
         try { await _js.InvokeVoidAsync("klineEngine3d.setQuality", GraphicsQuality); } catch { }
+        Notify();
+    }
+
+    public async Task ToggleReduceMotionAsync()
+    {
+        ReduceMotion = !ReduceMotion;
+        try { await _js.InvokeVoidAsync("klineFx.saveStorage", ReduceMotionKey, ReduceMotion ? "1" : "0"); } catch { }
+        try { await _js.InvokeVoidAsync("klineEngine3d.setShakeEnabled", !ReduceMotion); } catch { }
         Notify();
     }
 
@@ -632,6 +646,10 @@ public sealed class GameSessionService : IDisposable
                     {
                         if (ev.PlayerId is not null) ShowPlayerDelta(ev.PlayerId, -ev.Amount);
                         if (ev.TargetPlayerId is not null) ShowPlayerDelta(ev.TargetPlayerId, ev.Amount);
+                        if (ev.PlayerId is not null && ev.TargetPlayerId is not null)
+                        {
+                            try { await _js.InvokeVoidAsync("klineEngine3d.playMoneyTransferFx", ev.PlayerId, ev.TargetPlayerId, ev.Amount); } catch { }
+                        }
                         ShowFloatingMoney(-ev.Amount);
                     }
                     if (ev.Amount >= 1000) await ShakeAsync();
@@ -653,6 +671,10 @@ public sealed class GameSessionService : IDisposable
                         LastLandedTileIndex = ev.TileIndex.Value;
                         LastLandedToken++;
                         try { await _js.InvokeVoidAsync("klineEngine3d.triggerBuildFx", ev.TileIndex.Value, "#FFB800"); } catch { }
+                        if (State.Properties.TryGetValue(ev.TileIndex.Value, out var builtProp) && builtProp.Houses >= 5)
+                        {
+                            try { await _js.InvokeVoidAsync("klineEngine3d.playConfettiFx", ev.TileIndex.Value); } catch { }
+                        }
                     }
                     await PlaySfxAsync("build");
                     ShowBanner("Xây dựng", ev.Message, "green");
@@ -733,6 +755,7 @@ public sealed class GameSessionService : IDisposable
                 case GameEventType.GameOver:
                     ShowBanner("Kết thúc ván đấu", ev.Message, "gold");
                     await PlaySfxAsync("win");
+                    try { await _js.InvokeVoidAsync("klineEngine3d.playConfettiFx", -1); } catch { }
                     await ConfettiAsync();
                     break;
             }
@@ -859,7 +882,7 @@ public sealed class GameSessionService : IDisposable
                 var delay = Engine.State.Phase switch
                 {
                     TurnPhase.InAuction => ScaleMs(600),
-                    TurnPhase.AwaitingCardAck => ScaleMs(1200),
+                    TurnPhase.AwaitingCardAck => ScaleMs(3200),
                     _ => ScaleMs(1150)
                 };
                 await Task.Delay(delay, token);
@@ -886,6 +909,16 @@ public sealed class GameSessionService : IDisposable
             if (!token.IsCancellationRequested)
                 RestartTurnTimer();
         }
+    }
+
+    public async Task SkipBotCardWaitAsync()
+    {
+        if (Engine is null || State is null || State.Phase != TurnPhase.AwaitingCardAck || !State.CurrentPlayer.IsBot) return;
+        if (IsOnlineMode && !IsOnlineHost) return;
+        _botCts?.Cancel();
+        _isBotLoopRunning = false;
+        Engine.AcknowledgeDrawnCard();
+        await AfterMutationAsync();
     }
 
     private void RestartTurnTimer()
@@ -995,6 +1028,7 @@ public sealed class GameSessionService : IDisposable
 
     private async Task ShakeAsync()
     {
+        if (ReduceMotion) return;
         try { await _js.InvokeVoidAsync("klineFx.shakeScreen"); } catch { }
     }
 
@@ -1020,7 +1054,17 @@ public sealed class GameSessionService : IDisposable
             {
                 await Task.Delay(1000, token);
                 if (token.IsCancellationRequested || Engine is null) return;
-                if (Engine.TickLandInsurance(1))
+                var prevEv = State.ActiveMarketEvent?.Title;
+                var insChanged = Engine.TickLandInsurance(1);
+                var mktChanged = Engine.TickMarketEvents(1);
+                if (State.ActiveMarketEvent is { } newEv && newEv.Title != prevEv)
+                {
+                    ShowBanner($"Thị trường · {newEv.RarityLabel}", $"{newEv.Title}: {newEv.Description}", "gold");
+                    await PlaySfxAsync("card");
+                    if (IsOnlineMode && IsOnlineHost && OnOnlineStateSyncRequested is not null)
+                        await OnOnlineStateSyncRequested();
+                }
+                if (insChanged || mktChanged)
                     Notify();
             }
         }

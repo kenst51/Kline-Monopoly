@@ -21,19 +21,22 @@
                 <span class="pill pill-gold">Giá gốc @tile.Price.ToString("N0")K</span>
             </div>
 
-            <div style="height:76px;border-radius:10px;overflow:hidden;border:1px solid var(--border);margin-bottom:10px;">
+            <div style="height:102px;border-radius:12px;overflow:hidden;border:1.5px solid var(--hud-glass-border);margin-bottom:10px;">
                 <TileSceneryArt Tile="tile" Houses="0" />
             </div>
 
-            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:10px;">
+            <div class="auction-hero">
                 <div>
-                    <div style="font-size:0.74rem;color:var(--text-muted);">Giá cao nhất hiện tại</div>
-                    <div style="font-size:1.3rem;font-weight:800;color:var(--gold);">@auction.HighestBid.ToString("N0")K</div>
+                    <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);font-weight:700;">Giá thầu cao nhất</div>
+                    <div class="auction-bid-val">@auction.HighestBid.ToString("N0")K</div>
                 </div>
                 <div style="text-align:right;font-size:0.84rem;">
                     @if (highest is not null)
                     {
-                        <span>Dẫn đầu: <strong>@highest.Name</strong></span>
+                        <div style="display:flex;align-items:center;gap:7px;justify-content:flex-end;">
+                            <CharacterAvatar SkinId="@highest.SkinId" ColorHex="@highest.ColorHex" Size="26" />
+                            <span>Dẫn đầu: <strong>@highest.Name</strong></span>
+                        </div>
                     }
                     else
                     {
@@ -82,13 +85,13 @@
             <div class="modal-footer" style="justify-content:center;">
                 @if (canAct && bidder is not null)
                 {
-                    <button type="button" class="btn btn-primary" disabled="@(bidder.Money < minBid)" @onclick="() => Bid(bidder.Id, minBid)">
+                    <button type="button" class="tactile-btn primary" disabled="@(bidder.Money < minBid)" @onclick="() => Bid(bidder.Id, minBid)">
                         Trả @minBid.ToString("N0")K
                     </button>
-                    <button type="button" class="btn" disabled="@(bidder.Money < minBid + 400)" @onclick="() => Bid(bidder.Id, minBid + 400)">
+                    <button type="button" class="tactile-btn" disabled="@(bidder.Money < minBid + 400)" @onclick="() => Bid(bidder.Id, minBid + 400)">
                         Trả @((minBid + 400).ToString("N0"))K
                     </button>
-                    <button type="button" class="btn btn-danger" @onclick="() => Pass(bidder.Id)">Bỏ lượt</button>
+                    <button type="button" class="tactile-btn danger" @onclick="() => Pass(bidder.Id)">Bỏ lượt</button>
                 }
                 else
                 {

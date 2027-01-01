@@ -12,7 +12,7 @@
     var useFloatingHeader = isGameRoute || isHomeRoute || isOnlineRoute;
 }
 <div class="app-shell @(isGameRoute ? "is-game-route" : (isHomeRoute || isOnlineRoute) ? "is-home-route" : "")">
-    <header class="app-header @(useFloatingHeader ? "floating-header" : "")">
+    <header class="app-header @(useFloatingHeader ? "floating-header" : "") @(isHomeRoute ? "home-utility-only" : "")">
         <button type="button" class="brand-link" @onclick="GoHome">
             <span class="brand-logo-wrap">
                 <img src="images/kline-space-logo.jpg" alt="Kline Space" />

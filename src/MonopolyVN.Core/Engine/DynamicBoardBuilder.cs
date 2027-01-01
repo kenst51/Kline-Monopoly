@@ -124,6 +124,7 @@ public static class DynamicBoardBuilder
                 SkinId = string.IsNullOrWhiteSpace(s.SkinId) ? CharacterSkinCatalog.All[i % CharacterSkinCatalog.All.Count].Id : s.SkinId,
                 ColorHex = string.IsNullOrWhiteSpace(s.ColorHex) ? CharacterSkinCatalog.GenerateColor(i) : s.ColorHex,
                 IsBot = s.IsBot,
+                BotDifficulty = s.BotDifficulty,
                 Money = config.StartingMoney,
                 Position = 0
             });
@@ -136,7 +137,8 @@ public static class DynamicBoardBuilder
             playerSetups.Count,
             rng);
 
-        var bankPool = GameConfig.DefaultBankBaseMoney + Math.Max(0, playerSetups.Count - 4) * GameConfig.BankMoneyPerExtraPlayer;
+        var baseBank = Math.Max(50_000, config.CustomBankBaseMoney);
+        var bankPool = baseBank + Math.Max(0, playerSetups.Count - 4) * GameConfig.BankMoneyPerExtraPlayer;
         var initialBankCash = Math.Max(0, bankPool - players.Count * config.StartingMoney);
 
         var state = new GameState
@@ -154,6 +156,7 @@ public static class DynamicBoardBuilder
             Properties = properties,
             Players = players,
             BankMoney = initialBankCash,
+            MarketSecondsUntilNextCheck = Math.Max(30, config.MarketCheckIntervalSeconds),
             HousesRemaining = 32 + extraPlayers * 8,
             HotelsRemaining = 12 + extraPlayers * 3,
             ChanceDeck = chanceDeck,

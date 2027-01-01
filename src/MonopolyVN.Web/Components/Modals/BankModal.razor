@@ -8,18 +8,31 @@
     var canReply = lender is not null && !lender.IsBot && (!Session.IsOnlineMode || Session.LocalPlayerId == lender.Id);
 
     <div class="modal-backdrop">
-        <div class="modal-box" style="max-width:420px;">
+        <div class="modal-box" style="max-width:440px;">
             <div class="modal-header">
                 <h2>Đề nghị vay tiền</h2>
             </div>
-            <p style="font-size:0.9rem;margin:0 0 10px;">
-                <strong>@borrower?.Name</strong> muốn vay <strong>@req.Principal.ToString("N0")K</strong> từ <strong>@lender?.Name</strong> với lãi suất <strong>@req.InterestRatePercent%/vòng</strong> (tự trả lãi mỗi khi qua ô Xuất Phát).
-            </p>
+            <div class="finance-card deposit" style="margin-bottom:10px;">
+                <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+                    @if (borrower is not null)
+                    {
+                        <CharacterAvatar SkinId="@borrower.SkinId" ColorHex="@borrower.ColorHex" Size="38" />
+                    }
+                    <div>
+                        <div style="font-weight:800;">@borrower?.Name</div>
+                        <div style="font-size:0.78rem;color:var(--text-muted);">Gửi đề nghị vay tới @lender?.Name</div>
+                    </div>
+                </div>
+                <div class="deed-stat-grid" style="grid-template-columns:1fr 1fr;">
+                    <div class="deed-stat"><span>Số tiền vay</span><strong style="color:var(--gold);">@req.Principal.ToString("N0")K</strong></div>
+                    <div class="deed-stat"><span>Lãi suất / vòng</span><strong>@req.InterestRatePercent%</strong></div>
+                </div>
+            </div>
             <div class="modal-footer">
                 @if (canReply)
                 {
-                    <button type="button" class="btn btn-danger" @onclick="RejectLoan">Từ chối</button>
-                    <button type="button" class="btn btn-primary" disabled="@((lender?.Money ?? 0) < req.Principal)" @onclick="AcceptLoan">Cho vay</button>
+                    <button type="button" class="tactile-btn danger" @onclick="RejectLoan">Từ chối</button>
+                    <button type="button" class="tactile-btn primary" disabled="@((lender?.Money ?? 0) < req.Principal)" @onclick="AcceptLoan">Cho vay</button>
                 }
                 else
                 {
@@ -34,84 +47,125 @@ else
     var me = State.CurrentPlayer;
     var maxLoan = Session.Engine!.GetMaxLoanAllowed(me.Id);
     var remainingLoan = Session.Engine.GetRemainingLoanRoom(me.Id);
+    var loanUsedPct = maxLoan > 0 ? Math.Min(100, (int)Math.Round((me.BankLoan * 100.0) / maxLoan)) : 0;
     var others = State.Players.Where(p => !p.IsBankrupt && p.Id != me.Id).ToList();
     var myLoans = State.ActivePlayerLoans.Where(l => l.BorrowerId == me.Id || l.LenderId == me.Id).ToList();
 
     <div class="modal-backdrop" @onclick="OnClose">
         <div class="modal-box wide" @onclick:stopPropagation="true">
             <div class="modal-header">
-                <h2>Ngân hàng & Vay vốn (@me.Name)</h2>
+                <div style="display:flex;align-items:center;gap:10px;">
+                    <CharacterAvatar SkinId="@me.SkinId" ColorHex="@me.ColorHex" Size="34" />
+                    <div>
+                        <h2 style="margin:0;">Ngân hàng &amp; Vay vốn</h2>
+                        <div style="font-size:0.78rem;color:var(--text-muted);">@me.Name · Tiền mặt: <strong style="color:var(--gold);">@me.Money.ToString("N0")K</strong></div>
+                    </div>
+                </div>
                 <button type="button" class="btn btn-icon btn-sm" @onclick="OnClose"><UiIcon Name="close" /></button>
             </div>
 
-            <div class="mode-tabs" style="margin-bottom:12px;">
-                <button type="button" class="mode-tab @(_tab == "bank" ? "active" : "")" @onclick='() => _tab = "bank"'>Ngân hàng</button>
-                <button type="button" class="mode-tab @(_tab == "p2p" ? "active" : "")" @onclick='() => _tab = "p2p"'>Vay người chơi (@myLoans.Count)</button>
+            <div class="modal-tab-bar">
+                <button type="button" class="modal-tab-btn @(_tab == "bank" ? "active" : "")" @onclick='() => _tab = "bank"'>Ngân hàng Trung ương</button>
+                <button type="button" class="modal-tab-btn @(_tab == "p2p" ? "active" : "")" @onclick='() => _tab = "p2p"'>Vay người chơi (@myLoans.Count)</button>
             </div>
 
             @if (_tab == "bank")
             {
                 <div class="trade-cols">
-                    <div class="trade-col">
-                        <div class="field-label">Gửi tiết kiệm (lãi @State.Config.DepositInterestRatePercent%/vòng)</div>
-                        <div style="font-size:1.15rem;font-weight:800;color:var(--green);margin-bottom:4px;">
-                            Đang gửi: @me.BankDeposit.ToString("N0")K
-                        </div>
-                        <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:8px;">
-                            Tổng lãi đã nhận: <strong style="color:var(--green);">+@me.TotalDepositInterestEarned.ToString("N0")K</strong> · Lãi kép cộng dồn khi qua ô Xuất Phát.
+                    <div class="finance-card deposit">
+                        <div class="field-label">Gửi tiết kiệm · Lãi @Session.Engine!.GetEffectiveDepositRatePercent()%/vòng</div>
+                        <div class="finance-kpi pos">@me.BankDeposit.ToString("N0")K</div>
+                        <div style="font-size:0.76rem;color:var(--text-muted);margin-bottom:8px;">
+                            Tổng lãi đã nhận: <strong style="color:var(--green);">+@me.TotalDepositInterestEarned.ToString("N0")K</strong> · Lãi kép mỗi lần qua Xuất Phát.
                         </div>
                         @if (me.LapsCompleted <= 0)
                         {
                             <div class="pill pill-warn" style="margin-bottom:8px;">Cần đi hết vòng đầu mới được gửi tiết kiệm</div>
                         }
+                        <label class="field-label" style="display:block;font-size:0.72rem;margin-bottom:3px;">Số tiền giao dịch (K)</label>
                         <input class="input" type="number" step="100" min="100" @bind="_depositAmount" />
-                        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
-                            <button type="button" class="btn btn-sm btn-primary" disabled="@(me.LapsCompleted <= 0 || me.Money < _depositAmount)" @onclick="() => Deposit(_depositAmount)">Gửi</button>
-                            <button type="button" class="btn btn-sm" disabled="@(me.LapsCompleted <= 0 || me.Money < 1000)" @onclick="() => Deposit(1000)">+1.000K</button>
-                            <button type="button" class="btn btn-sm" disabled="@(me.BankDeposit < _depositAmount)" @onclick="() => Withdraw(_depositAmount)">Rút</button>
-                            <button type="button" class="btn btn-sm" disabled="@(me.BankDeposit <= 0)" @onclick="() => Withdraw(me.BankDeposit)">Rút hết</button>
+                        <div class="quick-amt-chips">
+                            @foreach (var amt in new[] { 500, 1000, 2000, 5000 })
+                            {
+                                <button type="button" class="quick-amt-chip" @onclick="() => _depositAmount = amt">@($"{amt:N0}K")</button>
+                            }
+                        </div>
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                            <button type="button" class="tactile-btn primary" disabled="@(me.LapsCompleted <= 0 || me.Money < _depositAmount)" @onclick="() => Deposit(_depositAmount)">Gửi tiền</button>
+                            <button type="button" class="tactile-btn" disabled="@(me.BankDeposit < _depositAmount)" @onclick="() => Withdraw(_depositAmount)">Rút</button>
+                            <button type="button" class="tactile-btn subtle" disabled="@(me.BankDeposit <= 0)" @onclick="() => Withdraw(me.BankDeposit)">Rút hết</button>
                         </div>
                     </div>
 
-                    <div class="trade-col">
-                        <div class="field-label">Vay Ngân hàng (lãi @State.Config.LoanInterestRatePercent%/vòng)</div>
-                        <div style="font-size:1.15rem;font-weight:800;color:var(--red);margin-bottom:4px;">
-                            Đang vay: @me.BankLoan.ToString("N0")K
+                    <div class="finance-card loan">
+                        <div class="field-label">Vay Ngân hàng · Lãi @Session.Engine!.GetEffectiveLoanRatePercent(me)%/vòng@(me.LoanLapsHeld > 0 && State.Config.EnableProgressiveLoanRate ? $" (+{Math.Min(10, me.LoanLapsHeld * 2)}% bậc)" : "")</div>
+                        <div class="finance-kpi neg">@me.BankLoan.ToString("N0")K</div>
+                        <div class="loan-meter" title="Đã dùng @loanUsedPct% hạn mức vay">
+                            <div class="loan-meter-fill" style="width:@(loanUsedPct)%;"></div>
                         </div>
-                        <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:8px;">
-                            Hạn mức tối đa: @maxLoan.ToString("N0")K (50% đất, trần @State.Config.MaxLoanCap.ToString("N0")K) · Còn vay được: <strong>@remainingLoan.ToString("N0")K</strong>
+                        <div style="font-size:0.76rem;color:var(--text-muted);margin-bottom:8px;">
+                            Hạn mức: <strong>@maxLoan.ToString("N0")K</strong> (50% đất, trần @State.Config.MaxLoanCap.ToString("N0")K) · Còn vay: <strong>@remainingLoan.ToString("N0")K</strong>
                         </div>
                         @if (maxLoan <= 0)
                         {
                             <div class="pill pill-warn" style="margin-bottom:8px;">Cần sở hữu ít nhất 1 bất động sản để vay</div>
                         }
+                        <label class="field-label" style="display:block;font-size:0.72rem;margin-bottom:3px;">Số tiền vay / trả gốc (K)</label>
                         <input class="input" type="number" step="100" min="100" @bind="_loanAmount" />
-                        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
-                            <button type="button" class="btn btn-sm btn-primary" disabled="@(remainingLoan < _loanAmount || _loanAmount <= 0)" @onclick="() => TakeLoan(_loanAmount)">Vay</button>
-                            <button type="button" class="btn btn-sm" disabled="@(me.BankLoan <= 0 || me.Money < Math.Min(_loanAmount, me.BankLoan))" @onclick="() => RepayLoan(_loanAmount)">Trả gốc</button>
-                            <button type="button" class="btn btn-sm" disabled="@(me.BankLoan <= 0 || me.Money < me.BankLoan)" @onclick="() => RepayLoan(me.BankLoan)">Tất toán</button>
+                        <div class="quick-amt-chips">
+                            @foreach (var amt in new[] { 500, 1000, 2000, 5000 })
+                            {
+                                <button type="button" class="quick-amt-chip" @onclick="() => _loanAmount = amt">@($"{amt:N0}K")</button>
+                            }
+                        </div>
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                            <button type="button" class="tactile-btn primary" disabled="@(remainingLoan < _loanAmount || _loanAmount <= 0)" @onclick="() => TakeLoan(_loanAmount)">Vay ngay</button>
+                            <button type="button" class="tactile-btn" disabled="@(me.BankLoan <= 0 || me.Money < Math.Min(_loanAmount, me.BankLoan))" @onclick="() => RepayLoan(_loanAmount)">Trả gốc</button>
+                            <button type="button" class="tactile-btn subtle" disabled="@(me.BankLoan <= 0 || me.Money < me.BankLoan)" @onclick="() => RepayLoan(me.BankLoan)">Tất toán</button>
                         </div>
                     </div>
                 </div>
             }
             else
             {
-                <div class="trade-col" style="margin-bottom:12px;">
-                    <div class="field-label">Gửi đề nghị vay từ người chơi khác</div>
-                    <div style="display:grid;grid-template-columns:1.3fr 1fr 0.8fr auto;gap:8px;align-items:center;">
-                        <select class="input" @bind="_lenderId">
-                            @foreach (var o in others)
-                            {
-                                <option value="@o.Id">@o.Name (@o.Money.ToString("N0")K)</option>
-                            }
-                        </select>
-                        <input class="input" type="number" step="100" min="100" @bind="_p2pAmount" placeholder="Số tiền (K)" />
-                        <input class="input" type="number" step="1" min="0" max="25" @bind="_p2pRate" placeholder="Lãi %" />
-                        <button type="button" class="btn btn-primary btn-sm" @onclick="ProposeLoan">Gửi</button>
+                <div class="finance-card deposit" style="margin-bottom:12px;">
+                    <div class="field-label" style="margin-bottom:7px;">1. Chọn người cho vay</div>
+                    <div class="partner-chip-grid">
+                        @foreach (var o in others)
+                        {
+                            <button type="button" class="partner-chip @(_lenderId == o.Id ? "active" : "")" @onclick="() => _lenderId = o.Id">
+                                <CharacterAvatar SkinId="@o.SkinId" ColorHex="@o.ColorHex" Size="32" />
+                                <div class="partner-chip-meta">
+                                    <strong>@o.Name</strong>
+                                    <span>@o.Money.ToString("N0")K</span>
+                                </div>
+                            </button>
+                        }
                     </div>
-                    <small style="color:var(--text-muted);display:block;margin-top:6px;">
-                        Lãi suất thỏa thuận 0%–25%/vòng, tự động chuyển cho chủ nợ mỗi lần qua Xuất Phát.
-                    </small>
+
+                    <div style="display:grid;grid-template-columns:1.1fr 1.1fr auto;gap:10px;align-items:end;">
+                        <div>
+                            <label class="field-label" style="display:block;font-size:0.72rem;margin-bottom:4px;">2. Số tiền vay (K)</label>
+                            <input class="input" type="number" step="100" min="100" @bind="_p2pAmount" placeholder="Ví dụ: 1000" />
+                            <div class="quick-amt-chips" style="margin-bottom:0;">
+                                @foreach (var amt in new[] { 500, 1000, 2000, 5000 })
+                                {
+                                    <button type="button" class="quick-amt-chip" @onclick="() => _p2pAmount = amt">@($"{amt:N0}K")</button>
+                                }
+                            </div>
+                        </div>
+                        <div>
+                            <label class="field-label" style="display:block;font-size:0.72rem;margin-bottom:4px;">3. Lãi suất / vòng</label>
+                            <div class="seg-pills" style="width:100%;justify-content:space-between;padding:4px;">
+                                @foreach (var r in new[] { 0, 5, 10, 15, 20 })
+                                {
+                                    <button type="button" class="seg-pill @(_p2pRate == r ? "active" : "")" @onclick="() => _p2pRate = r">@r%</button>
+                                }
+                            </div>
+                            <small style="color:var(--text-muted);display:block;margin-top:5px;font-size:0.7rem;">Tự trả lãi khi qua Xuất Phát.</small>
+                        </div>
+                        <button type="button" class="tactile-btn primary" style="height:40px;" @onclick="ProposeLoan">Gửi đề nghị</button>
+                    </div>
                 </div>
 
                 @if (myLoans.Count > 0)
@@ -124,14 +178,14 @@ else
                                 var isBorrower = loan.BorrowerId == me.Id;
                                 var partner = Session.Engine.GetPlayer(isBorrower ? loan.LenderId : loan.BorrowerId);
                                 <tr>
-                                    <td>@(isBorrower ? "Đang vay" : "Cho vay")</td>
+                                    <td><span class="pill @(isBorrower ? "pill-warn" : "pill-green")">@(isBorrower ? "Đang vay" : "Cho vay")</span></td>
                                     <td>@partner?.Name</td>
-                                    <td>@loan.Principal.ToString("N0")K</td>
+                                    <td><strong>@loan.Principal.ToString("N0")K</strong></td>
                                     <td>@loan.InterestRatePercent%</td>
                                     <td>
                                         @if (isBorrower)
                                         {
-                                            <button type="button" class="btn btn-sm" disabled="@(me.Money < loan.Principal)" @onclick="() => RepayP2p(loan.Id, loan.Principal)">Trả hết</button>
+                                            <button type="button" class="tactile-btn subtle" disabled="@(me.Money < loan.Principal)" @onclick="() => RepayP2p(loan.Id, loan.Principal)">Trả hết</button>
                                         }
                                     </td>
                                 </tr>
@@ -147,7 +201,7 @@ else
             }
 
             <div class="modal-footer">
-                <button type="button" class="btn" @onclick="OnClose">Đóng</button>
+                <button type="button" class="tactile-btn" @onclick="OnClose">Đóng</button>
             </div>
         </div>
     </div>

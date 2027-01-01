@@ -190,9 +190,30 @@ public sealed class OnlineRoomService : IDisposable
             Name = $"Bot {idx + 1}",
             SkinId = skin.Id,
             ColorHex = CharacterSkinCatalog.GenerateColor(idx),
-            IsBot = true
+            IsBot = true,
+            BotDifficulty = LobbyConfig.DefaultBotDifficulty
         });
         _ = BroadcastLobbyAsync();
+        Notify();
+    }
+
+    public async Task SetBotDifficultyAsync(string id, BotDifficulty difficulty)
+    {
+        if (!IsHost) return;
+        var bot = LobbyPlayers.FirstOrDefault(p => p.Id == id && p.IsBot);
+        if (bot is null) return;
+        bot.BotDifficulty = difficulty;
+        await BroadcastLobbyAsync();
+        Notify();
+    }
+
+    public async Task SetAllBotsDifficultyAsync(BotDifficulty difficulty)
+    {
+        if (!IsHost) return;
+        LobbyConfig.DefaultBotDifficulty = difficulty;
+        foreach (var bot in LobbyPlayers.Where(p => p.IsBot))
+            bot.BotDifficulty = difficulty;
+        await BroadcastLobbyAsync();
         Notify();
     }
 

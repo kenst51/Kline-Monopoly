@@ -24,9 +24,15 @@
             @if (_tab == "room")
             {
                 <div class="subpanel-body">
-                    <div class="preview-strip" style="margin-top:0;margin-bottom:12px;justify-content:space-between;align-items:center;padding:9px 12px;">
-                        <span>Mã phòng: <strong style="color:var(--gold);letter-spacing:0.12em;">@OnlineRoom.RoomCode</strong></span>
-                        <span style="font-size:0.78rem;">@OnlineRoom.Status</span>
+                    <div class="room-code-hero">
+                        <div>
+                            <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);font-weight:700;">Mã phòng mời bạn bè</div>
+                            <div class="room-code-val">@OnlineRoom.RoomCode</div>
+                            <div style="font-size:0.76rem;color:var(--text-muted);">@OnlineRoom.Status</div>
+                        </div>
+                        <button type="button" class="tactile-btn primary" @onclick="CopyRoomCode">
+                            @(_copiedCode ? "Đã sao chép!" : "Sao chép mã")
+                        </button>
                     </div>
 
                     @if (!string.IsNullOrEmpty(OnlineRoom.Error))
@@ -41,6 +47,14 @@
                         <div style="display:flex;gap:6px;">
                             @if (OnlineRoom.IsHost)
                             {
+                                <select class="input" style="width:94px;padding:3px 6px;font-size:0.76rem;"
+                                        value="@OnlineRoom.LobbyConfig.DefaultBotDifficulty"
+                                        @onchange="OnAllBotsDifficultyChanged"
+                                        title="Đặt độ khó cho tất cả Bot">
+                                    <option value="@BotDifficulty.Easy">Bot: Dễ</option>
+                                    <option value="@BotDifficulty.Medium">Bot: TB</option>
+                                    <option value="@BotDifficulty.Hard">Bot: Khó</option>
+                                </select>
                                 <button type="button" class="btn btn-sm" @onclick="OnlineRoom.AddBot">
                                     <UiIcon Name="plus" /> Thêm Bot
                                 </button>
@@ -51,32 +65,49 @@
                         </div>
                     </div>
 
-                    <div class="players-list subpanel-players-list" style="margin-bottom:10px;">
+                    <div class="players-list subpanel-players-list" style="margin-bottom:10px;gap:7px;">
                         @foreach (var p in OnlineRoom.LobbyPlayers)
                         {
-                            <div class="player-row" style="padding:6px 8px;">
+                            <div class="player-slot-card" style="--slot-accent:@p.ColorHex;">
                                 <CharacterAvatar SkinId="@p.SkinId" ColorHex="@p.ColorHex" Size="34" />
-                                <div>
-                                    <div style="font-weight:700;font-size:0.88rem;">@p.Name</div>
-                                    <div style="font-size:0.72rem;color:var(--text-muted);">@(p.IsHost ? "Chủ phòng" : p.IsBot ? "Bot AI" : "Người chơi")</div>
-                                </div>
+                                <div style="font-weight:700;font-size:0.9rem;">@p.Name</div>
+                                <span class="role-badge-btn @(p.IsHost ? "host" : p.IsBot ? "bot" : "human")" style="cursor:default;">
+                                    @(p.IsHost ? "Chủ phòng" : p.IsBot ? $"Bot · {BotAiPlayer.GetDifficultyLabel(p.BotDifficulty)}" : "Người chơi")
+                                </span>
                                 @if (OnlineRoom.IsHost && p.IsBot)
                                 {
-                                    <button type="button" class="btn btn-sm btn-danger" @onclick="() => OnlineRoom.RemoveBot(p.Id)">Xóa</button>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <select class="input" style="width:66px;padding:3px 4px;font-size:0.74rem;"
+                                                value="@p.BotDifficulty"
+                                                @onchange="e => OnBotDifficultyChanged(p.Id, e)">
+                                            <option value="@BotDifficulty.Easy">Dễ</option>
+                                            <option value="@BotDifficulty.Medium">TB</option>
+                                            <option value="@BotDifficulty.Hard">Khó</option>
+                                        </select>
+                                        <button type="button" class="btn btn-sm btn-danger" @onclick="() => OnlineRoom.RemoveBot(p.Id)">Xóa</button>
+                                    </div>
                                 }
                                 else
                                 {
                                     <span></span>
                                 }
-                                <span></span>
                             </div>
                         }
                     </div>
 
-                    <div class="preview-strip" style="margin-top:6px;font-size:0.78rem;padding:8px 12px;">
-                        <span>@PreviewTileCount ô (@BoardLayoutCalculator.GetShapeLabel(OnlineRoom.LobbyConfig.BoardShape))</span>
-                        <span>@PreviewDeckSize lá/bộ</span>
-                        <span>Ngân quỹ: @(OnlineRoom.LobbyConfig.UnlimitedBankMoney ? "Vô hạn" : $"{PreviewBankTotal:N0}K")</span>
+                    <div class="stat-badges">
+                        <div class="stat-badge">
+                            <span>Bàn cờ</span>
+                            <strong>@PreviewTileCount ô · @BoardLayoutCalculator.GetShapeLabel(OnlineRoom.LobbyConfig.BoardShape)</strong>
+                        </div>
+                        <div class="stat-badge">
+                            <span>Bộ thẻ</span>
+                            <strong>@PreviewDeckSize lá / bộ</strong>
+                        </div>
+                        <div class="stat-badge">
+                            <span>Ngân quỹ</span>
+                            <strong>@(OnlineRoom.LobbyConfig.UnlimitedBankMoney ? "Vô hạn" : $"{PreviewBankTotal:N0}K")</strong>
+                        </div>
                     </div>
                 </div>
             }
@@ -110,69 +141,204 @@
                         </button>
                     </div>
 
-                    <div class="rules-grid-2">
-                        <div class="toggle-row rule-card">
-                            <div><strong>Hết vòng 1 mới mua đất</strong><small>Mặc định bật (chưa hết vòng không mua)</small></div>
-                            <input type="checkbox" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.RequireFirstLapToBuy" @bind:after="OnlineRoom.SyncConfigAsync" />
+                    @if (OnlineRoom.IsHost)
+                    {
+                        <div class="preset-bar">
+                            <button type="button" class="preset-chip" @onclick='() => ApplyPresetAsync("pro")'>
+                                <strong>Sài Gòn Pro</strong>
+                                <span>Đầy đủ vĩ mô, cổ phần, ngân hàng &amp; cấp 5</span>
+                            </button>
+                            <button type="button" class="preset-chip" @onclick='() => ApplyPresetAsync("classic")'>
+                                <strong>Cổ điển thuần</strong>
+                                <span>Chuẩn Monopoly truyền thống, dễ chơi</span>
+                            </button>
+                            <button type="button" class="preset-chip" @onclick='() => ApplyPresetAsync("blitz")'>
+                                <strong>Siêu tốc 20 vòng</strong>
+                                <span>Mua đất ngay vòng 1, 30s/lượt kịch tính</span>
+                            </button>
                         </div>
-                        <div class="toggle-row rule-card">
-                            <div><strong>Đấu giá khi không mua đất</strong><small>Mặc định tắt (bật sẽ ẩn nút Bỏ qua)</small></div>
-                            <input type="checkbox" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.EnableAuction" @bind:after="OnlineRoom.SyncConfigAsync" />
-                        </div>
-                        <div class="toggle-row rule-card">
-                            <div><strong>Mở rộng bàn cờ theo số người</strong><small>Mỗi người thêm +4 ô và thêm thẻ mới</small></div>
-                            <input type="checkbox" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.EnableDynamicBoardScaling" @bind:after="OnlineRoom.SyncConfigAsync" />
-                        </div>
-                        <div class="toggle-row rule-card">
-                            <div><strong>Ngân hàng vô hạn tiền</strong><small>Tắt để dùng quỹ hữu hạn tăng theo người</small></div>
-                            <input type="checkbox" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.UnlimitedBankMoney" @bind:after="OnlineRoom.SyncConfigAsync" />
-                        </div>
-                        <div class="toggle-row rule-card">
-                            <div><strong>Ngân hàng (Gửi / Vay)</strong><small>Gửi sau vòng 1; vay tối đa 50% đất</small></div>
-                            <input type="checkbox" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.EnableBanking" @bind:after="OnlineRoom.SyncConfigAsync" />
-                        </div>
-                        @if (OnlineRoom.LobbyConfig.EnableBanking)
-                        {
-                            <div class="toggle-row rule-card">
-                                <div><strong>Lãi gửi / Lãi vay (mỗi vòng)</strong></div>
-                                <div style="display:flex;gap:4px;">
-                                    <select class="input" style="width:66px;padding:3px 4px;font-size:0.78rem;" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.DepositInterestRatePercent" @bind:after="OnlineRoom.SyncConfigAsync" title="Lãi gửi">
-                                        <option value="3">3%</option>
-                                        <option value="5">5%</option>
-                                        <option value="8">8%</option>
-                                    </select>
-                                    <select class="input" style="width:66px;padding:3px 4px;font-size:0.78rem;" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.LoanInterestRatePercent" @bind:after="OnlineRoom.SyncConfigAsync" title="Lãi vay">
-                                        <option value="8">8%</option>
-                                        <option value="10">10%</option>
-                                        <option value="15">15%</option>
-                                    </select>
+                    }
+
+                    <div class="rule-group">
+                        <div class="rule-group-title">1. Bàn cờ &amp; Luật chơi</div>
+                        <div class="rules-grid-2">
+                            <label class="rule-card-pro">
+                                <div><strong>Hết vòng 1 mới mua đất</strong><small>Mặc định bật (chưa hết vòng không mua)</small></div>
+                                <span class="game-switch"><input type="checkbox" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.RequireFirstLapToBuy" @bind:after="OnlineRoom.SyncConfigAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+                            </label>
+                            <label class="rule-card-pro">
+                                <div><strong>Đấu giá khi không mua đất</strong><small>Bật sẽ ẩn nút Bỏ qua</small></div>
+                                <span class="game-switch"><input type="checkbox" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.EnableAuction" @bind:after="OnlineRoom.SyncConfigAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+                            </label>
+                            <label class="rule-card-pro">
+                                <div><strong>Mở rộng bàn cờ theo số người</strong><small>Mỗi người thêm +4 ô &amp; thẻ mới</small></div>
+                                <span class="game-switch"><input type="checkbox" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.EnableDynamicBoardScaling" @bind:after="OnlineRoom.SyncConfigAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+                            </label>
+                            <label class="rule-card-pro">
+                                <div><strong>Quỹ Bãi Đậu Xe</strong><small>Gom thuế/phạt cho người dừng trúng</small></div>
+                                <span class="game-switch"><input type="checkbox" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.EnableFreeParkingJackpot" @bind:after="OnlineRoom.SyncConfigAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+                            </label>
+                            <div class="rule-card-pro">
+                                <div><strong>Tiền khởi đầu</strong></div>
+                                <div class="seg-pills">
+                                    @foreach (var sm in new[] { (10_000, "10K"), (15_000, "15K"), (20_000, "20K"), (30_000, "30K") })
+                                    {
+                                        <button type="button" class="seg-pill @(OnlineRoom.LobbyConfig.StartingMoney == sm.Item1 ? "active" : "")" disabled="@(!OnlineRoom.IsHost)" @onclick="() => SetConfigAsync(() => OnlineRoom.LobbyConfig.StartingMoney = sm.Item1)">@sm.Item2</button>
+                                    }
                                 </div>
                             </div>
-                        }
-                        <div class="toggle-row rule-card">
-                            <div><strong>Cơ chế gỡ nợ 3 lượt</strong><small>Âm tối đa -5.000K, 3 lượt gỡ về dương</small></div>
-                            <input type="checkbox" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.EnableDebtRecovery" @bind:after="OnlineRoom.SyncConfigAsync" />
+                            <div class="rule-card-pro">
+                                <div><strong>Thưởng qua Xuất Phát</strong></div>
+                                <div class="seg-pills">
+                                    @foreach (var gb in new[] { (1_500, "1.5K"), (2_000, "2K"), (3_000, "3K") })
+                                    {
+                                        <button type="button" class="seg-pill @(OnlineRoom.LobbyConfig.GoBonus == gb.Item1 ? "active" : "")" disabled="@(!OnlineRoom.IsHost)" @onclick="() => SetConfigAsync(() => OnlineRoom.LobbyConfig.GoBonus = gb.Item1)">@gb.Item2</button>
+                                    }
+                                </div>
+                            </div>
                         </div>
-                        <div class="toggle-row rule-card">
-                            <div><strong>Quỹ Bãi Đậu Xe</strong><small>Gom thuế/phạt cho người dừng trúng</small></div>
-                            <input type="checkbox" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.EnableFreeParkingJackpot" @bind:after="OnlineRoom.SyncConfigAsync" />
+                    </div>
+
+                    <div class="rule-group">
+                        <div class="rule-group-title">2. Kinh tế &amp; Thị trường</div>
+                        <div class="rules-grid-2">
+                            <label class="rule-card-pro">
+                                <div><strong>Ngân hàng vô hạn tiền</strong><small>Tắt để tự chỉnh quỹ ngân hàng</small></div>
+                                <span class="game-switch"><input type="checkbox" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.UnlimitedBankMoney" @bind:after="OnlineRoom.SyncConfigAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+                            </label>
+                            @if (!OnlineRoom.LobbyConfig.UnlimitedBankMoney)
+                            {
+                                <div class="rule-card-pro">
+                                    <div><strong>Quỹ Ngân hàng gốc</strong><small>Tối thiểu 50.000K</small></div>
+                                    <input class="input" type="number" min="50000" step="10000" style="width:118px;padding:5px 7px;font-size:0.8rem;" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.CustomBankBaseMoney" @bind:after="OnlineRoom.SyncConfigAsync" />
+                                </div>
+                            }
+                            <label class="rule-card-pro">
+                                <div><strong>Biến động thị trường vĩ mô</strong><small>9 sự kiện theo thời gian &amp; xác suất</small></div>
+                                <span class="game-switch"><input type="checkbox" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.EnableMarketEvents" @bind:after="OnlineRoom.SyncConfigAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+                            </label>
+                            @if (OnlineRoom.LobbyConfig.EnableMarketEvents)
+                            {
+                                <div class="rule-card-pro">
+                                    <div><strong>Chu kỳ thị trường</strong></div>
+                                    <div class="seg-pills">
+                                        @foreach (var sec in new[] { 90, 120, 180 })
+                                        {
+                                            <button type="button" class="seg-pill @(OnlineRoom.LobbyConfig.MarketCheckIntervalSeconds == sec ? "active" : "")" disabled="@(!OnlineRoom.IsHost)" @onclick="() => SetConfigAsync(() => OnlineRoom.LobbyConfig.MarketCheckIntervalSeconds = sec)">@(sec)s</button>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                            <label class="rule-card-pro">
+                                <div><strong>6 công trình Cấp 5 đa năng</strong><small>Tắt để chỉ dùng Khách sạn cổ điển</small></div>
+                                <span class="game-switch"><input type="checkbox" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.EnableTier5SpecialBuildings" @bind:after="OnlineRoom.SyncConfigAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+                            </label>
+                            <label class="rule-card-pro">
+                                <div><strong>Cổ phần đất đối thủ (25%)</strong><small>Mua suất đầu tư &amp; chia cổ tức</small></div>
+                                <span class="game-switch"><input type="checkbox" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.EnablePropertyShares" @bind:after="OnlineRoom.SyncConfigAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+                            </label>
+                            @if (OnlineRoom.LobbyConfig.EnablePropertyShares)
+                            {
+                                <div class="rule-card-pro">
+                                    <div><strong>Suất cổ phần tối đa</strong></div>
+                                    <div class="seg-pills">
+                                        @foreach (var ms in new[] { (1, "1"), (2, "2"), (3, "3"), (0, "Vô hạn") })
+                                        {
+                                            <button type="button" class="seg-pill @(OnlineRoom.LobbyConfig.MaxSharesPerPlayer == ms.Item1 ? "active" : "")" disabled="@(!OnlineRoom.IsHost)" @onclick="() => SetConfigAsync(() => OnlineRoom.LobbyConfig.MaxSharesPerPlayer = ms.Item1)">@ms.Item2</button>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                            <label class="rule-card-pro">
+                                <div><strong>Bảo hiểm đất (giữ chỗ)</strong><small>Không giới hạn ô, phí tăng theo số lượng</small></div>
+                                <span class="game-switch"><input type="checkbox" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.EnableLandInsurance" @bind:after="OnlineRoom.SyncConfigAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+                            </label>
+                            <label class="rule-card-pro">
+                                <div><strong>Ngân hàng (Gửi / Vay)</strong><small>Gửi sau vòng 1; vay tối đa 50% đất</small></div>
+                                <span class="game-switch"><input type="checkbox" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.EnableBanking" @bind:after="OnlineRoom.SyncConfigAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+                            </label>
+                            @if (OnlineRoom.LobbyConfig.EnableBanking)
+                            {
+                                <label class="rule-card-pro">
+                                    <div><strong>Lãi vay tăng bậc</strong><small>Tăng +2%/vòng khi nợ kéo dài</small></div>
+                                    <span class="game-switch"><input type="checkbox" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.EnableProgressiveLoanRate" @bind:after="OnlineRoom.SyncConfigAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+                                </label>
+                                <div class="rule-card-pro">
+                                    <div><strong>Trần vay Ngân hàng</strong></div>
+                                    <div class="seg-pills">
+                                        @foreach (var cap in new[] { (5_000, "5K"), (10_000, "10K"), (20_000, "20K") })
+                                        {
+                                            <button type="button" class="seg-pill @(OnlineRoom.LobbyConfig.MaxLoanCap == cap.Item1 ? "active" : "")" disabled="@(!OnlineRoom.IsHost)" @onclick="() => SetConfigAsync(() => OnlineRoom.LobbyConfig.MaxLoanCap = cap.Item1)">@cap.Item2</button>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="rule-card-pro">
+                                    <div><strong>Lãi gửi / vòng</strong></div>
+                                    <div class="seg-pills">
+                                        @foreach (var rate in new[] { 3, 5, 8 })
+                                        {
+                                            <button type="button" class="seg-pill @(OnlineRoom.LobbyConfig.DepositInterestRatePercent == rate ? "active" : "")" disabled="@(!OnlineRoom.IsHost)" @onclick="() => SetDepositRateAsync(rate)">@rate%</button>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="rule-card-pro">
+                                    <div><strong>Lãi vay / vòng</strong></div>
+                                    <div class="seg-pills">
+                                        @foreach (var rate in new[] { 8, 10, 15 })
+                                        {
+                                            <button type="button" class="seg-pill @(OnlineRoom.LobbyConfig.LoanInterestRatePercent == rate ? "active" : "")" disabled="@(!OnlineRoom.IsHost)" @onclick="() => SetLoanRateAsync(rate)">@rate%</button>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                            <label class="rule-card-pro">
+                                <div><strong>Cơ chế gỡ nợ</strong><small>Cho phép âm tiền có thời hạn gỡ nợ</small></div>
+                                <span class="game-switch"><input type="checkbox" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.EnableDebtRecovery" @bind:after="OnlineRoom.SyncConfigAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+                            </label>
+                            @if (OnlineRoom.LobbyConfig.EnableDebtRecovery)
+                            {
+                                <div class="rule-card-pro">
+                                    <div><strong>Hạn mức nợ / Số lượt</strong></div>
+                                    <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
+                                        <div class="seg-pills">
+                                            @foreach (var dl in new[] { (-3_000, "-3K"), (-5_000, "-5K"), (-8_000, "-8K") })
+                                            {
+                                                <button type="button" class="seg-pill @(OnlineRoom.LobbyConfig.DebtLimit == dl.Item1 ? "active" : "")" disabled="@(!OnlineRoom.IsHost)" @onclick="() => SetConfigAsync(() => OnlineRoom.LobbyConfig.DebtLimit = dl.Item1)">@dl.Item2</button>
+                                            }
+                                        </div>
+                                        <div class="seg-pills">
+                                            @foreach (var dt in new[] { 2, 3, 5 })
+                                            {
+                                                <button type="button" class="seg-pill @(OnlineRoom.LobbyConfig.DebtGraceTurns == dt ? "active" : "")" disabled="@(!OnlineRoom.IsHost)" @onclick="() => SetConfigAsync(() => OnlineRoom.LobbyConfig.DebtGraceTurns = dt)">@(dt)L</button>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            }
                         </div>
-                        <div class="toggle-row rule-card">
-                            <div><strong>Giới hạn vòng</strong></div>
-                            <select class="input" style="width:128px;padding:4px 6px;font-size:0.8rem;" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.MaxRounds" @bind:after="OnlineRoom.SyncConfigAsync">
-                                <option value="0">Không giới hạn</option>
-                                <option value="20">20 vòng</option>
-                                <option value="30">30 vòng</option>
-                                <option value="50">50 vòng</option>
-                            </select>
-                        </div>
-                        <div class="toggle-row rule-card">
-                            <div><strong>Thời gian mỗi lượt</strong></div>
-                            <select class="input" style="width:128px;padding:4px 6px;font-size:0.8rem;" disabled="@(!OnlineRoom.IsHost)" @bind="OnlineRoom.LobbyConfig.TurnTimerSeconds" @bind:after="OnlineRoom.SyncConfigAsync">
-                                <option value="0">Tắt</option>
-                                <option value="30">30 giây</option>
-                                <option value="60">60 giây</option>
-                            </select>
+                    </div>
+
+                    <div class="rule-group">
+                        <div class="rule-group-title">3. Nhịp độ ván đấu</div>
+                        <div class="rules-grid-2">
+                            <div class="rule-card-pro">
+                                <div><strong>Giới hạn vòng</strong></div>
+                                <div class="seg-pills">
+                                    @foreach (var mr in new[] { (0, "Vô hạn"), (20, "20"), (30, "30"), (50, "50") })
+                                    {
+                                        <button type="button" class="seg-pill @(OnlineRoom.LobbyConfig.MaxRounds == mr.Item1 ? "active" : "")" disabled="@(!OnlineRoom.IsHost)" @onclick="() => SetMaxRoundsAsync(mr.Item1)">@mr.Item2</button>
+                                    }
+                                </div>
+                            </div>
+                            <div class="rule-card-pro">
+                                <div><strong>Thời gian lượt</strong></div>
+                                <div class="seg-pills">
+                                    @foreach (var tt in new[] { (0, "Tắt"), (30, "30s"), (60, "60s") })
+                                    {
+                                        <button type="button" class="seg-pill @(OnlineRoom.LobbyConfig.TurnTimerSeconds == tt.Item1 ? "active" : "")" disabled="@(!OnlineRoom.IsHost)" @onclick="() => SetTurnTimerAsync(tt.Item1)">@tt.Item2</button>
+                                    }
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -208,7 +374,7 @@
     private int ExtraPlayers => OnlineRoom.LobbyConfig.EnableDynamicBoardScaling ? Math.Max(0, OnlineRoom.LobbyPlayers.Count - 4) : 0;
     private int PreviewTileCount => 40 + ExtraPlayers * 4;
     private int PreviewDeckSize => 24 + ExtraPlayers * 3;
-    private int PreviewBankTotal => GameConfig.DefaultBankBaseMoney + Math.Max(0, OnlineRoom.LobbyPlayers.Count - 4) * GameConfig.BankMoneyPerExtraPlayer;
+    private int PreviewBankTotal => Math.Max(50_000, OnlineRoom.LobbyConfig.CustomBankBaseMoney) + Math.Max(0, OnlineRoom.LobbyPlayers.Count - 4) * GameConfig.BankMoneyPerExtraPlayer;
 
     protected override void OnInitialized()
     {
@@ -261,7 +427,73 @@
         }
     }
 
+    private bool _copiedCode;
+
+    private async Task CopyRoomCode()
+    {
+        if (string.IsNullOrWhiteSpace(OnlineRoom.RoomCode)) return;
+        try { await JS.InvokeVoidAsync("navigator.clipboard.writeText", OnlineRoom.RoomCode); } catch { }
+        _copiedCode = true;
+        StateHasChanged();
+        await Task.Delay(1800);
+        _copiedCode = false;
+        StateHasChanged();
+    }
+
+    private Task SetDepositRateAsync(int rate) { OnlineRoom.LobbyConfig.DepositInterestRatePercent = rate; return OnlineRoom.SyncConfigAsync(); }
+    private Task SetLoanRateAsync(int rate) { OnlineRoom.LobbyConfig.LoanInterestRatePercent = rate; return OnlineRoom.SyncConfigAsync(); }
+    private Task SetMaxRoundsAsync(int rounds) { OnlineRoom.LobbyConfig.MaxRounds = rounds; return OnlineRoom.SyncConfigAsync(); }
+    private Task SetTurnTimerAsync(int seconds) { OnlineRoom.LobbyConfig.TurnTimerSeconds = seconds; return OnlineRoom.SyncConfigAsync(); }
+
+    private Task ApplyPresetAsync(string preset)
+    {
+        if (!OnlineRoom.IsHost) return Task.CompletedTask;
+        var c = OnlineRoom.LobbyConfig;
+        switch (preset)
+        {
+            case "pro":
+                c.RequireFirstLapToBuy = true; c.EnableAuction = false; c.EnableDynamicBoardScaling = true;
+                c.EnableMarketEvents = true; c.EnableTier5SpecialBuildings = true; c.EnablePropertyShares = true;
+                c.EnableLandInsurance = true;
+                c.EnableProgressiveLoanRate = true; c.EnableBanking = true; c.EnableDebtRecovery = true;
+                c.EnableFreeParkingJackpot = false; c.MaxRounds = 0; c.TurnTimerSeconds = 0;
+                break;
+            case "classic":
+                c.RequireFirstLapToBuy = false; c.EnableAuction = true; c.EnableDynamicBoardScaling = false;
+                c.EnableMarketEvents = false; c.EnableTier5SpecialBuildings = false; c.EnablePropertyShares = false;
+                c.EnableLandInsurance = false;
+                c.EnableProgressiveLoanRate = false; c.EnableBanking = false; c.EnableDebtRecovery = false;
+                c.EnableFreeParkingJackpot = true; c.MaxRounds = 0; c.TurnTimerSeconds = 0;
+                break;
+            case "blitz":
+                c.RequireFirstLapToBuy = false; c.EnableAuction = false; c.EnableDynamicBoardScaling = true;
+                c.EnableMarketEvents = true; c.EnableTier5SpecialBuildings = true; c.EnablePropertyShares = true;
+                c.EnableLandInsurance = true;
+                c.EnableProgressiveLoanRate = true; c.EnableBanking = true; c.EnableDebtRecovery = true;
+                c.EnableFreeParkingJackpot = true; c.MaxRounds = 20; c.TurnTimerSeconds = 30;
+                break;
+        }
+        return OnlineRoom.SyncConfigAsync();
+    }
+
     private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    private Task OnBotDifficultyChanged(string botId, ChangeEventArgs e)
+        => Enum.TryParse<BotDifficulty>(e.Value?.ToString(), out var diff)
+            ? OnlineRoom.SetBotDifficultyAsync(botId, diff)
+            : Task.CompletedTask;
+
+    private Task OnAllBotsDifficultyChanged(ChangeEventArgs e)
+        => Enum.TryParse<BotDifficulty>(e.Value?.ToString(), out var diff)
+            ? OnlineRoom.SetAllBotsDifficultyAsync(diff)
+            : Task.CompletedTask;
+
+    private Task SetConfigAsync(Action apply)
+    {
+        if (!OnlineRoom.IsHost) return Task.CompletedTask;
+        apply();
+        return OnlineRoom.SyncConfigAsync();
+    }
 
     private void CloseOrLeaveRoom()
     {

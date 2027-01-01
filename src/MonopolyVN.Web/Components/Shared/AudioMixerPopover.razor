@@ -63,6 +63,14 @@
                    @oninput="OnSfxInput" />
         </div>
     </div>
+
+    <label class="audio-row" style="cursor:pointer;justify-content:space-between;font-size:0.78rem;padding-top:6px;border-top:1px solid var(--hud-glass-border);">
+        <span>Giảm rung / chuyển động</span>
+        <span class="game-switch">
+            <input type="checkbox" checked="@Session.ReduceMotion" @onchange="() => Session.ToggleReduceMotionAsync()" />
+            <span class="game-switch-track"><span class="game-switch-thumb"></span></span>
+        </span>
+    </label>
 </div>
 
 @code {

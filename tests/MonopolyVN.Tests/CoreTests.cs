@@ -404,32 +404,37 @@ public class CoreRulesTests
     }
 
     [Fact]
-    public void LandInsurance_RequiresProperty_ProgressiveCost_BlocksOthers_AndLocksUntilPurchased()
+    public void LandInsurance_NoPropertyRequired_UnlimitedWithQuantityMultiplier_AndEarlyCancel()
     {
         var engine = MonopolyEngine.StartNewGame(BoardAndScalingTests.MakePlayers(2), new GameConfig { RequireFirstLapToBuy = false }, seed: 1);
         var p1 = engine.State.Players[0];
         var p2 = engine.State.Players[1];
 
-        // Tile 3 = price 600K
-        Assert.False(engine.CanBuyOrExtendLandInsurance(p1.Id, 3, 1, out _));
-
-        // Give p1 one property so insurance is unlocked
-        engine.State.Properties[1].OwnerId = p1.Id;
-        Assert.Equal(90, engine.GetLandInsuranceCost(3, 1));   // 15% of 600
-        Assert.Equal(210, engine.GetLandInsuranceCost(3, 2));  // 35% of 600
-        Assert.Equal(360, engine.GetLandInsuranceCost(3, 3));  // 60% of 600
+        // Tile 3 = price 600K; allowed even without owning any property
+        Assert.True(engine.CanBuyOrExtendLandInsurance(p1.Id, 3, 1, out _));
+        Assert.Equal(90, engine.GetLandInsuranceCost(3, 1, p1.Id));   // 15% of 600 * 1.0
+        Assert.Equal(210, engine.GetLandInsuranceCost(3, 2, p1.Id));  // 35% of 600 * 1.0
+        Assert.Equal(360, engine.GetLandInsuranceCost(3, 3, p1.Id));  // 60% of 600 * 1.0
 
         Assert.True(engine.BuyOrExtendLandInsurance(p1.Id, 3, 2)); // 2 minutes = 210K
         Assert.Equal(120, engine.State.Properties[3].InsuranceSecondsRemaining);
-        Assert.Equal(3, p1.InsuranceLockedTileIndex);
 
-        // Extending +1 minute costs (60% - 35%) = 25% of 600 = 150K
-        Assert.Equal(150, engine.GetLandInsuranceCost(3, 1));
+        // Extending the SAME tile uses multiplier 1.0 (only other insured tiles increase the multiplier)
+        Assert.Equal(150, engine.GetLandInsuranceCost(3, 1, p1.Id));
         Assert.True(engine.BuyOrExtendLandInsurance(p1.Id, 3, 1));
         Assert.Equal(180, engine.State.Properties[3].InsuranceSecondsRemaining);
 
-        // Cannot insure another tile while locked
-        Assert.False(engine.CanBuyOrExtendLandInsurance(p1.Id, 6, 1, out _));
+        // Second insured tile (tile 6 = 1000K) costs 1.5x (150 * 1.5 = 225)
+        Assert.Equal(225, engine.GetLandInsuranceCost(6, 1, p1.Id));
+        Assert.True(engine.BuyOrExtendLandInsurance(p1.Id, 6, 1));
+
+        // Third insured tile (tile 1 = 600K) costs 2.0x (90 * 2.0 = 180)
+        Assert.Equal(180, engine.GetLandInsuranceCost(1, 1, p1.Id));
+        Assert.True(engine.BuyOrExtendLandInsurance(p1.Id, 1, 1));
+
+        // Early cancel reduces multiplier back down immediately (2 tiles left: 3 and 1 -> 2.0x for tile 8)
+        Assert.True(engine.CancelLandInsurance(p1.Id, 6));
+        Assert.Equal(2.0, engine.GetLandInsuranceQuantityMultiplier(p1.Id, 8));
 
         // p2 lands on tile 3 while insured -> blocked from buying or auctioning
         engine.State.Phase = TurnPhase.TurnEndReady;
@@ -438,20 +443,15 @@ public class CoreRulesTests
         Assert.Equal(TurnPhase.TurnEndReady, engine.State.Phase);
         Assert.Null(engine.State.Properties[3].OwnerId);
 
-        // Expire insurance via TickLandInsurance
+        // Expire insurance via TickLandInsurance -> tile becomes buyable again
         Assert.True(engine.TickLandInsurance(180));
         Assert.False(engine.State.Properties[3].IsInsured);
-        // Still locked until tile 3 is purchased
-        Assert.False(engine.CanBuyOrExtendLandInsurance(p1.Id, 6, 1, out _));
-
-        // p2 buys tile 3 after expiry -> unlocks p1's lock
         engine.State.CurrentPlayerIndex = 1;
         p2.Position = 0;
         engine.State.Phase = TurnPhase.WaitingForRoll;
         engine.RollBothDice(1, 2);
         Assert.Equal(TurnPhase.AwaitingBuyDecision, engine.State.Phase);
         Assert.True(engine.BuyPendingProperty());
-        Assert.Null(p1.InsuranceLockedTileIndex);
     }
 
     [Fact]
@@ -705,5 +705,103 @@ public class CoreRulesTests
                 Assert.True(engine.ExecuteOnlineAction(new OnlineGameAction { Type = OnlineActionType.EndTurn, ActorPlayerId = p1.Id }));
         }
         Assert.Equal(p2.Id, engine.State.CurrentPlayer.Id);
+    }
+
+    [Fact]
+    public void MarketEvents_AndProgressiveLoanRate_ModifyCostsAndRates()
+    {
+        var config = new GameConfig { EnableMarketEvents = true, EnableProgressiveLoanRate = true, EnableFreeParkingJackpot = false, UnlimitedBankMoney = false, CustomBankBaseMoney = 300_000 };
+        var engine = MonopolyEngine.StartNewGame(BoardAndScalingTests.MakePlayers(2), config, seed: 5);
+        var p1 = engine.State.Players[0];
+        Assert.False(config.EnableFreeParkingJackpot);
+        Assert.Equal(300_000 - 2 * config.StartingMoney, engine.State.BankMoney);
+
+        // ConstructionStimulus -25% build cost
+        engine.ForceMarketEvent(MarketEventType.ConstructionStimulus, 120);
+        Assert.Equal((int)Math.Round(engine.State.Tiles[1].HouseCost * 0.75), engine.GetEffectiveHouseCost(1));
+
+        // GoldenInterestRate +3% deposit rate
+        engine.ForceMarketEvent(MarketEventType.GoldenInterestRate, 120);
+        Assert.Equal(config.DepositInterestRatePercent + 3, engine.GetEffectiveDepositRatePercent());
+
+        // CreditCrunch +4% loan rate & progressive +2%/lap held
+        p1.LoanLapsHeld = 2;
+        engine.ForceMarketEvent(MarketEventType.CreditCrunch, 120);
+        Assert.Equal(config.LoanInterestRatePercent + 4 + 4, engine.GetEffectiveLoanRatePercent(p1));
+        Assert.Equal((int)Math.Round(engine.State.Tiles[1].Price * 0.35), engine.GetShareBuyPrice(1));
+    }
+
+    [Fact]
+    public void Tier5SpecialBuildings_AndPropertyShares_WorkCorrectly()
+    {
+        var config = new GameConfig { RequireFirstLapToBuy = false, EnableTier5SpecialBuildings = true, EnablePropertyShares = true };
+        var engine = MonopolyEngine.StartNewGame(BoardAndScalingTests.MakePlayers(3), config, seed: 8);
+        var p1 = engine.State.Players[0];
+        var p2 = engine.State.Players[1];
+        var p3 = engine.State.Players[2];
+        p1.Money = 50_000; p2.Money = 50_000; p3.Money = 50_000;
+
+        // Give p1 full brown group (1 & 3) at 4 houses
+        engine.State.Properties[1].OwnerId = p1.Id;
+        engine.State.Properties[3].OwnerId = p1.Id;
+        engine.State.Properties[1].Houses = 4;
+        engine.State.Properties[3].Houses = 4;
+
+        // Upgrade 1 -> Park (+25% aura to 3), 3 -> Headquarters (blocks shares + -2% loan rate)
+        Assert.True(engine.BuildHouse(p1.Id, 1, Tier5BuildingType.Park));
+        Assert.True(engine.BuildHouse(p1.Id, 3, Tier5BuildingType.Headquarters));
+
+        var expectedTile3Rent = (int)Math.Round(Math.Round(engine.State.Tiles[3].Rents[5] * 0.85) * 1.25);
+        Assert.Equal(expectedTile3Rent, engine.CalculateRent(3, 6));
+        Assert.Equal(config.LoanInterestRatePercent - 2, engine.GetEffectiveLoanRatePercent(p1));
+
+        // HQ blocks share purchase in brown group
+        Assert.False(engine.CanBuyPropertyShare(p2.Id, 1, out _));
+
+        // Give p1 tile 6 (lightblue) -> p2 buys 25% share, p3 pays rent split 75/25, p1 buys back
+        engine.State.Properties[6].OwnerId = p1.Id;
+        var sharePrice = engine.GetShareBuyPrice(6);
+        Assert.True(engine.BuyPropertyShare(p2.Id, 6));
+        Assert.Equal(p2.Id, engine.State.Properties[6].ShareholderPlayerId);
+
+        var p2Before = p2.Money;
+        engine.State.CurrentPlayerIndex = 2;
+        p3.Position = 4;
+        engine.RollBothDice(1, 1); // lands on tile 6
+        Assert.True(p2.Money > p2Before); // received 25% dividend
+
+        Assert.True(engine.BuybackPropertyShare(p1.Id, 6));
+        Assert.Null(engine.State.Properties[6].ShareholderPlayerId);
+    }
+
+    [Fact]
+    public void BotAi_Difficulty_HandlesBanking_Tier5_Shares_AndMonopolyTradeDefense()
+    {
+        var players = BoardAndScalingTests.MakePlayers(2, allBots: true);
+        players[0].BotDifficulty = BotDifficulty.Hard;
+        players[1].BotDifficulty = BotDifficulty.Medium;
+
+        var engine = MonopolyEngine.StartNewGame(players, new GameConfig { RequireFirstLapToBuy = false, EnableBanking = true, EnableTier5SpecialBuildings = true, EnablePropertyShares = true }, seed: 6);
+        var botHard = engine.State.Players[0];
+        var botMed = engine.State.Players[1];
+
+        // Bot Hard uses bank savings & loan to raise cash before liquidating houses
+        botHard.LapsCompleted = 1;
+        botHard.BankDeposit = 1_000;
+        botHard.Money = -5_500;
+        engine.State.Phase = TurnPhase.ResolvingDebt;
+        BotAiPlayer.PerformStep(engine);
+        Assert.Equal(500, botHard.BankDeposit);
+        Assert.False(botHard.IsBankrupt);
+
+        // Hard bot rejects cheap trade handing opponent a brown monopoly (1 & 3)
+        botHard.Money = 1_000;
+        engine.State.Properties[1].OwnerId = botMed.Id;
+        engine.State.Properties[3].OwnerId = botHard.Id;
+        var offer = new TradeOffer { FromPlayerId = botMed.Id, ToPlayerId = botHard.Id, PropertiesRequested = [3], CashOffered = 650 };
+        Assert.True(engine.ProposeTrade(offer));
+        BotAiPlayer.PerformStep(engine);
+        Assert.Null(engine.State.PendingTrade);
+        Assert.Equal(botHard.Id, engine.State.Properties[3].OwnerId);
     }
 }

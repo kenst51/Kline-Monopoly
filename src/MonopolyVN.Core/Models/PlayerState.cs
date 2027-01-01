@@ -1,5 +1,12 @@
 namespace MonopolyVN.Core.Models;
 
+public enum BotDifficulty
+{
+    Easy,
+    Medium,
+    Hard
+}
+
 public sealed class PlayerSetup
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
@@ -7,6 +14,7 @@ public sealed class PlayerSetup
     public string SkinId { get; set; } = "tycoon";
     public string ColorHex { get; set; } = "#F5A623";
     public bool IsBot { get; set; }
+    public BotDifficulty BotDifficulty { get; set; } = BotDifficulty.Medium;
     public bool IsHost { get; set; }
 }
 
@@ -27,11 +35,13 @@ public sealed class PlayerState
     public string SkinId { get; set; } = "tycoon";
     public string ColorHex { get; set; } = "#F5A623";
     public bool IsBot { get; set; }
+    public BotDifficulty BotDifficulty { get; set; } = BotDifficulty.Medium;
     public bool IsDisconnected { get; set; }
     public int Money { get; set; }
     public int BankDeposit { get; set; }
     public int TotalDepositInterestEarned { get; set; }
     public int BankLoan { get; set; }
+    public int LoanLapsHeld { get; set; }
     public int Position { get; set; }
     public int LapsCompleted { get; set; }
     public bool InJail { get; set; }

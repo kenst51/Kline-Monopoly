@@ -105,6 +105,23 @@ export class CameraRig {
         }
     }
 
+    focusWorldPoint(x, y, z, pullClose = true) {
+        if (this.preset === 'fpv') return;
+        const yaw = this.rotationQuarter * (Math.PI / 2);
+        const s = this.boardSpan;
+        this._goalTarget.set(x, y ?? 0.8, z);
+        if (pullClose) {
+            const dist = Math.max(14, s * 0.44);
+            const angle = yaw + Math.PI * 0.18;
+            this._goalPos.set(
+                x + Math.sin(angle) * dist,
+                Math.max(10.5, s * 0.34),
+                z + Math.cos(angle) * dist
+            );
+        }
+        this._transitioning = true;
+    }
+
     setFpvPose(x, z, faceYaw = 0) {
         this._fpvPos.set(x, 2.8, z);
         this._fpvYaw = faceYaw;
@@ -147,6 +164,22 @@ export class CameraRig {
         this._transitioning = true;
     }
 
+    zoomBy(factor = 1.0) {
+        if (this.preset === 'fpv') return;
+        const offset = this.camera.position.clone().sub(this.controls.target);
+        const currentDist = offset.length();
+        const nextDist = Math.max(
+            this.controls.minDistance,
+            Math.min(this.controls.maxDistance, currentDist * factor)
+        );
+        if (currentDist > 0.001) {
+            offset.setLength(nextDist);
+            this.camera.position.copy(this.controls.target).add(offset);
+            this._transitioning = false;
+            this.controls.update();
+        }
+    }
+
     setPreset(preset, instant = false) {
         const allowed = new Set(['iso', 'top', 'tilt', 'follow', 'fpv']);
         this.preset = allowed.has(preset) ? preset : 'iso';
@@ -179,23 +212,28 @@ export class CameraRig {
         // Pull camera back automatically on portrait mobile screens so the entire board fits cleanly
         const portraitBoost = aspect < 1 ? Math.min(1.78, 1.04 / Math.max(0.52, aspect)) : 1.0;
 
+        // Shift target gently toward bottom-of-screen so the board clears the bottom Action Dock
+        const hudShift = aspect >= 1 ? (preset === 'top' ? s * 0.055 : s * 0.04) : 0;
+        const shiftX = Math.sin(yaw) * hudShift;
+        const shiftZ = Math.cos(yaw) * hudShift;
+
         if (preset === 'top') {
-            const dist = s * 1.38 * portraitBoost;
-            this._goalTarget.set(0, 0, 0);
-            this._goalPos.set(Math.sin(yaw) * 0.25, dist, Math.cos(yaw) * (s * 0.16));
+            const dist = s * 1.22 * portraitBoost;
+            this._goalTarget.set(shiftX, 0, shiftZ);
+            this._goalPos.set(shiftX + Math.sin(yaw) * 0.25, dist, shiftZ + Math.cos(yaw) * (s * 0.14));
             return;
         }
 
         if (preset === 'tilt') {
-            const dist = s * 1.08 * portraitBoost;
+            const dist = s * 1.02 * portraitBoost;
             const angle = yaw + Math.PI * 0.08;
             this._goalTarget.set(0, 0.8, 0);
-            this._goalPos.set(Math.sin(angle) * dist, s * 0.44 * portraitBoost, Math.cos(angle) * dist);
+            this._goalPos.set(Math.sin(angle) * dist, s * 0.42 * portraitBoost, Math.cos(angle) * dist);
             return;
         }
 
         if (preset === 'follow') {
-            const dist = Math.max(15, s * 0.48) * Math.min(1.35, portraitBoost);
+            const dist = Math.max(15, s * 0.46) * Math.min(1.35, portraitBoost);
             const angle = yaw + Math.PI * 0.2;
             this._goalTarget.copy(this._followTarget);
             this._goalPos.set(
@@ -206,11 +244,11 @@ export class CameraRig {
             return;
         }
 
-        // Default: 'iso' Stylized Saigon Diorama framing
-        const dist = s * 1.18 * portraitBoost;
+        // Default: 'iso' Stylized Saigon Diorama framing (closer, bolder, HUD-safe)
+        const dist = s * 0.98 * portraitBoost;
         const angle = yaw + Math.PI * 0.22;
-        this._goalTarget.set(0, 0.5, 0);
-        this._goalPos.set(Math.sin(angle) * dist, s * 0.78 * portraitBoost, Math.cos(angle) * dist);
+        this._goalTarget.set(shiftX, 0.5, shiftZ);
+        this._goalPos.set(shiftX + Math.sin(angle) * dist, s * 0.68 * portraitBoost, shiftZ + Math.cos(angle) * dist);
     }
 
     update(dt) {

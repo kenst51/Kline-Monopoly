@@ -30,6 +30,20 @@
                 <button type="button" class="btn btn-icon btn-sm" @onclick="OnClose"><UiIcon Name="close" /></button>
             </div>
 
+            <div class="stat-badges" style="margin-top:0;margin-bottom:12px;">
+                <div class="stat-badge">
+                    <span>Tiền mặt</span>
+                    <strong>@Player.Money.ToString("N0")K</strong>
+                </div>
+                <div class="stat-badge">
+                    <span>Sở hữu</span>
+                    <strong>@owned.Count đất · @Player.GetOutOfJailCards.Count thẻ</strong>
+                </div>
+                <div class="stat-badge">
+                    <span>Tổng tài sản</span>
+                    <strong>@Session.Engine!.CalculateNetWorth(Player.Id).ToString("N0")K</strong>
+                </div>
+            </div>
             @if (owned.Count == 0)
             {
                 <div style="text-align:center;padding:24px;color:var(--text-muted);font-size:0.88rem;">
@@ -38,7 +52,7 @@
             }
             else
             {
-                <div style="max-height:56vh;overflow-y:auto;">
+                <div style="max-height:52vh;overflow-y:auto;">
                     <table class="rent-table">
                         <thead>
                             <tr>
@@ -57,7 +71,7 @@
                                     <td>
                                         <span style="display:inline-flex;align-items:center;gap:7px;">
                                             <span style="width:10px;height:10px;border-radius:3px;background:@(group?.ColorHex ?? (item.Tile.Type == TileType.Transport ? "#38bdf8" : "#eab308"));flex-shrink:0;"></span>
-                                            <span><strong>@item.Tile.Name</strong> <small style="color:var(--text-muted);">(@item.Tile.District)</small></span>
+                                            <span><strong>@item.Tile.Name</strong> <small style="color:var(--text-muted);">(@item.Tile.SceneryLabel · @item.Tile.District)</small></span>
                                         </span>
                                     </td>
                                     <td>
@@ -89,9 +103,16 @@
                                             {
                                                 @if (Session.Engine.CanBuildHouse(Player.Id, item.Tile.Index))
                                                 {
-                                                    <button type="button" class="btn btn-sm btn-primary" @onclick="() => Build(item.Tile.Index)">
-                                                        @(item.Prop.Houses == 4 ? "KS" : "+Nhà")
-                                                    </button>
+                                                    if (item.Prop.Houses == 4 && Session.State!.Config.EnableTier5SpecialBuildings)
+                                                    {
+                                                        <button type="button" class="btn btn-sm btn-primary" @onclick="() => OnInspectTile.InvokeAsync(item.Tile.Index)">Chọn Cấp 5</button>
+                                                    }
+                                                    else
+                                                    {
+                                                        <button type="button" class="btn btn-sm btn-primary" @onclick="() => Build(item.Tile.Index)">
+                                                            @(item.Prop.Houses == 4 ? "KS" : "+Nhà")
+                                                        </button>
+                                                    }
                                                 }
                                                 @if (Session.Engine.CanSellHouse(Player.Id, item.Tile.Index))
                                                 {

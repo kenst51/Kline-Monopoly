@@ -1,187 +1,231 @@
-<svg viewBox="0 0 80 42" style="width:100%;height:100%;display:block;" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+@* Crisp 320x110 Saigon illustrated banner for Title Deed & Portfolio cards *@
+<svg viewBox="0 0 320 110" style="width:100%;height:100%;display:block;" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+        <linearGradient id="skyDay" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#38bdf8" />
+            <stop offset="68%" stop-color="#bae6fd" />
+            <stop offset="100%" stop-color="#fef3c7" />
+        </linearGradient>
+        <linearGradient id="skyNight" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#0f172a" />
+            <stop offset="60%" stop-color="#1e293b" />
+            <stop offset="100%" stop-color="#3b1d5e" />
+        </linearGradient>
+        <linearGradient id="skyWarm" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#f97316" />
+            <stop offset="55%" stop-color="#fdba74" />
+            <stop offset="100%" stop-color="#fef08a" />
+        </linearGradient>
+        <linearGradient id="skyPark" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#0ea5e9" />
+            <stop offset="70%" stop-color="#a7f3d0" />
+            <stop offset="100%" stop-color="#bbf7d0" />
+        </linearGradient>
+        <linearGradient id="waterGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#0ea5e9" />
+            <stop offset="100%" stop-color="#0369a1" />
+        </linearGradient>
+    </defs>
+
+    @* Sky backdrop tuned by property category *@
+    @{
+        var skyId = Tile.Scenery switch
+        {
+            SceneryType.Nightlife => "url(#skyNight)",
+            SceneryType.Market or SceneryType.Heritage => "url(#skyWarm)",
+            SceneryType.Park or SceneryType.Suburb => "url(#skyPark)",
+            _ => "url(#skyDay)"
+        };
+    }
+    <rect width="320" height="110" fill="@skyId" />
+
+    @* Soft sun/moon & clouds *@
+    @if (Tile.Scenery == SceneryType.Nightlife)
+    {
+        <circle cx="268" cy="24" r="10" fill="#fef08a" opacity="0.92" />
+        <circle cx="52" cy="18" r="1.4" fill="#fff" opacity="0.8" />
+        <circle cx="96" cy="26" r="1.2" fill="#fff" opacity="0.7" />
+        <circle cx="192" cy="15" r="1.5" fill="#fff" opacity="0.85" />
+    }
+    else
+    {
+        <circle cx="272" cy="26" r="14" fill="#fef08a" opacity="0.85" />
+        <g fill="#ffffff" opacity="0.72">
+            <ellipse cx="64" cy="24" rx="22" ry="8" />
+            <ellipse cx="80" cy="22" rx="14" ry="7" />
+            <ellipse cx="212" cy="28" rx="18" ry="6" />
+        </g>
+    }
+
+    @* Distant skyline silhouette for depth *@
+    <g fill="#0f172a" opacity="0.12">
+        <rect x="14" y="48" width="22" height="44" />
+        <rect x="40" y="38" width="18" height="54" />
+        <rect x="64" y="54" width="28" height="38" />
+        <rect x="228" y="42" width="24" height="50" />
+        <rect x="256" y="52" width="20" height="40" />
+        <rect x="282" y="36" width="26" height="56" />
+    </g>
+
+    @* Ground / river band matched to category *@
+    @if (Tile.Scenery == SceneryType.River)
+    {
+        <rect x="0" y="74" width="320" height="36" fill="url(#waterGrad)" />
+        <path d="M0 82 Q40 77 80 82 T160 82 T240 82 T320 82" stroke="#bae6fd" stroke-width="2" fill="none" opacity="0.75" />
+        <path d="M10 94 Q55 89 100 94 T190 94 T280 94" stroke="#e0f2fe" stroke-width="1.5" fill="none" opacity="0.55" />
+    }
+    else if (Tile.Scenery is SceneryType.Park or SceneryType.Suburb)
+    {
+        <rect x="0" y="74" width="320" height="36" fill="#22c55e" />
+        <ellipse cx="160" cy="80" rx="165" ry="16" fill="#16a34a" opacity="0.55" />
+    }
+    else if (Tile.Scenery == SceneryType.Nightlife)
+    {
+        <rect x="0" y="76" width="320" height="34" fill="#1e293b" />
+        <rect x="0" y="76" width="320" height="3" fill="#ec4899" opacity="0.75" />
+    }
+    else
+    {
+        <rect x="0" y="76" width="320" height="34" fill="#475569" />
+        <rect x="0" y="76" width="320" height="4" fill="#cbd5e1" opacity="0.55" />
+    }
+
+    @* Main Subject *@
     @if (Tile.Type == TileType.Property)
     {
-        @* Background scenery matched to district/landmark *@
-        @switch (Tile.Scenery)
-        {
-            case SceneryType.River:
-                <rect x="0" y="0" width="80" height="42" fill="#0f2b3a" opacity="0.55" />
-                <path d="M0 29 Q20 25 40 29 T80 29 V42 H0Z" fill="#0284c7" opacity="0.55" />
-                <path d="M4 34 Q22 31 40 34 T76 34" stroke="#7dd3fc" stroke-width="1" fill="none" opacity="0.6" />
-                break;
-            case SceneryType.Park:
-                <rect x="0" y="0" width="80" height="42" fill="#0f2e1f" opacity="0.5" />
-                <ellipse cx="40" cy="36" rx="44" ry="12" fill="#166534" opacity="0.65" />
-                break;
-            case SceneryType.Market:
-                <rect x="0" y="0" width="80" height="42" fill="#2b2116" opacity="0.45" />
-                <rect x="0" y="30" width="80" height="12" fill="#44403c" opacity="0.6" />
-                break;
-            default:
-                <rect x="0" y="0" width="80" height="42" fill="#182030" opacity="0.4" />
-                <rect x="0" y="31" width="80" height="11" fill="#2b3446" opacity="0.6" />
-                break;
-        }
-
         @if (Houses == 0)
         {
-            @* 0 houses: empty land plot / surveyed lot *@
-            <polygon points="10,33 22,22 58,22 70,33" fill="#8b6b46" opacity="0.55" stroke="#c89d68" stroke-width="1" stroke-dasharray="3 2" />
-            <circle cx="17" cy="24" r="4" fill="#22c55e" opacity="0.7" />
-            <rect x="16.2" y="27" width="1.6" height="4" fill="#78350f" />
-            <circle cx="63" cy="25" r="3.5" fill="#16a34a" opacity="0.7" />
+            <ellipse cx="160" cy="88" rx="84" ry="12" fill="#0f172a" opacity="0.16" />
+            <polygon points="88,88 118,66 202,66 232,88" fill="#d6b48c" stroke="#92400e" stroke-width="2" stroke-dasharray="6 4" />
+            @* Side tropical trees *@
+            <rect x="58" y="64" width="6" height="22" fill="#78350f" />
+            <circle cx="61" cy="56" r="14" fill="#16a34a" />
+            <circle cx="71" cy="60" r="10" fill="#22c55e" />
+            <rect x="256" y="66" width="6" height="20" fill="#78350f" />
+            <circle cx="259" cy="58" r="13" fill="#15803d" />
+            <circle cx="249" cy="62" r="9" fill="#4ade80" />
             @if (!string.IsNullOrEmpty(OwnerColor))
             {
-                @* Owner plot marker flag *@
-                <line x1="40" y1="30" x2="40" y2="12" stroke="#f8fafc" stroke-width="1.5" />
-                <polygon points="40,12 54,16 40,20" fill="@OwnerColor" />
-            }
-            else
-            {
-                <line x1="28" y1="28" x2="52" y2="28" stroke="#e2c295" stroke-width="0.9" opacity="0.65" />
+                <line x1="160" y1="84" x2="160" y2="34" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" />
+                <polygon points="160,34 198,44 160,54" fill="@OwnerColor" stroke="#0f172a" stroke-width="1.2" />
             }
         }
         else if (Houses >= 1 && Houses <= 4)
         {
-            @* 1..4 houses rising directly on the plot *@
-            <ellipse cx="40" cy="34" rx="33" ry="6" fill="#166534" opacity="0.55" />
-            var startX = 40 - (Houses * 15) / 2.0 + 2;
+            var startX = 160 - (Houses * 46) / 2.0 + 6;
             for (var h = 0; h < Houses; h++)
             {
-                var x = startX + h * 15;
-                <rect x="@(x)" y="20" width="11" height="12" rx="1" fill="#ecfdf5" stroke="#15803d" stroke-width="0.8" />
-                <polygon points="@(x - 1.5),21 @(x + 5.5),13 @(x + 12.5),21" fill="#22c55e" />
-                <rect x="@(x + 4)" y="26" width="3" height="6" fill="#0f766e" />
+                var x = startX + h * 46;
+                var roofCol = Tile.Scenery switch
+                {
+                    SceneryType.Market => "#ef4444",
+                    SceneryType.Heritage or SceneryType.River => "#c2410c",
+                    SceneryType.Nightlife => "#ec4899",
+                    SceneryType.Tower => "#eab308",
+                    SceneryType.Suburb => "#334155",
+                    _ => "#16a34a"
+                };
+                var wallCol = Tile.Scenery switch
+                {
+                    SceneryType.Heritage => "#fde68a",
+                    SceneryType.Nightlife => "#334155",
+                    SceneryType.Tower => "#0ea5e9",
+                    SceneryType.Market => "#fef08a",
+                    _ => "#fffdf7"
+                };
+                <rect x="@x" y="54" width="34" height="34" rx="2" fill="@wallCol" stroke="#0f172a" stroke-width="1.2" />
+                <polygon points="@(x - 4),55 @(x + 17),36 @(x + 38),55" fill="@roofCol" stroke="#0f172a" stroke-width="1.2" />
+                <rect x="@(x + 8)" y="63" width="8" height="8" rx="1" fill="#fef08a" stroke="#b45309" stroke-width="0.8" />
+                <rect x="@(x + 19)" y="63" width="8" height="8" rx="1" fill="#fef08a" stroke="#b45309" stroke-width="0.8" />
+                <rect x="@(x + 13)" y="75" width="8" height="13" rx="1" fill="#78350f" />
             }
         }
         else
         {
-            @* Hotel / Iconic Landmark silhouette *@
+            @* Tier-5 Iconic Landmark / Grand Building *@
             @if (Tile.LandmarkKey == "landmark_81")
             {
-                <rect x="29" y="14" width="6" height="22" fill="#38bdf8" />
-                <rect x="35" y="6" width="10" height="30" fill="#0ea5e9" />
-                <rect x="45" y="17" width="6" height="19" fill="#38bdf8" />
-                <line x1="40" y1="1" x2="40" y2="6" stroke="#f5a623" stroke-width="1.6" />
-                <circle cx="40" cy="1.5" r="1.4" fill="#ffb800" />
+                <rect x="132" y="42" width="16" height="50" fill="#38bdf8" stroke="#0369a1" stroke-width="1.2" />
+                <rect x="148" y="18" width="24" height="74" fill="#0ea5e9" stroke="#0369a1" stroke-width="1.2" />
+                <rect x="172" y="48" width="16" height="44" fill="#38bdf8" stroke="#0369a1" stroke-width="1.2" />
+                <line x1="160" y1="4" x2="160" y2="18" stroke="#f59e0b" stroke-width="3.2" />
+                <circle cx="160" cy="4" r="3" fill="#fde047" />
             }
             else if (Tile.LandmarkKey == "bitexco")
             {
-                <path d="M32 36 L34 10 Q40 4 46 10 L48 36 Z" fill="#60a5fa" />
-                <ellipse cx="48" cy="18" rx="9" ry="2.2" fill="#f5a623" />
+                <path d="M138 92 L144 24 Q160 10 176 24 L182 92 Z" fill="#2563eb" stroke="#1e3a8a" stroke-width="1.5" />
+                <ellipse cx="184" cy="44" rx="22" ry="5.5" fill="#f59e0b" stroke="#92400e" stroke-width="1.2" />
+                <rect x="148" y="34" width="24" height="4" fill="#bae6fd" opacity="0.7" />
+                <rect x="146" y="54" width="28" height="4" fill="#bae6fd" opacity="0.7" />
             }
             else if (Tile.LandmarkKey == "ben_thanh" || Tile.LandmarkKey == "binh_tay")
             {
-                <rect x="14" y="23" width="52" height="13" fill="#facc15" opacity="0.9" />
-                <rect x="33" y="11" width="14" height="25" fill="#eab308" />
-                <polygon points="30,12 40,5 50,12" fill="#b45309" />
-                <circle cx="40" cy="18" r="3.2" fill="#fff" />
+                <rect x="92" y="58" width="136" height="32" fill="#facc15" stroke="#a16207" stroke-width="1.4" />
+                <rect x="140" y="30" width="40" height="60" fill="#eab308" stroke="#a16207" stroke-width="1.4" />
+                <polygon points="134,32 160,14 186,32" fill="#c2410c" stroke="#7c2d12" stroke-width="1.2" />
+                <circle cx="160" cy="46" r="8" fill="#ffffff" stroke="#7c2d12" stroke-width="1.6" />
+                <line x1="160" y1="46" x2="160" y2="41" stroke="#0f172a" stroke-width="1.5" />
+                <line x1="160" y1="46" x2="164" y2="48" stroke="#0f172a" stroke-width="1.5" />
             }
             else if (Tile.LandmarkKey == "nha_tho_duc_ba")
             {
-                <rect x="23" y="18" width="34" height="18" fill="#ea580c" />
-                <rect x="24" y="10" width="9" height="26" fill="#c2410c" />
-                <rect x="47" y="10" width="9" height="26" fill="#c2410c" />
-                <polygon points="24,10 28.5,3 33,10" fill="#7c2d12" />
-                <polygon points="47,10 51.5,3 56,10" fill="#7c2d12" />
+                <rect x="122" y="48" width="76" height="42" fill="#ea580c" stroke="#7c2d12" stroke-width="1.4" />
+                <rect x="122" y="30" width="20" height="60" fill="#c2410c" stroke="#7c2d12" stroke-width="1.4" />
+                <rect x="178" y="30" width="20" height="60" fill="#c2410c" stroke="#7c2d12" stroke-width="1.4" />
+                <polygon points="122,30 132,10 142,30" fill="#475569" />
+                <polygon points="178,30 188,10 198,30" fill="#475569" />
+                <circle cx="160" cy="60" r="8" fill="#fde047" stroke="#7c2d12" stroke-width="1.4" />
             }
             else if (Tile.LandmarkKey == "dinh_doc_lap")
             {
-                <rect x="14" y="18" width="52" height="18" fill="#f8fafc" />
-                <rect x="18" y="22" width="44" height="5" fill="#0f172a" opacity="0.6" />
-                <rect x="30" y="13" width="20" height="5" fill="#e2e8f0" />
+                <rect x="88" y="44" width="144" height="46" rx="2" fill="#f8fafc" stroke="#64748b" stroke-width="1.5" />
+                <rect x="100" y="52" width="120" height="14" fill="#334155" />
+                <rect x="136" y="30" width="48" height="14" fill="#e2e8f0" stroke="#64748b" stroke-width="1.2" />
             }
             else
             {
-                @* Standard Luxury Hotel tower *@
-                <rect x="23" y="11" width="34" height="25" rx="2" fill="#ef4444" stroke="#f5a623" stroke-width="1.2" />
-                <rect x="28" y="16" width="5" height="4" fill="#fef08a" />
-                <rect x="37.5" y="16" width="5" height="4" fill="#fef08a" />
-                <rect x="47" y="16" width="5" height="4" fill="#fef08a" />
-                <rect x="28" y="23" width="5" height="4" fill="#fef08a" />
-                <rect x="37.5" y="23" width="5" height="4" fill="#fef08a" />
-                <rect x="47" y="23" width="5" height="4" fill="#fef08a" />
-                <rect x="35" y="29" width="10" height="7" fill="#7f1d1d" />
-                <polygon points="20,12 40,5 60,12" fill="#f5a623" />
+                @* Category Grand Building / 5-Star Hotel *@
+                <rect x="116" y="36" width="88" height="54" rx="4" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.5" />
+                <path d="M132 36 A28 24 0 0 1 188 36 Z" fill="#f59e0b" stroke="#b45309" stroke-width="1.5" />
+                @for (var row = 0; row < 2; row++)
+                {
+                    @for (var col = 0; col < 3; col++)
+                    {
+                        <rect x="@(128 + col * 24)" y="@(46 + row * 18)" width="14" height="10" rx="1.5" fill="#fef08a" />
+                    }
+                }
             }
         }
     }
     else if (Tile.Type == TileType.Transport)
     {
-        <rect x="0" y="0" width="80" height="42" fill="#172033" opacity="0.55" />
-        @if (Tile.LandmarkKey == "tsn_airport")
-        {
-            <path d="M16 25 L40 16 L64 22 L42 26 Z" fill="#e2e8f0" />
-            <path d="M36 10 L41 20 L35 28 L31 28 L34 20 L32 10 Z" fill="#f5a623" />
-        }
-        else if (Tile.LandmarkKey == "metro_benthanh")
-        {
-            <rect x="12" y="14" width="56" height="15" rx="5" fill="#38bdf8" />
-            <rect x="18" y="18" width="12" height="6" rx="1" fill="#0f172a" />
-            <rect x="34" y="18" width="12" height="6" rx="1" fill="#0f172a" />
-            <rect x="50" y="18" width="12" height="6" rx="1" fill="#0f172a" />
-            <line x1="8" y1="33" x2="72" y2="33" stroke="#94a3b8" stroke-width="2" />
-        }
-        else
-        {
-            <rect x="14" y="14" width="52" height="17" rx="3" fill="#f5a623" />
-            <rect x="19" y="18" width="42" height="6" rx="1" fill="#0f172a" />
-            <circle cx="24" cy="33" r="3.5" fill="#111827" stroke="#94a3b8" stroke-width="1" />
-            <circle cx="56" cy="33" r="3.5" fill="#111827" stroke="#94a3b8" stroke-width="1" />
-        }
+        <rect x="92" y="48" width="136" height="40" rx="8" fill="#0284c7" stroke="#0c4a6e" stroke-width="1.6" />
+        <rect x="106" y="56" width="28" height="16" rx="3" fill="#e0f2fe" />
+        <rect x="144" y="56" width="28" height="16" rx="3" fill="#e0f2fe" />
+        <rect x="182" y="56" width="28" height="16" rx="3" fill="#e0f2fe" />
+        <circle cx="118" cy="88" r="9" fill="#0f172a" />
+        <circle cx="202" cy="88" r="9" fill="#0f172a" />
     }
     else if (Tile.Type == TileType.Utility)
     {
-        <rect x="0" y="0" width="80" height="42" fill="#141e2e" opacity="0.55" />
-        @if (Tile.LandmarkKey == "evn")
+        @if (Tile.LandmarkKey == "sawaco")
         {
-            <polygon points="43,5 28,23 39,23 36,37 52,19 41,19" fill="#facc15" />
+            <line x1="142" y1="88" x2="148" y2="54" stroke="#334155" stroke-width="4" />
+            <line x1="178" y1="88" x2="172" y2="54" stroke="#334155" stroke-width="4" />
+            <rect x="134" y="28" width="52" height="30" rx="6" fill="#0ea5e9" stroke="#0369a1" stroke-width="1.6" />
+            <polygon points="130,28 160,12 190,28" fill="#f8fafc" stroke="#0369a1" stroke-width="1.2" />
         }
         else
         {
-            <path d="M40 6 C40 6 24 22 24 29 A16 14 0 0 0 56 29 C56 22 40 6 40 6 Z" fill="#38bdf8" />
+            <polygon points="160,14 140,88 180,88" fill="none" stroke="#334155" stroke-width="4" />
+            <line x1="128" y1="36" x2="192" y2="36" stroke="#334155" stroke-width="4" />
+            <circle cx="160" cy="14" r="5" fill="#f97316" />
         }
-    }
-    else if (Tile.Type == TileType.Chance)
-    {
-        <rect x="0" y="0" width="80" height="42" fill="#2c1d09" opacity="0.5" />
-        <path d="M33 14 C33 9 47 9 47 15 C47 19 40 20 40 25" fill="none" stroke="#f5a623" stroke-width="3.6" stroke-linecap="round" />
-        <circle cx="40" cy="31" r="2.5" fill="#f5a623" />
-    }
-    else if (Tile.Type == TileType.CommunityChest)
-    {
-        <rect x="0" y="0" width="80" height="42" fill="#0d2930" opacity="0.55" />
-        <rect x="24" y="13" width="32" height="20" rx="3" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="1.2" />
-        <line x1="24" y1="21" x2="56" y2="21" stroke="#e0f2fe" stroke-width="1.2" />
-        <rect x="37" y="18" width="6" height="6" rx="1" fill="#f5a623" />
-    }
-    else if (Tile.Type == TileType.Tax)
-    {
-        <rect x="0" y="0" width="80" height="42" fill="#2b1215" opacity="0.5" />
-        <polygon points="40,7 54,21 40,35 26,21" fill="none" stroke="#ef4444" stroke-width="2" />
-        <circle cx="40" cy="21" r="4" fill="#ef4444" />
-    }
-    else if (Tile.Type == TileType.Go)
-    {
-        <path d="M16 21 H60" stroke="#f5a623" stroke-width="3.5" stroke-linecap="round" />
-        <polyline points="50,12 62,21 50,30" fill="none" stroke="#f5a623" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
-    }
-    else if (Tile.Type == TileType.Jail || Tile.Type == TileType.GoToJail)
-    {
-        <rect x="20" y="9" width="40" height="24" rx="2" fill="none" stroke="@(Tile.Type == TileType.GoToJail ? "#ef4444" : "#94a3b8")" stroke-width="2" />
-        <line x1="30" y1="9" x2="30" y2="33" stroke="@(Tile.Type == TileType.GoToJail ? "#ef4444" : "#94a3b8")" stroke-width="1.8" />
-        <line x1="40" y1="9" x2="40" y2="33" stroke="@(Tile.Type == TileType.GoToJail ? "#ef4444" : "#94a3b8")" stroke-width="1.8" />
-        <line x1="50" y1="9" x2="50" y2="33" stroke="@(Tile.Type == TileType.GoToJail ? "#ef4444" : "#94a3b8")" stroke-width="1.8" />
-    }
-    else if (Tile.Type == TileType.FreeParking)
-    {
-        <rect x="22" y="10" width="36" height="22" rx="5" fill="#22c55e" opacity="0.9" />
-        <path d="M35 27 V15 H42 C45.5 15 47 16.8 47 19 C47 21.2 45.5 23 42 23 H35" fill="none" stroke="#052e16" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
     }
 </svg>
 
 @code {
-    [Parameter] public BoardTile Tile { get; set; } = new();
+    [Parameter, EditorRequired] public BoardTile Tile { get; set; } = default!;
     [Parameter] public int Houses { get; set; }
     [Parameter] public string? OwnerColor { get; set; }
 }

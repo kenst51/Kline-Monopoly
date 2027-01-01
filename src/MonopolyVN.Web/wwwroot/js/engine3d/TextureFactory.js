@@ -46,88 +46,355 @@ export class TextureFactory {
         return `${Number(price).toLocaleString('vi-VN')}K`;
     }
 
+    _contrastText(hex) {
+        const m = String(hex || '').replace('#', '');
+        if (m.length !== 6) return '#ffffff';
+        const r = parseInt(m.slice(0, 2), 16);
+        const g = parseInt(m.slice(2, 4), 16);
+        const b = parseInt(m.slice(4, 6), 16);
+        const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        return lum > 0.62 ? '#0f172a' : '#ffffff';
+    }
+
+    _shortName(name, maxLen = 10) {
+        const s = String(name || '').trim();
+        if (!s) return 'ĐÃ MUA';
+        if (s.length <= maxLen) return s;
+        return `${s.slice(0, maxLen - 1)}…`;
+    }
+
+    _drawOwnerFooter(ctx, tile, w, h, isDark) {
+        const ownerColor = tile.ownerColor || '';
+        const levels = Number(tile.houses || 0);
+        if (!ownerColor) return false;
+
+        // Owner color ribbon replacing the buy price pill
+        const padX = 24;
+        const boxH = 88;
+        const boxY = h - 114;
+        ctx.fillStyle = ownerColor;
+        ctx.beginPath();
+        ctx.roundRect(padX, boxY, w - padX * 2, boxH, 18);
+        ctx.fill();
+        ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.55)' : 'rgba(15,23,42,0.42)';
+        ctx.lineWidth = 5;
+        ctx.stroke();
+
+        const fg = this._contrastText(ownerColor);
+        ctx.fillStyle = fg;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        if (levels >= 5) {
+            ctx.font = '800 32px "Be Vietnam Pro", "Segoe UI", sans-serif';
+            ctx.fillText(`♛ ${this._shortName(tile.ownerName, 9)}`, w / 2, boxY + boxH * 0.52);
+        } else if (levels > 0) {
+            ctx.font = '800 28px "Be Vietnam Pro", "Segoe UI", sans-serif';
+            ctx.fillText(this._shortName(tile.ownerName, 11), w / 2, boxY + 28);
+            ctx.fillStyle = '#fde047';
+            ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+            ctx.lineWidth = 3;
+            const stars = '★'.repeat(Math.min(4, levels));
+            ctx.font = '900 30px "Segoe UI", sans-serif';
+            ctx.strokeText(stars, w / 2, boxY + 62);
+            ctx.fillText(stars, w / 2, boxY + 62);
+        } else {
+            ctx.font = '800 36px "Be Vietnam Pro", "Segoe UI", sans-serif';
+            ctx.fillText(this._shortName(tile.ownerName, 11), w / 2, boxY + boxH * 0.52);
+        }
+        return true;
+    }
+
+    _drawSpecialIcon(ctx, kind, cx, cy, r) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+
+        if (kind === 'bus') {
+            // Saigon Bus icon
+            ctx.fillStyle = '#0284c7';
+            ctx.beginPath();
+            ctx.roundRect(-r * 0.72, -r * 0.42, r * 1.44, r * 0.74, 14);
+            ctx.fill();
+            ctx.fillStyle = '#e0f2fe';
+            for (const wx of [-0.46, -0.06, 0.34]) {
+                ctx.fillRect(r * wx, -r * 0.28, r * 0.28, r * 0.28);
+            }
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(-r * 0.72, r * 0.14, r * 1.44, r * 0.1);
+            ctx.fillStyle = '#0f172a';
+            for (const lx of [-0.42, 0.42]) {
+                ctx.beginPath();
+                ctx.arc(r * lx, r * 0.34, r * 0.16, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        } else if (kind === 'plane') {
+            ctx.fillStyle = '#0369a1';
+            ctx.beginPath();
+            ctx.moveTo(0, -r * 0.78);
+            ctx.lineTo(r * 0.16, -r * 0.18);
+            ctx.lineTo(r * 0.78, r * 0.16);
+            ctx.lineTo(r * 0.78, r * 0.34);
+            ctx.lineTo(r * 0.14, r * 0.16);
+            ctx.lineTo(r * 0.1, r * 0.56);
+            ctx.lineTo(r * 0.32, r * 0.72);
+            ctx.lineTo(r * 0.32, r * 0.84);
+            ctx.lineTo(0, r * 0.7);
+            ctx.lineTo(-r * 0.32, r * 0.84);
+            ctx.lineTo(-r * 0.32, r * 0.72);
+            ctx.lineTo(-r * 0.1, r * 0.56);
+            ctx.lineTo(-r * 0.14, r * 0.16);
+            ctx.lineTo(-r * 0.78, r * 0.34);
+            ctx.lineTo(-r * 0.78, r * 0.16);
+            ctx.lineTo(-r * 0.16, -r * 0.18);
+            ctx.closePath();
+            ctx.fill();
+        } else if (kind === 'metro') {
+            ctx.fillStyle = '#0284c7';
+            ctx.beginPath();
+            ctx.roundRect(-r * 0.48, -r * 0.62, r * 0.96, r * 1.05, 18);
+            ctx.fill();
+            ctx.fillStyle = '#e0f2fe';
+            ctx.beginPath();
+            ctx.roundRect(-r * 0.34, -r * 0.44, r * 0.68, r * 0.42, 10);
+            ctx.fill();
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath();
+            ctx.arc(-r * 0.2, r * 0.2, r * 0.1, 0, Math.PI * 2);
+            ctx.arc(r * 0.2, r * 0.2, r * 0.1, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 8;
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.26, r * 0.44);
+            ctx.lineTo(-r * 0.5, r * 0.74);
+            ctx.moveTo(r * 0.26, r * 0.44);
+            ctx.lineTo(r * 0.5, r * 0.74);
+            ctx.stroke();
+        } else if (kind === 'electric') {
+            ctx.fillStyle = '#f59e0b';
+            ctx.strokeStyle = '#92400e';
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(r * 0.12, -r * 0.78);
+            ctx.lineTo(-r * 0.42, r * 0.08);
+            ctx.lineTo(r * 0.02, r * 0.08);
+            ctx.lineTo(-r * 0.16, r * 0.78);
+            ctx.lineTo(r * 0.46, -r * 0.14);
+            ctx.lineTo(r * 0.02, -r * 0.14);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+        } else if (kind === 'water') {
+            ctx.fillStyle = '#0ea5e9';
+            ctx.strokeStyle = '#0369a1';
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(0, -r * 0.76);
+            ctx.bezierCurveTo(r * 0.68, -r * 0.02, r * 0.62, r * 0.76, 0, r * 0.76);
+            ctx.bezierCurveTo(-r * 0.62, r * 0.76, -r * 0.68, -r * 0.02, 0, -r * 0.76);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(255,255,255,0.55)';
+            ctx.beginPath();
+            ctx.ellipse(-r * 0.18, r * 0.22, r * 0.12, r * 0.22, -0.35, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (kind === 'tax') {
+            ctx.fillStyle = '#dc2626';
+            ctx.beginPath();
+            ctx.roundRect(-r * 0.56, -r * 0.46, r * 1.12, r * 0.92, 12);
+            ctx.fill();
+            ctx.fillStyle = '#fef2f2';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = `900 ${Math.round(r * 0.85)}px "Baloo 2", sans-serif`;
+            ctx.fillText('₫', 0, r * 0.04);
+        }
+        ctx.restore();
+    }
+
+    _sceneryLabel(scenery) {
+        const map = {
+            River: 'VEN SÔNG',
+            Market: 'CHỢ',
+            Park: 'CÔNG VIÊN',
+            Nightlife: 'PHỐ ĐÊM',
+            Heritage: 'DI SẢN',
+            Suburb: 'BIỆT THỰ',
+            Tower: 'CAO ỐC',
+            City: 'ĐẠI LỘ'
+        };
+        return map[scenery] || '';
+    }
+
+    _drawSceneryWatermark(ctx, scenery, w, h, isDark) {
+        ctx.save();
+        ctx.globalAlpha = isDark ? 0.08 : 0.065;
+        ctx.strokeStyle = isDark ? '#93c5fd' : '#3d3428';
+        ctx.fillStyle = isDark ? '#93c5fd' : '#3d3428';
+        ctx.lineWidth = 6;
+        const cx = w / 2;
+        const cy = 326;
+        if (scenery === 'River') {
+            for (let row = -1; row <= 1; row++) {
+                ctx.beginPath();
+                ctx.moveTo(76, cy + row * 38);
+                ctx.bezierCurveTo(170, cy + row * 38 - 22, 342, cy + row * 38 + 22, w - 76, cy + row * 38);
+                ctx.stroke();
+            }
+        } else if (scenery === 'Park') {
+            ctx.beginPath();
+            ctx.arc(cx, cy - 18, 62, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillRect(cx - 10, cy + 28, 20, 56);
+        } else if (scenery === 'Tower') {
+            ctx.fillRect(cx - 72, cy - 30, 38, 120);
+            ctx.fillRect(cx - 22, cy - 88, 44, 178);
+            ctx.fillRect(cx + 34, cy - 52, 38, 142);
+        } else if (scenery === 'Market') {
+            ctx.beginPath();
+            ctx.moveTo(cx - 95, cy + 12);
+            ctx.lineTo(cx, cy - 68);
+            ctx.lineTo(cx + 95, cy + 12);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillRect(cx - 76, cy + 12, 152, 74);
+        } else if (scenery === 'Heritage') {
+            ctx.beginPath();
+            ctx.arc(cx, cy - 28, 56, Math.PI, 0);
+            ctx.fill();
+            ctx.fillRect(cx - 72, cy - 28, 144, 114);
+        } else if (scenery === 'Nightlife') {
+            ctx.beginPath();
+            ctx.arc(cx, cy - 12, 78, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx, cy - 12, 42, 0, Math.PI * 2);
+            ctx.stroke();
+        } else if (scenery === 'Suburb') {
+            ctx.fillRect(cx - 78, cy - 24, 156, 86);
+            ctx.fillRect(cx - 56, cy - 52, 112, 28);
+        } else if (scenery === 'City') {
+            ctx.strokeRect(cx - 92, cy - 68, 184, 150);
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - 68);
+            ctx.lineTo(cx, cy + 82);
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+
     getTileTexture(tile, theme = 'light') {
         const isDark = theme === 'dark';
-        const key = `tile:${tile.index}:${tile.type}:${tile.name}:${tile.price}:${tile.groupColor || ''}:${isDark ? 'd' : 'l'}`;
+        const ownerKey = tile.ownerColor || '';
+        const ownerNameKey = tile.ownerName || '';
+        const housesKey = tile.houses || 0;
+        const sceneryKey = tile.scenery || '';
+        const key = `tile:v4:${tile.index}:${tile.type}:${tile.name}:${tile.price}:${tile.groupColor || ''}:${sceneryKey}:${ownerKey}:${ownerNameKey}:${housesKey}:${isDark ? 'd' : 'l'}`;
         if (this._cache.has(key)) return this._cache.get(key);
 
         const isCorner = tile.type === 'Go' || tile.type === 'Jail' || tile.type === 'FreeParking' || tile.type === 'GoToJail';
-        const w = 384;
-        const h = isCorner ? 384 : 480;
+        const w = 512;
+        const h = isCorner ? 512 : 640;
         const canvas = document.createElement('canvas');
         canvas.width = w;
         canvas.height = h;
         const ctx = canvas.getContext('2d');
 
-        // Base paper/stone surface
+        // Base cardstock surface — warm ivory in daylight (prevents blown-out glare)
         const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
         if (isDark) {
-            bgGrad.addColorStop(0, '#1f2940');
-            bgGrad.addColorStop(1, '#161e31');
+            bgGrad.addColorStop(0, '#222d47');
+            bgGrad.addColorStop(1, '#151d30');
         } else {
-            bgGrad.addColorStop(0, '#fffdf7');
-            bgGrad.addColorStop(1, '#f3ebd8');
+            bgGrad.addColorStop(0, '#f4ecdc');
+            bgGrad.addColorStop(1, '#e5d8be');
         }
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, w, h);
 
-        // Subtle inner border
-        ctx.strokeStyle = isDark ? 'rgba(245, 166, 35, 0.25)' : 'rgba(120, 92, 54, 0.28)';
-        ctx.lineWidth = 8;
+        // Crisp double border for strong tile separation
+        ctx.strokeStyle = isDark ? 'rgba(245, 166, 35, 0.36)' : 'rgba(72, 52, 28, 0.45)';
+        ctx.lineWidth = 10;
         ctx.strokeRect(10, 10, w - 20, h - 20);
+        ctx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 252, 245, 0.65)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(20, 20, w - 40, h - 40);
 
-        const textColor = isDark ? '#f3f6fc' : '#1f2937';
-        const mutedColor = isDark ? '#a9b8d4' : '#5e5548';
+        const textColor = isDark ? '#f8fafc' : '#0f172a';
+        const mutedColor = isDark ? '#b8c7e0' : '#3d3428';
 
         if (isCorner) {
             this._drawCornerTile(ctx, tile, w, h, isDark, textColor);
         } else if (tile.type === 'Property') {
-            const barH = 104;
+            const barH = 128;
             ctx.fillStyle = tile.groupColor || '#8b5a2b';
-            ctx.fillRect(14, 14, w - 28, barH);
-            // Subtle highlight stripe on color bar
-            ctx.fillStyle = 'rgba(255,255,255,0.2)';
-            ctx.fillRect(14, 14, w - 28, 22);
-            ctx.strokeStyle = 'rgba(0,0,0,0.18)';
-            ctx.lineWidth = 4;
+            ctx.fillRect(16, 16, w - 32, barH);
+            // Raised bevel highlight on top of color bar
+            ctx.fillStyle = 'rgba(255,255,255,0.22)';
+            ctx.fillRect(16, 16, w - 32, 26);
+            ctx.strokeStyle = 'rgba(15,23,42,0.32)';
+            ctx.lineWidth = 6;
             ctx.beginPath();
-            ctx.moveTo(14, 14 + barH);
-            ctx.lineTo(w - 14, 14 + barH);
+            ctx.moveTo(16, 16 + barH);
+            ctx.lineTo(w - 16, 16 + barH);
             ctx.stroke();
+
+            // Category badge on the color strip
+            const sLabel = this._sceneryLabel(tile.scenery);
+            if (sLabel) {
+                ctx.fillStyle = this._contrastText(tile.groupColor || '#8b5a2b');
+                ctx.globalAlpha = 0.88;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.font = '800 24px "Be Vietnam Pro", "Segoe UI", sans-serif';
+                ctx.fillText(sLabel, w / 2, 118);
+                ctx.globalAlpha = 1.0;
+            }
+
+            // Subtle thematic background watermark
+            this._drawSceneryWatermark(ctx, tile.scenery, w, h, isDark);
 
             ctx.fillStyle = textColor;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.font = '700 40px "Be Vietnam Pro", "Segoe UI", sans-serif';
-            const lines = this._wrapText(ctx, tile.name, w - 52, 3);
-            const startY = 230 - (lines.length - 1) * 24;
-            lines.forEach((line, idx) => ctx.fillText(line, w / 2, startY + idx * 48));
+            ctx.font = '800 54px "Be Vietnam Pro", "Segoe UI", sans-serif';
+            const lines = this._wrapText(ctx, tile.name, w - 62, 3);
+            const startY = 300 - (lines.length - 1) * 32;
+            lines.forEach((line, idx) => ctx.fillText(line, w / 2, startY + idx * 62));
 
             if (tile.district) {
                 ctx.fillStyle = mutedColor;
-                ctx.font = '600 24px "Be Vietnam Pro", "Segoe UI", sans-serif';
-                ctx.fillText(tile.district, w / 2, 344);
+                ctx.font = '700 32px "Be Vietnam Pro", "Segoe UI", sans-serif';
+                ctx.fillText(tile.district, w / 2, 466);
             }
 
-            // Price pill at bottom
-            const priceLabel = this._formatPrice(tile.price);
-            if (priceLabel) {
-                ctx.fillStyle = isDark ? 'rgba(245, 166, 35, 0.18)' : 'rgba(217, 119, 6, 0.13)';
-                ctx.beginPath();
-                ctx.roundRect(w / 2 - 110, h - 98, 220, 62, 16);
-                ctx.fill();
-                ctx.fillStyle = isDark ? '#fbbf24' : '#b45309';
-                ctx.font = '800 36px "Baloo 2", "Segoe UI", sans-serif';
-                ctx.fillText(priceLabel, w / 2, h - 66);
+            // Owner ribbon + star tier replaces price pill when owned
+            if (!this._drawOwnerFooter(ctx, tile, w, h, isDark)) {
+                const priceLabel = this._formatPrice(tile.price);
+                if (priceLabel) {
+                    ctx.fillStyle = isDark ? 'rgba(245, 166, 35, 0.24)' : '#fff8eb';
+                    ctx.strokeStyle = isDark ? 'rgba(251, 191, 36, 0.55)' : 'rgba(180, 83, 9, 0.45)';
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.roundRect(w / 2 - 150, h - 122, 300, 82, 20);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.fillStyle = isDark ? '#fbbf24' : '#92400e';
+                    ctx.font = '800 50px "Baloo 2", "Segoe UI", sans-serif';
+                    ctx.fillText(priceLabel, w / 2, h - 80);
+                }
             }
         } else {
             // Non-property edge tiles (Transport, Utility, Chance, CommunityChest, Tax)
             const accentMap = {
-                Transport: '#0284c7',
-                Utility: '#d97706',
+                Transport: '#0369a1',
+                Utility: '#b45309',
                 Chance: '#ea580c',
-                CommunityChest: '#16a34a',
-                Tax: '#dc2626'
+                CommunityChest: '#15803d',
+                Tax: '#b91c1c'
             };
             const glyphMap = {
                 Transport: 'TRẠM',
@@ -136,41 +403,61 @@ export class TextureFactory {
                 CommunityChest: '★',
                 Tax: 'THUẾ'
             };
-            const accent = accentMap[tile.type] || '#64748b';
+            const accent = accentMap[tile.type] || '#475569';
 
             // Top badge ribbon
             ctx.fillStyle = accent;
-            ctx.fillRect(14, 14, w - 28, 74);
+            ctx.fillRect(16, 16, w - 32, 96);
+            ctx.fillStyle = 'rgba(255,255,255,0.18)';
+            ctx.fillRect(16, 16, w - 32, 22);
             ctx.fillStyle = '#ffffff';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.font = '800 30px "Be Vietnam Pro", "Segoe UI", sans-serif';
+            ctx.font = '800 40px "Be Vietnam Pro", "Segoe UI", sans-serif';
             const tag = glyphMap[tile.type] || tile.type;
             if (tile.type === 'Chance' || tile.type === 'CommunityChest') {
-                ctx.fillText(tile.type === 'Chance' ? 'CƠ HỘI' : 'KHÍ VẬN', w / 2, 52);
+                ctx.fillText(tile.type === 'Chance' ? 'CƠ HỘI' : 'KHÍ VẬN', w / 2, 66);
+                // Embossed rounded card medallion
                 ctx.fillStyle = accent;
                 ctx.beginPath();
-                ctx.arc(w / 2, 225, 84, 0, Math.PI * 2);
+                ctx.roundRect(w / 2 - 122, 198, 244, 290, 34);
                 ctx.fill();
+                ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.42)' : '#fffaf0';
+                ctx.lineWidth = 10;
+                ctx.stroke();
                 ctx.fillStyle = '#fffaf0';
-                ctx.font = '800 104px "Baloo 2", "Segoe UI", sans-serif';
-                ctx.fillText(tag, w / 2, 232);
+                ctx.font = '800 156px "Baloo 2", "Segoe UI", sans-serif';
+                ctx.fillText(tag, w / 2, 352);
             } else {
-                ctx.fillText(tag, w / 2, 52);
+                ctx.fillText(tag, w / 2, 66);
+                // Crisp vector illustration icon above name
+                const lk = (tile.landmarkKey || '').toLowerCase();
+                const lowerName = (tile.name || '').toLowerCase();
+                let iconKind = 'tax';
+                if (tile.type === 'Transport') {
+                    iconKind = lk.includes('tsn') || lowerName.includes('sân bay') ? 'plane'
+                        : lk.includes('metro') || lowerName.includes('metro') ? 'metro' : 'bus';
+                } else if (tile.type === 'Utility') {
+                    iconKind = lowerName.includes('nước') || lowerName.includes('sawaco') ? 'water' : 'electric';
+                }
+                this._drawSpecialIcon(ctx, iconKind, w / 2, 222, 82);
+
                 ctx.fillStyle = textColor;
-                ctx.font = '700 38px "Be Vietnam Pro", "Segoe UI", sans-serif';
-                const lines = this._wrapText(ctx, tile.name, w - 48, 3);
-                const startY = 215 - (lines.length - 1) * 24;
-                lines.forEach((line, idx) => ctx.fillText(line, w / 2, startY + idx * 48));
+                ctx.font = '800 42px "Be Vietnam Pro", "Segoe UI", sans-serif';
+                const lines = this._wrapText(ctx, tile.name, w - 58, 2);
+                const startY = 398 - (lines.length - 1) * 24;
+                lines.forEach((line, idx) => ctx.fillText(line, w / 2, startY + idx * 50));
             }
 
-            const priceLabel = tile.type === 'Tax'
-                ? `-${this._formatPrice(tile.taxAmount || tile.price || 1000)}`
-                : this._formatPrice(tile.price);
-            if (priceLabel) {
-                ctx.fillStyle = tile.type === 'Tax' ? '#dc2626' : (isDark ? '#fbbf24' : '#0369a1');
-                ctx.font = '800 38px "Baloo 2", "Segoe UI", sans-serif';
-                ctx.fillText(priceLabel, w / 2, h - 66);
+            if (!this._drawOwnerFooter(ctx, tile, w, h, isDark)) {
+                const priceLabel = tile.type === 'Tax'
+                    ? `-${this._formatPrice(tile.taxAmount || tile.price || 1000)}`
+                    : this._formatPrice(tile.price);
+                if (priceLabel) {
+                    ctx.fillStyle = tile.type === 'Tax' ? '#dc2626' : (isDark ? '#fbbf24' : '#0369a1');
+                    ctx.font = '800 50px "Baloo 2", "Segoe UI", sans-serif';
+                    ctx.fillText(priceLabel, w / 2, h - 82);
+                }
             }
         }
 
@@ -181,32 +468,90 @@ export class TextureFactory {
 
     _drawCornerTile(ctx, tile, w, h, isDark, textColor) {
         const meta = {
-            Go: { color: '#16a34a', title: 'XUẤT PHÁT', sub: '+2.000K', icon: '→' },
-            Jail: { color: '#ea580c', title: 'TRẠI GIAM', sub: 'THĂM TÙ', icon: '⊞' },
-            FreeParking: { color: '#0284c7', title: 'BÃI ĐẬU XE', sub: 'MIỄN PHÍ', icon: 'P' },
-            GoToJail: { color: '#dc2626', title: 'VÀO TÙ', sub: 'ĐI THẲNG', icon: '!' }
-        }[tile.type] || { color: '#d97706', title: tile.name, sub: '', icon: '◆' };
+            Go: { color: '#15803d', title: 'XUẤT PHÁT', sub: '+2.000K' },
+            Jail: { color: '#c2410c', title: 'TRẠI GIAM', sub: 'THĂM TÙ' },
+            FreeParking: { color: '#0369a1', title: 'BÃI ĐẬU XE', sub: 'MIỄN PHÍ' },
+            GoToJail: { color: '#b91c1c', title: 'VÀO TÙ', sub: 'ĐI THẲNG' }
+        }[tile.type] || { color: '#b45309', title: tile.name, sub: '' };
 
-        ctx.fillStyle = isDark ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.4)';
-        ctx.fillRect(16, 16, w - 32, h - 32);
+        ctx.fillStyle = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(255,250,240,0.58)';
+        ctx.fillRect(20, 20, w - 40, h - 40);
 
+        // Vector emblem center
+        const cx = w / 2;
+        const cy = h / 2 - 42;
         ctx.fillStyle = meta.color;
         ctx.beginPath();
-        ctx.arc(w / 2, h / 2 - 22, 88, 0, Math.PI * 2);
+        ctx.arc(cx, cy, 118, 0, Math.PI * 2);
         ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+        ctx.lineWidth = 10;
+        ctx.stroke();
 
-        ctx.fillStyle = '#fffdf7';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = '800 88px "Baloo 2", "Segoe UI", sans-serif';
-        ctx.fillText(meta.icon, w / 2, h / 2 - 18);
+        ctx.save();
+        ctx.translate(cx, cy);
+        if (tile.type === 'Go') {
+            // Double bold arrow chevron
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 22;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-48, -36);
+            ctx.lineTo(-10, 0);
+            ctx.lineTo(-48, 36);
+            ctx.moveTo(10, -36);
+            ctx.lineTo(48, 0);
+            ctx.lineTo(10, 36);
+            ctx.stroke();
+        } else if (tile.type === 'Jail') {
+            // Prison bars + lock
+            ctx.strokeStyle = '#fffaf0';
+            ctx.lineWidth = 12;
+            for (const bx of [-44, -15, 15, 44]) {
+                ctx.beginPath();
+                ctx.moveTo(bx, -58);
+                ctx.lineTo(bx, 58);
+                ctx.stroke();
+            }
+            ctx.strokeRect(-58, -58, 116, 116);
+        } else if (tile.type === 'FreeParking') {
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = '900 132px "Baloo 2", sans-serif';
+            ctx.fillText('P', 0, 8);
+        } else if (tile.type === 'GoToJail') {
+            // Police siren dome
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.arc(0, 6, 48, Math.PI, 0);
+            ctx.fill();
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.arc(0, 6, 48, Math.PI * 1.5, 0);
+            ctx.fill();
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(-58, 6, 116, 20);
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 8;
+            for (const a of [-2.4, -1.57, -0.74]) {
+                ctx.beginPath();
+                ctx.moveTo(Math.cos(a) * 62, 4 + Math.sin(a) * 62);
+                ctx.lineTo(Math.cos(a) * 86, 4 + Math.sin(a) * 86);
+                ctx.stroke();
+            }
+        }
+        ctx.restore();
 
         ctx.fillStyle = textColor;
-        ctx.font = '800 40px "Baloo 2", "Segoe UI", sans-serif';
-        ctx.fillText(meta.title, w / 2, h - 98);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '800 54px "Baloo 2", "Segoe UI", sans-serif';
+        ctx.fillText(meta.title, w / 2, h - 126);
         ctx.fillStyle = meta.color;
-        ctx.font = '700 28px "Be Vietnam Pro", "Segoe UI", sans-serif';
-        ctx.fillText(meta.sub, w / 2, h - 54);
+        ctx.font = '800 38px "Be Vietnam Pro", "Segoe UI", sans-serif';
+        ctx.fillText(meta.sub, w / 2, h - 68);
     }
 
     getWoodTexture(theme = 'light') {

@@ -6,21 +6,23 @@
  * plus pitched/varied SFX with zero external 404 MP3 fetches.
  */
 window.klineAudio = (() => {
-    const STORAGE_KEY = 'kline_monopoly_audio_v2';
+    const STORAGE_KEY = 'kline_monopoly_audio_v3';
     const LOOKAHEAD_SEC = 0.14;
     const SCHED_INTERVAL_MS = 35;
 
     let ctx = null;
     let masterGain = null;
     let musicGain = null;
+    let musicLowShelf = null;
+    let musicLowPass = null;
     let duckGain = null;
     let sfxGain = null;
     let limiter = null;
     let noiseBuffer = null;
 
     let state = {
-        masterVolume: 0.85,
-        musicVolume: 0.65,
+        masterVolume: 0.90,
+        musicVolume: 0.80,
         sfxVolume: 0.85,
         masterMuted: false,
         musicMuted: false,
@@ -32,8 +34,8 @@ window.klineAudio = (() => {
         if (raw) {
             const parsed = JSON.parse(raw);
             state = {
-                masterVolume: clamp01(parsed.masterVolume ?? 0.85),
-                musicVolume: clamp01(parsed.musicVolume ?? 0.65),
+                masterVolume: clamp01(parsed.masterVolume ?? 0.90),
+                musicVolume: clamp01(parsed.musicVolume ?? 0.80),
                 sfxVolume: clamp01(parsed.sfxVolume ?? 0.85),
                 masterMuted: !!parsed.masterMuted,
                 musicMuted: !!parsed.musicMuted,
@@ -116,15 +118,82 @@ window.klineAudio = (() => {
             sectionB: { chords: [[62, 66, 69], [64, 68, 71], [66, 69, 73], [69, 73, 76]], bass: [50, 52, 42, 45] },
             melodyA: [81, 83, 85, 0, 81, 78, 76, 0, 78, 81, 85, 0, 88, 85, 81, 0],
             melodyB: [85, 0, 83, 81, 78, 81, 83, 0, 85, 88, 90, 0, 88, 85, 81, 0]
+        },
+        {
+            name: 'Đêm Jazz Quận 1',
+            bpm: 108,
+            leadWave: 'sine',
+            chordWave: 'triangle',
+            percStyle: 'swing',
+            sectionA: { chords: [[60, 63, 67, 70], [65, 68, 72, 75], [62, 65, 69, 72], [67, 71, 74, 77]], bass: [48, 41, 50, 43] },
+            sectionB: { chords: [[63, 67, 70, 74], [60, 64, 67, 70], [65, 68, 72, 75], [67, 71, 74, 77]], bass: [39, 48, 41, 43] },
+            melodyA: [72, 0, 75, 79, 0, 77, 75, 72, 74, 0, 77, 0, 79, 82, 79, 0],
+            melodyB: [79, 0, 77, 75, 72, 0, 75, 77, 82, 0, 79, 77, 75, 74, 72, 0]
+        },
+        {
+            name: 'Mưa Nhẹ Thảo Điền',
+            bpm: 96,
+            leadWave: 'sine',
+            chordWave: 'sine',
+            percStyle: 'lofi',
+            sectionA: { chords: [[64, 67, 71, 74], [60, 64, 67, 71], [62, 66, 69, 73], [59, 62, 66, 69]], bass: [40, 48, 50, 47] },
+            sectionB: { chords: [[60, 64, 67, 71], [59, 62, 66, 69], [57, 60, 64, 67], [62, 66, 69, 73]], bass: [48, 47, 45, 50] },
+            melodyA: [76, 0, 74, 0, 71, 0, 74, 76, 78, 0, 74, 0, 71, 0, 69, 0],
+            melodyB: [79, 0, 76, 74, 71, 0, 74, 0, 76, 74, 71, 69, 71, 0, 74, 0]
+        },
+        {
+            name: 'Đường Đua Landmark',
+            bpm: 128,
+            leadWave: 'triangle',
+            chordWave: 'triangle',
+            percStyle: 'funk',
+            sectionA: { chords: [[60, 64, 67, 70], [65, 69, 72, 75], [67, 71, 74, 77], [60, 64, 67, 70]], bass: [48, 41, 43, 48] },
+            sectionB: { chords: [[63, 67, 70, 74], [65, 69, 72, 75], [67, 71, 74, 77], [70, 74, 77, 81]], bass: [39, 41, 43, 46] },
+            melodyA: [72, 76, 79, 0, 82, 79, 76, 0, 77, 81, 84, 0, 82, 79, 76, 0],
+            melodyB: [84, 0, 82, 79, 82, 0, 84, 86, 87, 0, 84, 82, 79, 77, 79, 0]
+        },
+        {
+            name: 'Phố Tây Bùi Viện Sôi Động',
+            bpm: 125,
+            leadWave: 'triangle',
+            chordWave: 'sine',
+            percStyle: 'funk',
+            sectionA: { chords: [[62, 66, 69, 72], [67, 71, 74, 77], [64, 67, 71, 74], [69, 73, 76, 79]], bass: [50, 43, 40, 45] },
+            sectionB: { chords: [[67, 71, 74, 77], [69, 73, 76, 79], [66, 69, 73, 76], [62, 66, 69, 72]], bass: [43, 45, 42, 50] },
+            melodyA: [74, 0, 78, 81, 78, 0, 76, 74, 79, 81, 83, 0, 81, 79, 76, 0],
+            melodyB: [86, 83, 81, 0, 79, 81, 83, 0, 85, 83, 81, 78, 74, 0, 78, 0]
+        },
+        {
+            name: 'Chợ Hoa Hồ Thị Kỷ',
+            bpm: 112,
+            leadWave: 'sine',
+            chordWave: 'sine',
+            percStyle: 'bossa',
+            sectionA: { chords: [[60, 62, 67, 69], [57, 60, 64, 67], [62, 64, 67, 71], [60, 64, 67, 72]], bass: [48, 45, 50, 48] },
+            sectionB: { chords: [[65, 67, 72, 74], [64, 67, 69, 72], [62, 64, 67, 71], [60, 62, 67, 72]], bass: [53, 52, 50, 48] },
+            melodyA: [72, 74, 79, 0, 81, 79, 76, 74, 72, 0, 74, 76, 79, 0, 76, 0],
+            melodyB: [84, 0, 81, 79, 76, 74, 76, 79, 81, 0, 79, 76, 74, 72, 74, 0]
+        },
+        {
+            name: 'Hoàng Hôn Bến Bạch Đằng',
+            bpm: 102,
+            leadWave: 'sine',
+            chordWave: 'triangle',
+            percStyle: 'lofi',
+            sectionA: { chords: [[67, 69, 74, 76], [64, 67, 71, 74], [60, 62, 67, 71], [62, 64, 69, 74]], bass: [43, 40, 48, 50] },
+            sectionB: { chords: [[60, 64, 67, 71], [62, 66, 69, 74], [64, 67, 71, 74], [67, 71, 74, 79]], bass: [48, 50, 40, 43] },
+            melodyA: [79, 0, 81, 83, 0, 79, 76, 74, 71, 0, 74, 76, 79, 0, 74, 0],
+            melodyB: [83, 0, 81, 79, 76, 0, 74, 76, 79, 81, 83, 0, 79, 0, 76, 0]
         }
     ];
 
     let schedTimer = null;
     let isMusicPlaying = false;
     let currentTrackIdx = -1;
+    let recentTracks = [];
     let nextNoteTime = 0;
     let stepInTrack = 0;
-    const STEPS_PER_TRACK = 64; // 4 bars A + 4 bars B (8th notes * 2 passes) ~ 18-32s upbeat loop rotation
+    const STEPS_PER_TRACK = 128; // A -> A' -> B -> A' (~32-44s per track before rotating)
 
     let stepCombo = 0;
     let lastStepMs = 0;
@@ -144,14 +213,27 @@ window.klineAudio = (() => {
             duckGain = ctx.createGain();
             sfxGain = ctx.createGain();
 
-            limiter = ctx.createDynamicsCompressor();
-            limiter.threshold.value = -6;
-            limiter.knee.value = 12;
-            limiter.ratio.value = 8;
-            limiter.attack.value = 0.005;
-            limiter.release.value = 0.14;
+            // Warm EQ shaping on music bus (richer body, smooth highs)
+            musicLowShelf = ctx.createBiquadFilter();
+            musicLowShelf.type = 'lowshelf';
+            musicLowShelf.frequency.value = 180;
+            musicLowShelf.gain.value = 2.5;
 
-            musicGain.connect(duckGain);
+            musicLowPass = ctx.createBiquadFilter();
+            musicLowPass.type = 'lowpass';
+            musicLowPass.frequency.value = 6500;
+            musicLowPass.Q.value = 0.6;
+
+            limiter = ctx.createDynamicsCompressor();
+            limiter.threshold.value = -3;
+            limiter.knee.value = 6;
+            limiter.ratio.value = 10;
+            limiter.attack.value = 0.003;
+            limiter.release.value = 0.12;
+
+            musicGain.connect(musicLowShelf);
+            musicLowShelf.connect(musicLowPass);
+            musicLowPass.connect(duckGain);
             duckGain.connect(masterGain);
             sfxGain.connect(masterGain);
             masterGain.connect(limiter);
@@ -177,14 +259,22 @@ window.klineAudio = (() => {
         if (!ctx) return;
         const now = ctx.currentTime;
         masterGain.gain.setTargetAtTime(sliderToGain(state.masterVolume, state.masterMuted), now, 0.02);
-        musicGain.gain.setTargetAtTime(sliderToGain(state.musicVolume, state.musicMuted) * 0.55, now, 0.025);
-        sfxGain.gain.setTargetAtTime(sliderToGain(state.sfxVolume, state.sfxMuted) * 0.9, now, 0.02);
+        musicGain.gain.setTargetAtTime(sliderToGain(state.musicVolume, state.musicMuted) * 1.28, now, 0.025);
+        sfxGain.gain.setTargetAtTime(sliderToGain(state.sfxVolume, state.sfxMuted) * 0.95, now, 0.02);
     }
 
     function pickNextShuffleTrack() {
         if (TRACKS.length <= 1) return 0;
-        let next = Math.floor(Math.random() * TRACKS.length);
-        if (next === currentTrackIdx) next = (next + 1 + Math.floor(Math.random() * (TRACKS.length - 1))) % TRACKS.length;
+        const blocked = new Set(recentTracks);
+        if (currentTrackIdx >= 0) blocked.add(currentTrackIdx);
+        const candidates = [];
+        for (let i = 0; i < TRACKS.length; i++) {
+            if (!blocked.has(i)) candidates.push(i);
+        }
+        const pool = candidates.length > 0 ? candidates : TRACKS.map((_, i) => i).filter(i => i !== currentTrackIdx);
+        const next = pool[Math.floor(Math.random() * pool.length)];
+        recentTracks.push(next);
+        if (recentTracks.length > 3) recentTracks.shift();
         return next;
     }
 
@@ -248,9 +338,11 @@ window.klineAudio = (() => {
         const beatLen = 60 / track.bpm;
         const stepLen = beatLen / 2; // 8th-note grid
 
-        const barGlobal = Math.floor(step / 8); // 0..7
+        const barGlobal = Math.floor(step / 8); // 0..15 (A -> A' -> B -> A')
         const inBar = step % 8; // 0..7
-        const useB = (Math.floor(barGlobal / 4) % 2) === 1;
+        const phase = Math.floor(barGlobal / 4) % 4; // 0=A, 1=A', 2=B, 3=A'
+        const useB = phase === 2;
+        const isVariation = phase === 1 || phase === 3;
         const section = useB ? track.sectionB : track.sectionA;
         const melody = useB ? track.melodyB : track.melodyA;
         const chordIdx = barGlobal % 4;
@@ -258,39 +350,56 @@ window.klineAudio = (() => {
         const bassMidi = section.bass[chordIdx];
 
         // Bouncy bass (root on 0, fifth on 3 or 4, octave pop on 6)
-        if (inBar === 0) scheduleTone(musicGain, m2f(bassMidi), t, stepLen * 2.2, 'triangle', 0.14);
-        if (inBar === 3) scheduleTone(musicGain, m2f(bassMidi + 7), t, stepLen * 1.4, 'sine', 0.10);
-        if (inBar === 6) scheduleTone(musicGain, m2f(bassMidi + 12), t, stepLen * 1.1, 'sine', 0.08);
+        if (inBar === 0) scheduleTone(musicGain, m2f(bassMidi), t, stepLen * 2.2, 'triangle', 0.22);
+        if (inBar === 3) scheduleTone(musicGain, m2f(bassMidi + 7), t, stepLen * 1.4, 'sine', 0.15);
+        if (inBar === 6) scheduleTone(musicGain, m2f(bassMidi + 12), t, stepLen * 1.1, 'sine', 0.12);
 
         // Cheerful off-beat comping chords
         if (inBar === 0 || inBar === 2 || inBar === 5) {
             chord.forEach((n, i) => {
-                scheduleTone(musicGain, m2f(n), t + i * 0.01, stepLen * (inBar === 0 ? 1.8 : 1.15), track.chordWave, 0.036);
+                scheduleTone(musicGain, m2f(n), t + i * 0.01, stepLen * (inBar === 0 ? 1.8 : 1.15), track.chordWave, 0.058);
             });
         }
 
-        // Playful melody line
-        const melNote = melody[(step % 16)];
-        if (melNote > 0) {
-            scheduleTone(musicGain, m2f(melNote), t, stepLen * 1.35, track.leadWave, 0.085);
-            // Soft sparkle overtone
-            scheduleTone(musicGain, m2f(melNote + 12), t, stepLen * 0.45, 'sine', 0.022);
+        // Delicate arpeggio pluck layer during variation & B sections
+        if (isVariation || useB) {
+            const arpNote = chord[inBar % chord.length];
+            if (inBar % 2 === 1 && arpNote) {
+                scheduleTone(musicGain, m2f(arpNote + 12), t, stepLen * 0.65, 'sine', 0.042);
+            }
         }
 
-        // Light upbeat percussion
+        // Playful melody line with gentle octave variation on A'
+        let melNote = melody[(step % 16)];
+        if (melNote > 0) {
+            if (phase === 3 && inBar === 4) melNote += 12;
+            scheduleTone(musicGain, m2f(melNote), t, stepLen * 1.35, track.leadWave, 0.135);
+            // Soft sparkle overtone
+            scheduleTone(musicGain, m2f(melNote + 12), t, stepLen * 0.45, 'sine', 0.036);
+        }
+
+        // Light upbeat percussion (6 genre styles)
         if (track.percStyle === 'bossa') {
             if (inBar === 0 || inBar === 4) scheduleKick(t);
-            if (inBar % 2 === 1 || inBar === 2) scheduleNoise(musicGain, t, 0.045, 5200, 0.026);
+            if (inBar % 2 === 1 || inBar === 2) scheduleNoise(musicGain, t, 0.045, 5200, 0.032);
         } else if (track.percStyle === 'swing') {
             if (inBar === 0 || inBar === 4) scheduleKick(t);
-            if (inBar === 2 || inBar === 6) scheduleNoise(musicGain, t, 0.06, 6500, 0.032);
-            if (inBar === 5) scheduleNoise(musicGain, t, 0.035, 7000, 0.02);
+            if (inBar === 2 || inBar === 6) scheduleNoise(musicGain, t, 0.06, 6500, 0.038);
+            if (inBar === 5) scheduleNoise(musicGain, t, 0.035, 7000, 0.025);
+        } else if (track.percStyle === 'funk') {
+            if (inBar === 0 || inBar === 3 || inBar === 6) scheduleKick(t);
+            if (inBar === 2 || inBar === 6) scheduleNoise(musicGain, t, 0.065, 2900, 0.046);
+            if (inBar % 2 === 1) scheduleNoise(musicGain, t, 0.03, 7200, 0.024);
+        } else if (track.percStyle === 'lofi') {
+            if (inBar === 0 || inBar === 5) scheduleKick(t);
+            if (inBar === 4) scheduleNoise(musicGain, t, 0.075, 2400, 0.03);
+            if (inBar % 2 === 1) scheduleNoise(musicGain, t, 0.04, 4200, 0.02);
         } else if (track.percStyle === 'groove') {
             if (inBar === 0 || inBar === 5) scheduleKick(t);
-            if (inBar === 2 || inBar === 6) scheduleNoise(musicGain, t, 0.05, 3800, 0.032);
+            if (inBar === 2 || inBar === 6) scheduleNoise(musicGain, t, 0.05, 3800, 0.038);
         } else {
             if (inBar === 0 || inBar === 4) scheduleKick(t);
-            if (inBar % 2 === 1) scheduleNoise(musicGain, t, 0.04, 5800, 0.026);
+            if (inBar % 2 === 1) scheduleNoise(musicGain, t, 0.04, 5800, 0.032);
         }
     }
 
@@ -351,6 +460,9 @@ window.klineAudio = (() => {
         const jitter = () => 1 + (Math.random() - 0.5) * 0.08;
 
         switch (name) {
+            case 'tick':
+                playToneSfx(820 * jitter(), 0.032, 'sine', 0.025, 0, 980);
+                break;
             case 'roll':
                 for (let i = 0; i < 4; i++) {
                     playToneSfx((190 + Math.random() * 140) * jitter(), 0.055, 'triangle', 0.08, i * 0.06, 120);

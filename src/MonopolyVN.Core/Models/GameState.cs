@@ -36,6 +36,29 @@ public enum GameEventType
     GameOver
 }
 
+public enum MarketEventType
+{
+    ConstructionStimulus,
+    MaterialInflation,
+    LocalLandBoom,
+    GoldenInterestRate,
+    MildRecession,
+    TransitPeak,
+    CreditCrunch,
+    TourismBoom,
+    LiquidityCrisis
+}
+
+public sealed class MarketEventState
+{
+    public MarketEventType Type { get; set; }
+    public string RarityLabel { get; set; } = "Phổ biến";
+    public string Title { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public string? TargetColorGroupId { get; set; }
+    public int SecondsRemaining { get; set; }
+}
+
 public sealed class GameEvent
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
@@ -101,6 +124,8 @@ public sealed class GameState
 
     public int BankMoney { get; set; } = GameConfig.DefaultBankBaseMoney;
     public int FreeParkingPot { get; set; }
+    public MarketEventState? ActiveMarketEvent { get; set; }
+    public int MarketSecondsUntilNextCheck { get; set; } = 120;
     public int HousesRemaining { get; set; } = 32;
     public int HotelsRemaining { get; set; } = 12;
 
