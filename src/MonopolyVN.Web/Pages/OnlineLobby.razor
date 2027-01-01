@@ -27,8 +27,27 @@
                     <div class="room-code-hero">
                         <div>
                             <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);font-weight:700;">Mã phòng mời bạn bè</div>
-                            <div class="room-code-val">@OnlineRoom.RoomCode</div>
-                            <div style="font-size:0.76rem;color:var(--text-muted);">@OnlineRoom.Status</div>
+                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                <div class="room-code-val">@OnlineRoom.RoomCode</div>
+                                @{
+                                    var connBadgeClass = OnlineRoom.ConnectionMode switch
+                                    {
+                                        "direct" => "pill pill-green",
+                                        "relay" => "pill pill-gold",
+                                        "error" => "pill pill-warn",
+                                        _ => "pill"
+                                    };
+                                    var connBadgeText = OnlineRoom.ConnectionMode switch
+                                    {
+                                        "direct" => "P2P trực tiếp",
+                                        "relay" => "Relay 4G/5G",
+                                        "error" => "Lỗi mạng",
+                                        _ => "Đang dò mạng..."
+                                    };
+                                }
+                                <span class="@connBadgeClass">@connBadgeText</span>
+                            </div>
+                            <div style="font-size:0.76rem;color:var(--text-muted);margin-top:2px;">@OnlineRoom.Status</div>
                         </div>
                         <button type="button" class="tactile-btn primary" @onclick="CopyRoomCode">
                             @(_copiedCode ? "Đã sao chép!" : "Sao chép mã")
@@ -37,8 +56,11 @@
 
                     @if (!string.IsNullOrEmpty(OnlineRoom.Error))
                     {
-                        <div style="padding:10px;border-radius:10px;border:1px solid var(--red);color:var(--red);font-size:0.84rem;margin-bottom:10px;">
-                            @OnlineRoom.Error
+                        <div style="padding:10px 12px;border-radius:12px;border:1px solid var(--red);background:rgba(239,68,68,0.08);color:var(--red);font-size:0.84rem;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                            <span>@OnlineRoom.Error</span>
+                            <button type="button" class="tactile-btn primary" style="padding:5px 12px;font-size:0.76rem;" @onclick="OnlineRoom.RetryConnectionAsync">
+                                Thử lại
+                            </button>
                         </div>
                     }
 

@@ -21,6 +21,7 @@ public sealed class OnlineRoomService : IDisposable
     public bool IsInMatch => _session.IsOnlineMode && _session.State is not null;
     public bool IsHost { get; private set; }
     public string Status { get; private set; } = "Đang khởi tạo kết nối...";
+    public string ConnectionMode { get; private set; } = "connecting"; // direct | relay | connecting | error
     public string Error { get; private set; } = string.Empty;
     public List<PlayerSetup> LobbyPlayers { get; private set; } = [];
     public GameConfig LobbyConfig { get; private set; } = new();
@@ -96,6 +97,7 @@ public sealed class OnlineRoomService : IDisposable
         IsHost = true;
         RoomCode = GenerateCode();
         Status = "Đang khởi tạo phòng...";
+        ConnectionMode = "connecting";
         Error = string.Empty;
         LobbyConfig = new GameConfig();
         LobbyPlayers =
@@ -131,6 +133,7 @@ public sealed class OnlineRoomService : IDisposable
         IsHost = false;
         RoomCode = joinCode.Trim().ToUpperInvariant();
         Status = "Đang kết nối tới chủ phòng...";
+        ConnectionMode = "connecting";
         Error = string.Empty;
         LobbyPlayers = [];
 
@@ -432,6 +435,33 @@ public sealed class OnlineRoomService : IDisposable
     {
         const string chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
         return "SG" + new string(Enumerable.Range(0, 4).Select(_ => chars[Random.Shared.Next(chars.Length)]).ToArray());
+    }
+
+    public async Task RetryConnectionAsync()
+    {
+        Error = string.Empty;
+        ConnectionMode = "connecting";
+        Status = "Đang thử kết nối lại...";
+        Notify();
+        try { await _js.InvokeAsync<bool>("klinePeer.retryLast"); } catch { }
+    }
+
+    [JSInvokable]
+    public void OnConnectionStateChanged(string status, string mode)
+    {
+        Status = status;
+        ConnectionMode = string.IsNullOrWhiteSpace(mode) ? "connecting" : mode;
+        if (ConnectionMode is "direct" or "relay")
+            Error = string.Empty;
+        Notify();
+    }
+
+    [JSInvokable]
+    public void OnPeerWarning(string message)
+    {
+        Status = message;
+        ConnectionMode = "connecting";
+        Notify();
     }
 
     private void Notify() => Changed?.Invoke();

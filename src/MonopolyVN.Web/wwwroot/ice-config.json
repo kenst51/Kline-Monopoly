@@ -1,0 +1,5 @@
+{
+  "_comment": "Cau hinh may chu TURN rieng cho mang 4G/5G (khong bat buoc). Neu co tai khoan Metered.ca mien phi, dan URL API vao meteredApiUrl; hoac dien truc tiep vao extraIceServers.",
+  "meteredApiUrl": "",
+  "extraIceServers": []
+}
