@@ -804,4 +804,31 @@ public class CoreRulesTests
         Assert.Null(engine.State.PendingTrade);
         Assert.Equal(botHard.Id, engine.State.Properties[3].OwnerId);
     }
+
+    [Fact]
+    public void BotAi_WithdrawsBankSavingsToBuyProperty_AndFreeBotPlaysCleanly()
+    {
+        var players = BoardAndScalingTests.MakePlayers(2, allBots: true);
+        players[0].BotDifficulty = BotDifficulty.Medium;
+        players[1].BotDifficulty = BotDifficulty.Free;
+
+        var engine = MonopolyEngine.StartNewGame(players, new GameConfig { RequireFirstLapToBuy = false, EnableBanking = true }, seed: 12);
+        var botMed = engine.State.Players[0];
+
+        // Bot has only 200K cash but 10,000K in bank savings -> must still enter AwaitingBuyDecision and withdraw to buy tile 3 (600K)
+        botMed.LapsCompleted = 1;
+        botMed.Money = 200;
+        botMed.BankDeposit = 10_000;
+        engine.RollBothDice(1, 2);
+        Assert.Equal(TurnPhase.AwaitingBuyDecision, engine.State.Phase);
+        BotAiPlayer.PerformStep(engine);
+        Assert.Equal(botMed.Id, engine.State.Properties[3].OwnerId);
+        Assert.True(botMed.BankDeposit < 10_000);
+
+        // Free bot runs a full turn cleanly without throwing or deadlocking
+        engine.State.Phase = TurnPhase.TurnEndReady;
+        BotAiPlayer.PerformStep(engine);
+        for (var i = 0; i < 6 && BotAiPlayer.ShouldActNow(engine.State) && engine.State.CurrentPlayer.Id == players[1].Id; i++)
+            BotAiPlayer.PerformStep(engine);
+    }
 }

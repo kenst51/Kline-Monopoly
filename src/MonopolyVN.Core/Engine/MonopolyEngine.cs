@@ -493,7 +493,8 @@ public sealed class MonopolyEngine
                 State.Phase = TurnPhase.TurnEndReady;
                 return;
             }
-            if (player.IsInDebt || (player.IsBot && player.Money < tile.Price))
+            var botLiquid = player.Money + (State.Config.EnableBanking ? player.BankDeposit : 0);
+            if (player.IsInDebt || (player.IsBot && botLiquid < tile.Price))
             {
                 if (State.Config.EnableAuction)
                 {
@@ -1235,7 +1236,7 @@ public sealed class MonopolyEngine
 
     // ---------- Building & Mortgages ----------
 
-    public bool CanBuildHouse(string playerId, int tileIndex)
+    public bool CanBuildHouseIgnoreCash(string playerId, int tileIndex)
     {
         var player = GetPlayer(playerId);
         var tile = State.Tiles[tileIndex];
@@ -1244,14 +1245,18 @@ public sealed class MonopolyEngine
         if (tile.Type != TileType.Property || tile.ColorGroupId is null) return false;
         if (prop.OwnerId != playerId || prop.IsMortgaged || prop.Houses >= 5) return false;
         if (!OwnsFullColorGroup(playerId, tile.ColorGroupId) || ColorGroupHasMortgage(tile.ColorGroupId)) return false;
-        if (player.Money < GetEffectiveHouseCost(tileIndex)) return false;
 
         var groupProps = GetGroupProperties(tile.ColorGroupId);
         var minHouses = groupProps.Min(p => p.Houses);
-        if (prop.Houses > minHouses) return false; // Even building rule
+        if (prop.Houses > minHouses) return false;
 
         return prop.Houses == 4 ? State.HotelsRemaining > 0 : State.HousesRemaining > 0;
     }
+
+    public bool CanBuildHouse(string playerId, int tileIndex)
+        => CanBuildHouseIgnoreCash(playerId, tileIndex)
+           && GetPlayer(playerId) is { } player
+           && player.Money >= GetEffectiveHouseCost(tileIndex);
 
     public bool BuildHouse(string playerId, int tileIndex, Tier5BuildingType tier5Type = Tier5BuildingType.Hotel)
     {

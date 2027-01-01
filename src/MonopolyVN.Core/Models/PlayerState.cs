@@ -4,7 +4,8 @@ public enum BotDifficulty
 {
     Easy,
     Medium,
-    Hard
+    Hard,
+    Free
 }
 
 public sealed class PlayerSetup

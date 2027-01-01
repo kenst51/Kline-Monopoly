@@ -4,9 +4,10 @@ using MonopolyVN.Core.Models;
 namespace MonopolyVN.Core.AI;
 
 /// <summary>
-/// Difficulty-aware heuristic Bot AI (Easy / Medium / Hard) covering banking, progressive loan rates,
-/// 6 Tier-5 buildings, 25% rival property shares, land insurance, 9 macro market events,
-/// and monopoly-aware trade/auction valuation.
+/// Difficulty-aware heuristic Bot AI (Easy / Medium / Hard / Free).
+/// Handles savings withdrawal for buying/building/auctions/cash refills, proper end-turn priority
+/// (refill -> build/unmortgage -> shares -> insurance -> deposit excess), 6 Tier-5 buildings,
+/// 25% rival shares, land insurance, 9 macro market events, and monopoly-aware trades.
 /// </summary>
 public static class BotAiPlayer
 {
@@ -14,6 +15,7 @@ public static class BotAiPlayer
     {
         BotDifficulty.Easy => "Dễ",
         BotDifficulty.Hard => "Khó",
+        BotDifficulty.Free => "Tự do",
         _ => "TB"
     };
 
@@ -40,8 +42,20 @@ public static class BotAiPlayer
             var lender = engine.GetPlayer(loanReq.LenderId);
             if (lender is { IsBot: true })
             {
-                var minRate = lender.BotDifficulty switch { BotDifficulty.Easy => 5, BotDifficulty.Hard => 12, _ => 8 };
-                var minReserve = lender.BotDifficulty switch { BotDifficulty.Easy => 1_000, BotDifficulty.Hard => 3_500, _ => 2_000 };
+                var minRate = lender.BotDifficulty switch
+                {
+                    BotDifficulty.Easy => 5,
+                    BotDifficulty.Hard => 12,
+                    BotDifficulty.Free => Random.Shared.Next(4, 15),
+                    _ => 8
+                };
+                var minReserve = lender.BotDifficulty switch
+                {
+                    BotDifficulty.Easy => 1_000,
+                    BotDifficulty.Hard => 3_500,
+                    BotDifficulty.Free => Random.Shared.Next(1_000, 4_000),
+                    _ => 2_000
+                };
                 if (lender.Money >= loanReq.Principal + minReserve && loanReq.InterestRatePercent >= minRate)
                     engine.AcceptPlayerLoan();
                 else
@@ -105,14 +119,43 @@ public static class BotAiPlayer
                 }
                 else
                 {
-                    TryManageBanking(engine, player);
+                    // Correct priority: keep liquid cash -> build/unmortgage -> shares -> insurance -> bank excess
+                    TryRefillCashFromSavings(engine, player);
                     TryBuildAndUnmortgage(engine, player);
                     TryManageShares(engine, player);
                     TryManageLandInsurance(engine, player);
+                    TryManageBanking(engine, player);
                 }
                 engine.EndTurn();
                 break;
         }
+    }
+
+    private static int GetLiquidCash(GameState state, PlayerState player)
+        => player.Money + (state.Config.EnableBanking ? player.BankDeposit : 0);
+
+    private static bool EnsureCashFromSavings(MonopolyEngine engine, PlayerState player, int requiredCash)
+    {
+        if (player.Money >= requiredCash) return true;
+        if (!engine.State.Config.EnableBanking || player.BankDeposit <= 0) return false;
+        var deficit = requiredCash - player.Money;
+        var rounded = (int)Math.Ceiling(deficit / 100.0) * 100;
+        var withdraw = Math.Min(player.BankDeposit, Math.Max(deficit, rounded));
+        return withdraw > 0 && engine.WithdrawFromBank(player.Id, withdraw) && player.Money >= requiredCash;
+    }
+
+    private static void TryRefillCashFromSavings(MonopolyEngine engine, PlayerState player)
+    {
+        if (!engine.State.Config.EnableBanking || player.BankDeposit <= 0) return;
+        var targetCash = player.BotDifficulty switch
+        {
+            BotDifficulty.Easy => 2_000,
+            BotDifficulty.Hard => 3_500,
+            BotDifficulty.Free => Random.Shared.Next(2_000, 4_500),
+            _ => 2_500
+        };
+        if (player.Money < targetCash)
+            EnsureCashFromSavings(engine, player, targetCash);
     }
 
     private static void HandleAuctionBid(MonopolyEngine engine, PlayerState bidder)
@@ -122,22 +165,27 @@ public static class BotAiPlayer
         var ownsSameGroup = tile.ColorGroupId is not null && state.Tiles
             .Any(t => t.ColorGroupId == tile.ColorGroupId && state.Properties[t.Index].OwnerId == bidder.Id);
         var completesMonopoly = WouldCompleteGroup(state, bidder.Id, tile.Index);
-        var blocksRivalMonopoly = bidder.BotDifficulty == BotDifficulty.Hard && state.Players
+        var blocksRivalMonopoly = bidder.BotDifficulty is BotDifficulty.Hard or BotDifficulty.Free && state.Players
             .Any(p => p.Id != bidder.Id && !p.IsBankrupt && WouldCompleteGroup(state, p.Id, tile.Index));
 
         var factor = bidder.BotDifficulty switch
         {
             BotDifficulty.Easy => ownsSameGroup ? 0.95 : 0.70,
             BotDifficulty.Hard => completesMonopoly ? 1.45 : blocksRivalMonopoly ? 1.30 : ownsSameGroup ? 1.20 : 0.92,
+            BotDifficulty.Free => 0.75 + Random.Shared.NextDouble() * 0.60,
             _ => ownsSameGroup ? 1.15 : 0.85
         };
 
         var reserve = bidder.BotDifficulty == BotDifficulty.Easy ? 600 : bidder.BotDifficulty == BotDifficulty.Hard ? 150 : 250;
-        var maxWilling = Math.Min(bidder.Money - reserve, (int)(tile.Price * factor));
+        var maxWilling = Math.Min(GetLiquidCash(state, bidder) - reserve, (int)(tile.Price * factor));
         var nextBid = state.Auction.HighestBidderId is null ? 100 : state.Auction.HighestBid + 100;
 
-        if (!bidder.IsInDebt && nextBid <= maxWilling && engine.PlaceAuctionBid(bidder.Id, nextBid))
-            return;
+        if (!bidder.IsInDebt && nextBid <= maxWilling)
+        {
+            EnsureCashFromSavings(engine, bidder, nextBid);
+            if (engine.PlaceAuctionBid(bidder.Id, nextBid))
+                return;
+        }
         engine.PassAuction(bidder.Id);
     }
 
@@ -149,12 +197,29 @@ public static class BotAiPlayer
         {
             BotDifficulty.Easy => state.RoundNumber < 8 ? 1_200 : 1_800,
             BotDifficulty.Hard => WouldCompleteGroup(state, player.Id, tile.Index) ? 0 : (state.RoundNumber < 6 ? 150 : 350),
+            BotDifficulty.Free => Random.Shared.Next(0, 1_500),
             _ => state.RoundNumber < 8 ? 350 : 600
         };
 
-        var canAfford = !player.IsInDebt && player.Money - tile.Price >= reserve;
-        // Hard bot may borrow or withdraw savings to grab a crucial monopoly tile
-        if (!canAfford && player.BotDifficulty == BotDifficulty.Hard && !player.IsInDebt
+        var liquid = GetLiquidCash(state, player);
+        var wantsToBuy = !player.IsInDebt && liquid - tile.Price >= reserve;
+
+        // Free bot occasionally passes impulsively even when able to buy (unless completing a group)
+        if (wantsToBuy && player.BotDifficulty == BotDifficulty.Free && !WouldCompleteGroup(state, player.Id, tile.Index)
+            && Random.Shared.NextDouble() < 0.22)
+        {
+            wantsToBuy = false;
+        }
+
+        // Pull from bank savings first if cash alone is short
+        if (wantsToBuy && player.Money < tile.Price)
+            EnsureCashFromSavings(engine, player, tile.Price);
+
+        var canAfford = wantsToBuy && player.Money >= tile.Price;
+
+        // Hard bot (and sometimes Free bot) may borrow from Bank to grab a crucial monopoly tile
+        if (!canAfford && !player.IsInDebt
+            && (player.BotDifficulty == BotDifficulty.Hard || (player.BotDifficulty == BotDifficulty.Free && Random.Shared.NextDouble() < 0.5))
             && (WouldCompleteGroup(state, player.Id, tile.Index) || tile.Type == TileType.Transport))
         {
             TryRaiseCash(engine, player, tile.Price + 100, allowAssetLiquidation: false);
@@ -182,7 +247,7 @@ public static class BotAiPlayer
                     continue;
             }
 
-            // 2. Borrow from Bank when eligible (cheaper than selling houses on Medium/Hard)
+            // 2. Borrow from Bank when eligible (cheaper than selling houses)
             if (engine.State.Config.EnableBanking && player.BotDifficulty != BotDifficulty.Easy)
             {
                 var room = engine.GetRemainingLoanRoom(player.Id);
@@ -235,7 +300,7 @@ public static class BotAiPlayer
     {
         if (player.BotDifficulty == BotDifficulty.Easy || !engine.State.Config.EnableBanking) return;
 
-        // Repay P2P loans first if cash is comfortable (avoids high recurring interest)
+        // Repay P2P loans first if cash is comfortable
         foreach (var loan in engine.State.ActivePlayerLoans.Where(l => l.BorrowerId == player.Id).ToList())
         {
             if (player.Money >= loan.Principal + 2_000)
@@ -243,20 +308,27 @@ public static class BotAiPlayer
         }
 
         // Repay bank loan to avoid progressive rate hike
-        var loanReserve = player.BotDifficulty == BotDifficulty.Hard ? 1_800 : 2_500;
+        var loanReserve = player.BotDifficulty == BotDifficulty.Hard ? 2_000 : 2_800;
         if (player.BankLoan > 0 && player.Money >= loanReserve + 500)
         {
             var pay = Math.Min(player.BankLoan, player.Money - loanReserve);
             if (pay >= 500) engine.RepayBankLoan(player.Id, pay);
         }
 
-        // Deposit idle cash after lap 1 to earn compound interest (especially during GoldenInterestRate)
+        // Deposit only truly excess cash at the end of turn, keeping plenty of liquid cash
         var depRate = engine.GetEffectiveDepositRatePercent();
-        var cashThreshold = engine.State.ActiveMarketEvent?.Type == MarketEventType.GoldenInterestRate ? 3_500 : 6_000;
-        var keepCash = player.BotDifficulty == BotDifficulty.Hard ? 3_200 : 4_200;
+        var isGolden = engine.State.ActiveMarketEvent?.Type == MarketEventType.GoldenInterestRate;
+        var keepCash = player.BotDifficulty == BotDifficulty.Hard ? 4_500 : 5_500;
+        var cashThreshold = isGolden ? keepCash + 1_000 : keepCash + 2_000;
+
+        if (player.BotDifficulty == BotDifficulty.Free && Random.Shared.NextDouble() < 0.45)
+            return;
+
         if (player.LapsCompleted > 0 && player.BankLoan == 0 && depRate >= 5 && player.Money >= cashThreshold)
         {
-            var deposit = ((player.Money - keepCash) / 500) * 500;
+            var maxTotalDeposit = (int)(GetLiquidCash(engine.State, player) * 0.60);
+            var allowedNew = Math.Max(0, maxTotalDeposit - player.BankDeposit);
+            var deposit = Math.Min(allowedNew, ((player.Money - keepCash) / 500) * 500);
             if (deposit >= 500) engine.DepositToBank(player.Id, deposit);
         }
     }
@@ -275,31 +347,42 @@ public static class BotAiPlayer
         if (mortgaged is not null)
         {
             var cost = engine.GetEffectiveUnmortgageCost(mortgaged.TileIndex);
-            if (player.Money >= cost + unmortgageBuffer)
+            if (GetLiquidCash(state, player) >= cost + unmortgageBuffer)
+            {
+                EnsureCashFromSavings(engine, player, cost);
                 engine.UnmortgageProperty(player.Id, mortgaged.TileIndex);
+            }
         }
 
         // React to construction market events
-        if (mkt == MarketEventType.MaterialInflation && player.BotDifficulty != BotDifficulty.Easy && player.Money < 8_000)
+        if (mkt == MarketEventType.MaterialInflation && player.BotDifficulty is BotDifficulty.Medium or BotDifficulty.Hard
+            && GetLiquidCash(state, player) < 8_000)
             return;
 
         var buildReserve = mkt == MarketEventType.ConstructionStimulus
             ? (player.BotDifficulty == BotDifficulty.Hard ? 350 : 600)
             : (player.BotDifficulty == BotDifficulty.Easy ? 1_600 : player.BotDifficulty == BotDifficulty.Hard ? 650 : 1_000);
-        var maxBuilds = player.BotDifficulty == BotDifficulty.Easy ? 1 : player.BotDifficulty == BotDifficulty.Hard ? 5 : 3;
+        var maxBuilds = player.BotDifficulty switch
+        {
+            BotDifficulty.Easy => 1,
+            BotDifficulty.Hard => 5,
+            BotDifficulty.Free => Random.Shared.Next(1, 5),
+            _ => 3
+        };
 
         for (var guard = 0; guard < maxBuilds; guard++)
         {
             var buildable = state.Properties.Values
-                .Where(p => p.OwnerId == player.Id && engine.CanBuildHouse(player.Id, p.TileIndex))
+                .Where(p => p.OwnerId == player.Id && engine.CanBuildHouseIgnoreCash(player.Id, p.TileIndex))
                 .OrderBy(p => p.Houses)
                 .ThenByDescending(p => state.Tiles[p.TileIndex].Price)
                 .FirstOrDefault();
             if (buildable is null) break;
 
             var cost = engine.GetEffectiveHouseCost(buildable.TileIndex);
-            if (player.Money < cost + buildReserve) break;
+            if (GetLiquidCash(state, player) < cost + buildReserve) break;
 
+            EnsureCashFromSavings(engine, player, cost);
             var tier5 = buildable.Houses == 4 ? ChooseTier5Building(engine, player, buildable.TileIndex) : Tier5BuildingType.Hotel;
             engine.BuildHouse(player.Id, buildable.TileIndex, tier5);
         }
@@ -311,22 +394,25 @@ public static class BotAiPlayer
         if (!state.Config.EnableTier5SpecialBuildings || player.BotDifficulty == BotDifficulty.Easy)
             return Tier5BuildingType.Hotel;
 
+        if (player.BotDifficulty == BotDifficulty.Free)
+        {
+            var all = new[]
+            {
+                Tier5BuildingType.Hotel, Tier5BuildingType.Mall, Tier5BuildingType.Park,
+                Tier5BuildingType.OfficeTower, Tier5BuildingType.Entertainment, Tier5BuildingType.Headquarters
+            };
+            return all[Random.Shared.Next(all.Length)];
+        }
+
         var tile = state.Tiles[tileIndex];
         var groupProps = tile.ColorGroupId is not null ? engine.GetGroupProperties(tile.ColorGroupId) : [];
 
-        // If player carries a bank loan, Headquarters reduces rate and protects the group
         if (player.BankLoan >= 1_500 && !groupProps.Any(p => p.BuildingType == Tier5BuildingType.Headquarters))
             return Tier5BuildingType.Headquarters;
-
-        // Build one Park per 3-tile group to buff the other 2 high-rent tiles
         if (groupProps.Count >= 3 && !groupProps.Any(p => p.BuildingType == Tier5BuildingType.Park))
             return Tier5BuildingType.Park;
-
-        // Hard bot defends against recession with Entertainment on high-value tiles
         if (player.BotDifficulty == BotDifficulty.Hard && state.ActiveMarketEvent?.Type is MarketEventType.MildRecession or MarketEventType.LiquidityCrisis)
             return Tier5BuildingType.Entertainment;
-
-        // On early/mid cheaper groups, OfficeTower or Mall generate strong steady cashflow
         if (tile.Price < 2_200)
             return tile.Index % 2 == 0 ? Tier5BuildingType.Mall : Tier5BuildingType.OfficeTower;
 
@@ -351,8 +437,11 @@ public static class BotAiPlayer
                 engine.BuybackPropertyShare(player.Id, diluted.TileIndex);
         }
 
-        // Hard bot actively invests in 25% stakes of high-traffic / developed rival properties
-        if (player.BotDifficulty != BotDifficulty.Hard) return;
+        // Hard bot (and Free bot spontaneously) invests in 25% rival stakes
+        var shouldInvest = player.BotDifficulty == BotDifficulty.Hard
+            || (player.BotDifficulty == BotDifficulty.Free && Random.Shared.NextDouble() < 0.35);
+        if (!shouldInvest) return;
+
         var candidate = state.Properties.Values
             .Where(p => p.OwnerId is not null && p.OwnerId != player.Id && engine.CanBuyPropertyShare(player.Id, p.TileIndex, out _))
             .OrderByDescending(p => p.Houses)
@@ -369,19 +458,24 @@ public static class BotAiPlayer
     private static void TryManageLandInsurance(MonopolyEngine engine, PlayerState player)
     {
         var state = engine.State;
-        if (player.BotDifficulty != BotDifficulty.Hard) return;
-        if (player.LapsCompleted <= 0 || engine.GetActiveInsuranceCount(player.Id) >= 2) return;
+        if (!state.Config.EnableLandInsurance) return;
+        if (state.Config.RequireFirstLapToBuy && player.LapsCompleted <= 0) return;
 
-        // Reserve the final unowned tile that completes a color group
-        var target = state.Tiles
+        var isFree = player.BotDifficulty == BotDifficulty.Free;
+        if (player.BotDifficulty != BotDifficulty.Hard && !isFree) return;
+        if (isFree && Random.Shared.NextDouble() > 0.25) return;
+        if (engine.GetActiveInsuranceCount(player.Id) >= (isFree ? 2 : 2)) return;
+
+        var candidates = state.Tiles
             .Where(t => t.Type == TileType.Property && t.ColorGroupId is not null
                 && state.Properties[t.Index].OwnerId is null
                 && !state.Properties[t.Index].IsInsured
-                && WouldCompleteGroup(state, player.Id, t.Index))
+                && (isFree || WouldCompleteGroup(state, player.Id, t.Index)))
             .OrderByDescending(t => t.Price)
-            .FirstOrDefault();
-        if (target is null) return;
+            .ToList();
+        if (candidates.Count == 0) return;
 
+        var target = isFree ? candidates[Random.Shared.Next(candidates.Count)] : candidates[0];
         if (engine.CanBuyOrExtendLandInsurance(player.Id, target.Index, 1, out _))
         {
             var cost = engine.GetLandInsuranceCost(target.Index, 1, player.Id);
@@ -404,11 +498,8 @@ public static class BotAiPlayer
 
         if (recipient.BotDifficulty != BotDifficulty.Easy)
         {
-            // Monopoly-awareness: refuse cheap trades that hand the sender a full color group
             if (offer.PropertiesRequested.Any(idx => WouldCompleteGroup(state, offer.FromPlayerId, idx)))
                 giveValue += (int)Math.Round(offer.PropertiesRequested.Sum(i => state.Tiles[i].Price) * (recipient.BotDifficulty == BotDifficulty.Hard ? 0.65 : 0.35));
-
-            // Value tiles that complete our own color group higher
             if (offer.PropertiesOffered.Any(idx => WouldCompleteGroup(state, recipient.Id, idx)))
                 receiveValue += (int)Math.Round(offer.PropertiesOffered.Sum(i => state.Tiles[i].Price) * 0.35);
         }
@@ -417,6 +508,7 @@ public static class BotAiPlayer
         {
             BotDifficulty.Easy => 0.90,
             BotDifficulty.Hard => 1.25,
+            BotDifficulty.Free => 0.85 + Random.Shared.NextDouble() * 0.45,
             _ => 1.10
         };
         return receiveValue >= giveValue * threshold;
