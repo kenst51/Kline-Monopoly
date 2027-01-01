@@ -831,4 +831,161 @@ public class CoreRulesTests
         for (var i = 0; i < 6 && BotAiPlayer.ShouldActNow(engine.State) && engine.State.CurrentPlayer.Id == players[1].Id; i++)
             BotAiPlayer.PerformStep(engine);
     }
+
+    [Fact]
+    public void Trade_RentConcession_PicksHighestDiscount_Decrements_AndStacksWithShare()
+    {
+        var players = BoardAndScalingTests.MakePlayers(2);
+        var engine = MonopolyEngine.StartNewGame(players, new GameConfig { RequireFirstLapToBuy = false, EnablePropertyShares = true }, seed: 2);
+        var p1 = engine.State.Players[0];
+        var p2 = engine.State.Players[1];
+        engine.State.Properties[3].OwnerId = p2.Id;
+        engine.State.Properties[3].ShareholderPlayerId = p1.Id;
+
+        var offer = new TradeOffer
+        {
+            FromPlayerId = p2.Id,
+            ToPlayerId = p1.Id,
+            RentDiscountPercentOffered = 50,
+            RentDiscountUsesOffered = 1
+        };
+        Assert.True(engine.ProposeTrade(offer));
+        Assert.True(engine.AcceptTrade());
+
+        // Add a second stronger concession (100%, 1 use) -> must be picked first
+        engine.State.ActiveRentConcessions.Add(new RentConcessionContract
+        {
+            LandlordId = p2.Id,
+            BeneficiaryId = p1.Id,
+            DiscountPercent = 100,
+            RemainingUses = 1
+        });
+
+        var p1Start = p1.Money;
+        p1.Position = 0;
+        engine.RollBothDice(1, 2); // Land on tile 3
+        Assert.Equal(p1Start, p1.Money); // 100% exempt
+
+        // Second landing uses the 50% concession sequentially with the 25% share (0.5 * 0.75 = 37.5%)
+        var fullRent = engine.CalculateRent(3, 3);
+        var expectedRent = (int)Math.Round((int)Math.Round(fullRent * 0.50) * 0.75);
+        p1.Position = 0;
+        engine.State.Phase = TurnPhase.WaitingForRoll;
+        engine.RollBothDice(1, 2);
+        Assert.Equal(p1Start - expectedRent, p1.Money);
+        Assert.Empty(engine.State.ActiveRentConcessions);
+    }
+
+    [Fact]
+    public void Trade_DeferredCash_SettlesAutomaticallyWhenPassingGo()
+    {
+        var players = BoardAndScalingTests.MakePlayers(2);
+        var engine = MonopolyEngine.StartNewGame(players, new GameConfig { RequireFirstLapToBuy = false, GoBonus = 2_000 }, seed: 3);
+        var p1 = engine.State.Players[0];
+        var p2 = engine.State.Players[1];
+
+        var offer = new TradeOffer
+        {
+            FromPlayerId = p1.Id,
+            ToPlayerId = p2.Id,
+            DeferredCashOffered = 1_500
+        };
+        Assert.True(engine.ProposeTrade(offer));
+        Assert.True(engine.AcceptTrade());
+        Assert.Single(engine.State.ActiveDeferredPayments);
+
+        var p1Before = p1.Money;
+        var p2Before = p2.Money;
+        p1.Position = engine.State.Tiles.Count - 2;
+        engine.RollBothDice(2, 2); // Pass Go
+        Assert.Empty(engine.State.ActiveDeferredPayments);
+        Assert.Equal(p1Before + 2_000 - 1_500, p1.Money);
+        Assert.Equal(p2Before + 1_500, p2.Money);
+    }
+
+    [Fact]
+    public void Trade_ShareTransfer_TransfersToThirdParty_AndClearsWhenReturnedToOwner()
+    {
+        var players = BoardAndScalingTests.MakePlayers(3);
+        var engine = MonopolyEngine.StartNewGame(players, new GameConfig { RequireFirstLapToBuy = false, EnablePropertyShares = true }, seed: 4);
+        var p1 = engine.State.Players[0];
+        var p2 = engine.State.Players[1];
+        var p3 = engine.State.Players[2];
+        engine.State.Properties[3].OwnerId = p1.Id;
+        engine.State.Properties[3].ShareholderPlayerId = p2.Id;
+
+        // Transfer 25% share from p2 to p3
+        Assert.True(engine.ProposeTrade(new TradeOffer { FromPlayerId = p2.Id, ToPlayerId = p3.Id, SharesOffered = [3] }));
+        Assert.True(engine.AcceptTrade());
+        Assert.Equal(p3.Id, engine.State.Properties[3].ShareholderPlayerId);
+
+        // Return 25% share from p3 back to owner p1 -> clears shareholder (100% ownership restored)
+        Assert.True(engine.ProposeTrade(new TradeOffer { FromPlayerId = p3.Id, ToPlayerId = p1.Id, SharesOffered = [3] }));
+        Assert.True(engine.AcceptTrade());
+        Assert.Null(engine.State.Properties[3].ShareholderPlayerId);
+    }
+
+    [Fact]
+    public void RequestBailout_BlocksNewRequestedBenefits_AllowsOfferingThem()
+    {
+        var players = BoardAndScalingTests.MakePlayers(2);
+        var engine = MonopolyEngine.StartNewGame(players, new GameConfig { RequireFirstLapToBuy = false, EnablePropertyShares = true }, seed: 5);
+        var p1 = engine.State.Players[0];
+        var p2 = engine.State.Players[1];
+        p1.InJail = true;
+        engine.State.Properties[3].OwnerId = p2.Id;
+        engine.State.Properties[3].ShareholderPlayerId = p1.Id;
+
+        // Forbid requesting rent discount, deferred cash, or shares when jailed
+        Assert.False(engine.ProposeTrade(new TradeOffer { FromPlayerId = p1.Id, ToPlayerId = p2.Id, RequestsBailout = true, RentDiscountPercentRequested = 25, RentDiscountUsesRequested = 1 }));
+        Assert.False(engine.ProposeTrade(new TradeOffer { FromPlayerId = p1.Id, ToPlayerId = p2.Id, RequestsBailout = true, DeferredCashRequested = 500 }));
+        // Allow offering them to the bailor
+        Assert.True(engine.ProposeTrade(new TradeOffer
+        {
+            FromPlayerId = p1.Id,
+            ToPlayerId = p2.Id,
+            RequestsBailout = true,
+            RentDiscountPercentOffered = 50,
+            RentDiscountUsesOffered = 2,
+            DeferredCashOffered = 400,
+            SharesOffered = [3]
+        }));
+    }
+
+    [Fact]
+    public void BotAi_CounterOffersNearMissTrade_AndProposesBailoutWithCooldown()
+    {
+        var players = BoardAndScalingTests.MakePlayers(2, allBots: false);
+        players[0].IsBot = false;
+        players[1].IsBot = true;
+        players[1].BotDifficulty = BotDifficulty.Medium;
+        var engine = MonopolyEngine.StartNewGame(players, new GameConfig { RequireFirstLapToBuy = false }, seed: 7);
+        var human = engine.State.Players[0];
+        var bot = engine.State.Players[1];
+
+        // Human offers 500K for bot's 600K tile (~76% of 660K threshold) -> bot sends counter-offer
+        engine.State.Properties[3].OwnerId = bot.Id;
+        Assert.True(engine.ProposeTrade(new TradeOffer { FromPlayerId = human.Id, ToPlayerId = bot.Id, PropertiesRequested = [3], CashOffered = 500 }));
+        BotAiPlayer.PerformStep(engine);
+        Assert.NotNull(engine.State.PendingTrade);
+        Assert.True(engine.State.PendingTrade!.IsCounterOffer);
+        Assert.Equal(bot.Id, engine.State.PendingTrade.FromPlayerId);
+        Assert.True(engine.State.PendingTrade.CashRequested > 500);
+
+        // Rejecting puts bot->human on 3-round cooldown
+        engine.RejectTrade();
+        Assert.Equal(engine.State.RoundNumber + 3, engine.State.TradeRejectCooldownRound[$"{bot.Id}->{human.Id}"]);
+
+        // After cooldown expires, jailed bot proactively requests bailout with concession
+        engine.State.RoundNumber += 3;
+        engine.State.CurrentPlayerIndex = 1;
+        engine.State.Phase = TurnPhase.WaitingForRoll;
+        engine.State.BotProposedTradeThisTurn = false;
+        bot.InJail = true;
+        bot.JailTurns = 1;
+        BotAiPlayer.PerformStep(engine);
+        Assert.NotNull(engine.State.PendingTrade);
+        Assert.True(engine.State.PendingTrade!.RequestsBailout);
+        Assert.True(engine.State.PendingTrade.RentDiscountPercentOffered > 0);
+    }
 }

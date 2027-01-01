@@ -14,6 +14,10 @@
             </div>
             <p style="font-size:0.88rem;margin:0 0 10px;">
                 <strong>@from?.Name</strong> gửi đề nghị tới <strong>@to?.Name</strong>
+                @if (pending.IsCounterOffer)
+                {
+                    <span class="pill" style="margin-left:6px;background:rgba(56,189,248,0.18);color:#0284c7;">Trả giá lại</span>
+                }
                 @if (pending.IncludesBailout)
                 {
                     <span class="pill pill-gold" style="margin-left:6px;">Kèm bảo lãnh 500K</span>
@@ -27,6 +31,14 @@
                 <div class="trade-col">
                     <div class="field-label">@(pending.RequestsBailout ? $"Quyền lợi dành cho {to?.Name}" : $"{from?.Name} đưa ra")</div>
                     <div style="font-size:0.84rem;">Tiền mặt: <strong>@pending.CashOffered.ToString("N0")K</strong></div>
+                    @if (pending.DeferredCashOffered > 0)
+                    {
+                        <div style="font-size:0.84rem;">Trả sau qua Xuất Phát: <strong>@pending.DeferredCashOffered.ToString("N0")K</strong></div>
+                    }
+                    @if (pending.RentDiscountPercentOffered > 0 && pending.RentDiscountUsesOffered > 0)
+                    {
+                        <div style="font-size:0.84rem;">@FormatConcession(pending.RentDiscountPercentOffered, pending.RentDiscountUsesOffered)</div>
+                    }
                     @if (pending.JailCardsOffered > 0)
                     {
                         <div style="font-size:0.84rem;">Thẻ Ra Tù: <strong>@pending.JailCardsOffered</strong></div>
@@ -34,6 +46,10 @@
                     @foreach (var idx in pending.PropertiesOffered)
                     {
                         <div style="font-size:0.82rem;">• @State.Tiles[idx].Name</div>
+                    }
+                    @foreach (var idx in pending.SharesOffered)
+                    {
+                        <div style="font-size:0.82rem;color:var(--gold);">• Cổ phần 25%: @State.Tiles[idx].Name</div>
                     }
                 </div>
                 <div class="trade-col">
@@ -48,6 +64,14 @@
                     {
                         <div class="field-label">@to?.Name đưa lại</div>
                         <div style="font-size:0.84rem;">Tiền mặt: <strong>@pending.CashRequested.ToString("N0")K</strong></div>
+                        @if (pending.DeferredCashRequested > 0)
+                        {
+                            <div style="font-size:0.84rem;">Trả sau qua Xuất Phát: <strong>@pending.DeferredCashRequested.ToString("N0")K</strong></div>
+                        }
+                        @if (pending.RentDiscountPercentRequested > 0 && pending.RentDiscountUsesRequested > 0)
+                        {
+                            <div style="font-size:0.84rem;">@FormatConcession(pending.RentDiscountPercentRequested, pending.RentDiscountUsesRequested)</div>
+                        }
                         @if (pending.JailCardsRequested > 0)
                         {
                             <div style="font-size:0.84rem;">Thẻ Ra Tù: <strong>@pending.JailCardsRequested</strong></div>
@@ -56,6 +80,10 @@
                         {
                             <div style="font-size:0.82rem;">• @State.Tiles[idx].Name</div>
                         }
+                        @foreach (var idx in pending.SharesRequested)
+                        {
+                            <div style="font-size:0.82rem;color:var(--gold);">• Cổ phần 25%: @State.Tiles[idx].Name</div>
+                        }
                     }
                 </div>
             </div>
@@ -63,6 +91,7 @@
                 @if (canReply)
                 {
                     <button type="button" class="btn btn-danger" @onclick="Reject">Từ chối</button>
+                    <button type="button" class="btn" @onclick="() => StartCounterOffer(pending)">Trả giá lại</button>
                     <button type="button" class="btn btn-primary" @onclick="Accept">Đồng ý</button>
                 }
                 else
@@ -75,14 +104,14 @@
 }
 else
 {
-    var me = State.CurrentPlayer;
+    var me = (!string.IsNullOrEmpty(_overrideFromId) ? Session.Engine!.GetPlayer(_overrideFromId) : null) ?? State.CurrentPlayer;
     var others = State.Players.Where(p => !p.IsBankrupt && p.Id != me.Id).ToList();
     var target = others.FirstOrDefault(p => p.Id == _targetId) ?? others.FirstOrDefault();
 
     <div class="modal-backdrop" @onclick="OnClose">
         <div class="modal-box wide" @onclick:stopPropagation="true">
             <div class="modal-header">
-                <h2>Tạo giao dịch / Bảo lãnh ra tù</h2>
+                <h2>@(_isCounterOffer ? "Trả giá lại giao dịch" : "Tạo giao dịch / Bảo lãnh ra tù")</h2>
                 <button type="button" class="btn btn-icon btn-sm" @onclick="OnClose"><UiIcon Name="close" /></button>
             </div>
 
@@ -119,9 +148,9 @@ else
                 }
                 else if (me.InJail && !target.InJail)
                 {
-                    <label style="display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:9px;background:var(--gold-soft);border:1px solid var(--border-strong);margin-bottom:12px;font-size:0.84rem;cursor:pointer;">
-                        <input type="checkbox" @bind="_requestsBailout" />
-                        Kêu gọi @target.Name đóng bảo lãnh 500K giúp bạn ra tù (kèm điều kiện bên dưới)
+                    <label class="rule-card-pro" style="margin-bottom:12px;cursor:pointer;background:var(--gold-soft);border-color:rgba(245,166,35,0.45);">
+                        <div><strong>Kêu gọi @target.Name đóng bảo lãnh 500K giúp bạn ra tù</strong><small>Kèm điều kiện trao đổi bên dưới</small></div>
+                        <span class="game-switch"><input type="checkbox" @bind="_requestsBailout" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
                     </label>
                 }
 
@@ -129,11 +158,40 @@ else
                     @{
                         var myProps = TradeableProps(me.Id).ToList();
                         var targetProps = TradeableProps(target.Id).ToList();
+                        var myShares = State.Config.EnablePropertyShares ? HeldShares(me.Id).ToList() : [];
+                        var targetShares = State.Config.EnablePropertyShares ? HeldShares(target.Id).ToList() : [];
                     }
                     <div class="trade-col">
                         <div class="field-label">@(_requestsBailout ? $"Quyền lợi dành cho {target.Name} (người bảo lãnh)" : $"Bạn đưa ra ({me.Name})")</div>
                         <label style="font-size:0.74rem;color:var(--text-muted);display:block;margin-bottom:3px;">Tiền mặt đưa ra (K)</label>
                         <input class="input" type="number" step="50" min="0" max="@Math.Max(0, me.Money)" @bind="_cashOffered" />
+
+                        <label style="font-size:0.74rem;color:var(--text-muted);display:block;margin:8px 0 3px;">Trả sau khi qua Xuất Phát (tối đa 5.000K)</label>
+                        <input class="input" type="number" step="100" min="0" max="5000" @bind="_deferredCashOffered" />
+
+                        <div style="margin-top:8px;">
+                            <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:4px;">Ưu đãi tiền thuê cho @target.Name</div>
+                            <div class="seg-pills" style="width:100%;">
+                                @foreach (var pct in DiscountOptions)
+                                {
+                                    <button type="button" class="seg-pill @(_discountPctOffered == pct ? "active" : "")" style="flex:1;padding:4px 6px;font-size:0.72rem;" @onclick="() => SetDiscountOffered(pct)">
+                                        @(pct == 0 ? "Không" : pct == 100 ? "Miễn 100%" : $"-{pct}%")
+                                    </button>
+                                }
+                            </div>
+                            @if (_discountPctOffered > 0)
+                            {
+                                <div class="seg-pills" style="width:100%;margin-top:5px;">
+                                    @foreach (var uses in UsesOptions)
+                                    {
+                                        <button type="button" class="seg-pill @(_discountUsesOffered == uses ? "active" : "")" style="flex:1;padding:3px 6px;font-size:0.72rem;" @onclick="() => _discountUsesOffered = uses">
+                                            @uses lần
+                                        </button>
+                                    }
+                                </div>
+                            }
+                        </div>
+
                         @if (me.GetOutOfJailCards.Count > 0)
                         {
                             <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:0.82rem;">
@@ -141,9 +199,9 @@ else
                             </label>
                         }
                         <div class="prop-check-list">
-                            @if (myProps.Count == 0)
+                            @if (myProps.Count == 0 && myShares.Count == 0)
                             {
-                                <div style="font-size:0.76rem;color:var(--text-muted);padding:4px 0;">Chưa có đất khả dụng để giao dịch.</div>
+                                <div style="font-size:0.76rem;color:var(--text-muted);padding:4px 0;">Chưa có đất hoặc cổ phần khả dụng để giao dịch.</div>
                             }
                             else
                             {
@@ -153,6 +211,14 @@ else
                                     <label class="prop-check-item">
                                         <input type="checkbox" checked="@_propsOffered.Contains(prop.TileIndex)" @onchange="e => ToggleProp(_propsOffered, prop.TileIndex, e)" />
                                         <span>@tile.Name (@tile.Price.ToString("N0")K)</span>
+                                    </label>
+                                }
+                                @foreach (var sp in myShares)
+                                {
+                                    var tile = State.Tiles[sp.TileIndex];
+                                    <label class="prop-check-item" style="color:var(--gold);">
+                                        <input type="checkbox" checked="@_sharesOffered.Contains(sp.TileIndex)" @onchange="e => ToggleProp(_sharesOffered, sp.TileIndex, e)" />
+                                        <span>Cổ phần 25%: @tile.Name</span>
                                     </label>
                                 }
                             }
@@ -172,6 +238,33 @@ else
                             <div class="field-label">Bạn muốn nhận (@target.Name)</div>
                             <label style="font-size:0.74rem;color:var(--text-muted);display:block;margin-bottom:3px;">Tiền mặt muốn nhận (K)</label>
                             <input class="input" type="number" step="50" min="0" max="@Math.Max(0, target.Money)" @bind="_cashRequested" />
+
+                            <label style="font-size:0.74rem;color:var(--text-muted);display:block;margin:8px 0 3px;">Trả sau khi qua Xuất Phát (tối đa 5.000K)</label>
+                            <input class="input" type="number" step="100" min="0" max="5000" @bind="_deferredCashRequested" />
+
+                            <div style="margin-top:8px;">
+                                <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:4px;">Ưu đãi tiền thuê từ @target.Name</div>
+                                <div class="seg-pills" style="width:100%;">
+                                    @foreach (var pct in DiscountOptions)
+                                    {
+                                        <button type="button" class="seg-pill @(_discountPctRequested == pct ? "active" : "")" style="flex:1;padding:4px 6px;font-size:0.72rem;" @onclick="() => SetDiscountRequested(pct)">
+                                            @(pct == 0 ? "Không" : pct == 100 ? "Miễn 100%" : $"-{pct}%")
+                                        </button>
+                                    }
+                                </div>
+                                @if (_discountPctRequested > 0)
+                                {
+                                    <div class="seg-pills" style="width:100%;margin-top:5px;">
+                                        @foreach (var uses in UsesOptions)
+                                        {
+                                            <button type="button" class="seg-pill @(_discountUsesRequested == uses ? "active" : "")" style="flex:1;padding:3px 6px;font-size:0.72rem;" @onclick="() => _discountUsesRequested = uses">
+                                                @uses lần
+                                            </button>
+                                        }
+                                    </div>
+                                }
+                            </div>
+
                             @if (target.GetOutOfJailCards.Count > 0)
                             {
                                 <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:0.82rem;">
@@ -179,9 +272,9 @@ else
                                 </label>
                             }
                             <div class="prop-check-list">
-                                @if (targetProps.Count == 0)
+                                @if (targetProps.Count == 0 && targetShares.Count == 0)
                                 {
-                                    <div style="font-size:0.76rem;color:var(--text-muted);padding:4px 0;">Chưa có đất khả dụng để giao dịch.</div>
+                                    <div style="font-size:0.76rem;color:var(--text-muted);padding:4px 0;">Chưa có đất hoặc cổ phần khả dụng để giao dịch.</div>
                                 }
                                 else
                                 {
@@ -191,6 +284,14 @@ else
                                         <label class="prop-check-item">
                                             <input type="checkbox" checked="@_propsRequested.Contains(prop.TileIndex)" @onchange="e => ToggleProp(_propsRequested, prop.TileIndex, e)" />
                                             <span>@tile.Name (@tile.Price.ToString("N0")K)</span>
+                                        </label>
+                                    }
+                                    @foreach (var sp in targetShares)
+                                    {
+                                        var tile = State.Tiles[sp.TileIndex];
+                                        <label class="prop-check-item" style="color:var(--gold);">
+                                            <input type="checkbox" checked="@_sharesRequested.Contains(sp.TileIndex)" @onchange="e => ToggleProp(_sharesRequested, sp.TileIndex, e)" />
+                                            <span>Cổ phần 25%: @tile.Name</span>
                                         </label>
                                     }
                                 }
@@ -207,7 +308,7 @@ else
 
             <div class="modal-footer">
                 <button type="button" class="btn" @onclick="OnClose">Hủy</button>
-                <button type="button" class="btn btn-primary" @onclick="SendOffer">Gửi đề nghị</button>
+                <button type="button" class="btn btn-primary" @onclick="SendOffer">@(_isCounterOffer ? "Gửi trả giá" : "Gửi đề nghị")</button>
             </div>
         </div>
     </div>
@@ -216,16 +317,29 @@ else
 @code {
     [Parameter] public bool DefaultRequestBailout { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
+    private static readonly int[] DiscountOptions = [0, 25, 50, 100];
+    private static readonly int[] UsesOptions = [1, 2, 3, 5];
+
     private GameState State => Session.State!;
+    private string _overrideFromId = string.Empty;
     private string _targetId = string.Empty;
     private int _cashOffered;
     private int _cashRequested;
+    private int _deferredCashOffered;
+    private int _deferredCashRequested;
+    private int _discountPctOffered;
+    private int _discountUsesOffered;
+    private int _discountPctRequested;
+    private int _discountUsesRequested;
     private bool _offerJailCard;
     private bool _requestJailCard;
     private bool _includesBailout;
     private bool _requestsBailout;
+    private bool _isCounterOffer;
     private readonly HashSet<int> _propsOffered = [];
     private readonly HashSet<int> _propsRequested = [];
+    private readonly HashSet<int> _sharesOffered = [];
+    private readonly HashSet<int> _sharesRequested = [];
     private string _error = string.Empty;
 
     protected override void OnInitialized()
@@ -240,6 +354,21 @@ else
     private void OnSessionChanged() => InvokeAsync(StateHasChanged);
     public void Dispose() => Session.Changed -= OnSessionChanged;
 
+    private static string FormatConcession(int pct, int uses)
+        => pct >= 100 ? $"Miễn 100% tiền thuê ({uses} lần)" : $"Giảm {pct}% tiền thuê ({uses} lần)";
+
+    private void SetDiscountOffered(int pct)
+    {
+        _discountPctOffered = pct;
+        _discountUsesOffered = pct == 0 ? 0 : (_discountUsesOffered == 0 ? 1 : _discountUsesOffered);
+    }
+
+    private void SetDiscountRequested(int pct)
+    {
+        _discountPctRequested = pct;
+        _discountUsesRequested = pct == 0 ? 0 : (_discountUsesRequested == 0 ? 1 : _discountUsesRequested);
+    }
+
     private IEnumerable<PropertyState> TradeableProps(string ownerId)
         => State.Properties.Values.Where(p =>
         {
@@ -248,42 +377,92 @@ else
             return gid is null || Session.Engine!.GetGroupProperties(gid).All(gp => gp.Houses == 0);
         });
 
+    private IEnumerable<PropertyState> HeldShares(string playerId)
+        => State.Properties.Values.Where(p => p.ShareholderPlayerId == playerId);
+
     private static void ToggleProp(HashSet<int> set, int index, ChangeEventArgs e)
     {
         if (e.Value is true) set.Add(index);
         else set.Remove(index);
     }
 
+    private async Task StartCounterOffer(TradeOffer pending)
+    {
+        _overrideFromId = pending.ToPlayerId;
+        _targetId = pending.FromPlayerId;
+        _isCounterOffer = true;
+        _cashOffered = pending.CashRequested;
+        _cashRequested = pending.CashOffered;
+        _deferredCashOffered = pending.DeferredCashRequested;
+        _deferredCashRequested = pending.DeferredCashOffered;
+        _discountPctOffered = pending.RentDiscountPercentRequested;
+        _discountUsesOffered = pending.RentDiscountUsesRequested;
+        _discountPctRequested = pending.RentDiscountPercentOffered;
+        _discountUsesRequested = pending.RentDiscountUsesOffered;
+        _offerJailCard = pending.JailCardsRequested > 0;
+        _requestJailCard = pending.JailCardsOffered > 0;
+        _includesBailout = pending.RequestsBailout;
+        _requestsBailout = pending.IncludesBailout;
+        _propsOffered.Clear();
+        foreach (var i in pending.PropertiesRequested) _propsOffered.Add(i);
+        _propsRequested.Clear();
+        foreach (var i in pending.PropertiesOffered) _propsRequested.Add(i);
+        _sharesOffered.Clear();
+        foreach (var i in pending.SharesRequested) _sharesOffered.Add(i);
+        _sharesRequested.Clear();
+        foreach (var i in pending.SharesOffered) _sharesRequested.Add(i);
+        _error = string.Empty;
+
+        await Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.RejectTrade, ActorPlayerId = pending.ToPlayerId });
+    }
+
     private async Task SendOffer()
     {
+        var me = (!string.IsNullOrEmpty(_overrideFromId) ? Session.Engine!.GetPlayer(_overrideFromId) : null) ?? State.CurrentPlayer;
         if (string.IsNullOrEmpty(_targetId)) return;
         var offer = new TradeOffer
         {
-            FromPlayerId = State.CurrentPlayer.Id,
+            FromPlayerId = me.Id,
             ToPlayerId = _targetId,
             CashOffered = Math.Max(0, _cashOffered),
             CashRequested = _requestsBailout ? 0 : Math.Max(0, _cashRequested),
+            DeferredCashOffered = Math.Clamp(_deferredCashOffered, 0, 5_000),
+            DeferredCashRequested = _requestsBailout ? 0 : Math.Clamp(_deferredCashRequested, 0, 5_000),
+            RentDiscountPercentOffered = _discountPctOffered,
+            RentDiscountUsesOffered = _discountPctOffered > 0 ? _discountUsesOffered : 0,
+            RentDiscountPercentRequested = _requestsBailout ? 0 : _discountPctRequested,
+            RentDiscountUsesRequested = _requestsBailout || _discountPctRequested == 0 ? 0 : _discountUsesRequested,
             PropertiesOffered = _propsOffered.ToList(),
             PropertiesRequested = _requestsBailout ? [] : _propsRequested.ToList(),
+            SharesOffered = _sharesOffered.ToList(),
+            SharesRequested = _requestsBailout ? [] : _sharesRequested.ToList(),
             JailCardsOffered = _offerJailCard ? 1 : 0,
             JailCardsRequested = _requestsBailout ? 0 : (_requestJailCard ? 1 : 0),
             IncludesBailout = _includesBailout,
-            RequestsBailout = _requestsBailout
+            RequestsBailout = _requestsBailout,
+            IsCounterOffer = _isCounterOffer
         };
 
-        if (!offer.IncludesBailout && !offer.RequestsBailout
-            && offer.PropertiesOffered.Count == 0
-            && offer.PropertiesRequested.Count == 0
-            && offer.JailCardsOffered == 0
-            && offer.JailCardsRequested == 0)
+        var hasSubstantive = offer.IncludesBailout || offer.RequestsBailout
+            || offer.PropertiesOffered.Count > 0
+            || offer.PropertiesRequested.Count > 0
+            || offer.JailCardsOffered > 0
+            || offer.JailCardsRequested > 0
+            || offer.RentDiscountPercentOffered > 0
+            || offer.RentDiscountPercentRequested > 0
+            || offer.DeferredCashOffered > 0
+            || offer.DeferredCashRequested > 0
+            || offer.SharesOffered.Count > 0
+            || offer.SharesRequested.Count > 0;
+        if (!hasSubstantive)
         {
-            _error = "Giao dịch cần kèm ít nhất 1 ô đất, Thẻ Ra Tù hoặc bảo lãnh ra tù.";
+            _error = "Giao dịch cần kèm ít nhất 1 điều kiện: đất, cổ phần 25%, ưu đãi thuê, trả sau, Thẻ Ra Tù hoặc bảo lãnh.";
             return;
         }
 
         if (Session.IsOnlineMode && !Session.IsOnlineHost)
         {
-            await Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.ProposeTrade, ActorPlayerId = State.CurrentPlayer.Id, TradeOffer = offer });
+            await Session.DispatchActionAsync(new OnlineGameAction { Type = OnlineActionType.ProposeTrade, ActorPlayerId = me.Id, TradeOffer = offer });
             _error = string.Empty;
             await OnClose.InvokeAsync();
             return;

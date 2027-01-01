@@ -528,6 +528,28 @@ public sealed class MonopolyEngine
             return;
         }
 
+        var concession = State.ActiveRentConcessions
+            .Where(c => c.LandlordId == owner.Id && c.BeneficiaryId == player.Id && c.RemainingUses > 0)
+            .OrderByDescending(c => c.DiscountPercent)
+            .FirstOrDefault();
+        var concessionNote = string.Empty;
+        if (concession is not null)
+        {
+            concession.RemainingUses--;
+            var left = concession.RemainingUses;
+            if (left <= 0) State.ActiveRentConcessions.Remove(concession);
+
+            if (concession.DiscountPercent >= 100)
+            {
+                Emit(GameEventType.Info, $"{player.Name} được miễn 100% tiền thuê {tile.Name} của {owner.Name} (còn {left} lần).", player.Id, owner.Id, tileIndex: tile.Index);
+                State.Phase = TurnPhase.TurnEndReady;
+                return;
+            }
+
+            rent = (int)Math.Round(rent * (100 - concession.DiscountPercent) / 100.0);
+            concessionNote = $"giảm {concession.DiscountPercent}% ưu đãi (còn {left} lần)";
+        }
+
         var isShareholder = prop.ShareholderPlayerId == player.Id;
         if (isShareholder)
             rent = (int)Math.Round(rent * 0.75);
@@ -543,7 +565,8 @@ public sealed class MonopolyEngine
         {
             var dividend = (int)Math.Round(rent * 0.25);
             var ownerShare = rent - dividend;
-            ChargePlayer(player, ownerShare, owner.Id, isTaxOrPenalty: false, $"{player.Name} trả {ownerShare:N0}K tiền thuê {tile.Name} cho {owner.Name}.");
+            var suffix = string.IsNullOrEmpty(concessionNote) ? "" : $" ({concessionNote})";
+            ChargePlayer(player, ownerShare, owner.Id, isTaxOrPenalty: false, $"{player.Name} trả {ownerShare:N0}K tiền thuê {tile.Name} cho {owner.Name}{suffix}.");
             if (dividend > 0)
             {
                 player.Money -= dividend;
@@ -553,9 +576,11 @@ public sealed class MonopolyEngine
         }
         else
         {
-            var note = isShareholder
-                ? $"{player.Name} trả {rent:N0}K tiền thuê {tile.Name} cho {owner.Name} (giảm 25% cổ đông)."
-                : $"{player.Name} trả {rent:N0}K tiền thuê {tile.Name} cho {owner.Name}.";
+            var tags = new List<string>();
+            if (!string.IsNullOrEmpty(concessionNote)) tags.Add(concessionNote);
+            if (isShareholder) tags.Add("giảm 25% cổ đông");
+            var suffix = tags.Count > 0 ? $" ({string.Join(", ", tags)})" : "";
+            var note = $"{player.Name} trả {rent:N0}K tiền thuê {tile.Name} cho {owner.Name}{suffix}.";
             ChargePlayer(player, rent, owner.Id, isTaxOrPenalty: false, note);
         }
 
@@ -1538,6 +1563,57 @@ public sealed class MonopolyEngine
         TransferJailCards(from, to, offer.JailCardsOffered);
         TransferJailCards(to, from, offer.JailCardsRequested);
 
+        foreach (var idx in offer.SharesOffered)
+        {
+            var sp = State.Properties[idx];
+            sp.ShareholderPlayerId = sp.OwnerId == to.Id ? null : to.Id;
+        }
+        foreach (var idx in offer.SharesRequested)
+        {
+            var sp = State.Properties[idx];
+            sp.ShareholderPlayerId = sp.OwnerId == from.Id ? null : from.Id;
+        }
+
+        if (offer.RentDiscountPercentOffered > 0 && offer.RentDiscountUsesOffered > 0)
+        {
+            State.ActiveRentConcessions.Add(new RentConcessionContract
+            {
+                LandlordId = from.Id,
+                BeneficiaryId = to.Id,
+                DiscountPercent = offer.RentDiscountPercentOffered,
+                RemainingUses = offer.RentDiscountUsesOffered
+            });
+        }
+        if (offer.RentDiscountPercentRequested > 0 && offer.RentDiscountUsesRequested > 0)
+        {
+            State.ActiveRentConcessions.Add(new RentConcessionContract
+            {
+                LandlordId = to.Id,
+                BeneficiaryId = from.Id,
+                DiscountPercent = offer.RentDiscountPercentRequested,
+                RemainingUses = offer.RentDiscountUsesRequested
+            });
+        }
+
+        if (offer.DeferredCashOffered > 0)
+        {
+            State.ActiveDeferredPayments.Add(new DeferredPaymentContract
+            {
+                PayerId = from.Id,
+                ReceiverId = to.Id,
+                Amount = offer.DeferredCashOffered
+            });
+        }
+        if (offer.DeferredCashRequested > 0)
+        {
+            State.ActiveDeferredPayments.Add(new DeferredPaymentContract
+            {
+                PayerId = to.Id,
+                ReceiverId = from.Id,
+                Amount = offer.DeferredCashRequested
+            });
+        }
+
         if (offer.IncludesBailout && to.InJail)
         {
             PayToBank(from, State.Config.JailBail, asTaxOrPenalty: false);
@@ -1559,13 +1635,44 @@ public sealed class MonopolyEngine
     public void RejectTrade()
     {
         if (State.PendingTrade is null) return;
+        var key = $"{State.PendingTrade.FromPlayerId}->{State.PendingTrade.ToPlayerId}";
+        State.TradeRejectCooldownRound[key] = State.RoundNumber + 3;
         Emit(GameEventType.Info, "Đề nghị giao dịch đã bị từ chối.");
         State.PendingTrade = null;
+    }
+
+    private static bool IsValidRentConcession(int percent, int uses)
+    {
+        if (percent == 0 && uses == 0) return true;
+        return percent is 25 or 50 or 100 && uses is 1 or 2 or 3 or 5;
     }
 
     private bool ValidateTradeOffer(TradeOffer offer, PlayerState from, PlayerState to)
     {
         if (offer.IncludesBailout && offer.RequestsBailout) return false;
+        if (!IsValidRentConcession(offer.RentDiscountPercentOffered, offer.RentDiscountUsesOffered)) return false;
+        if (!IsValidRentConcession(offer.RentDiscountPercentRequested, offer.RentDiscountUsesRequested)) return false;
+        if (offer.DeferredCashOffered is < 0 or > 5_000 || offer.DeferredCashRequested is < 0 or > 5_000) return false;
+
+        if (offer.SharesOffered.Count > 0 || offer.SharesRequested.Count > 0)
+        {
+            if (!State.Config.EnablePropertyShares) return false;
+            if (offer.SharesOffered.Distinct().Count() != offer.SharesOffered.Count) return false;
+            if (offer.SharesRequested.Distinct().Count() != offer.SharesRequested.Count) return false;
+            if (offer.SharesOffered.Any(i => !State.Properties.TryGetValue(i, out var p) || p.ShareholderPlayerId != from.Id)) return false;
+            if (offer.SharesRequested.Any(i => !State.Properties.TryGetValue(i, out var p) || p.ShareholderPlayerId != to.Id)) return false;
+
+            if (State.Config.MaxSharesPerPlayer > 0)
+            {
+                var toHeld = State.Properties.Values.Count(p => p.ShareholderPlayerId == to.Id);
+                var toNew = offer.SharesOffered.Count(i => State.Properties[i].OwnerId != to.Id);
+                if (toHeld - offer.SharesRequested.Count + toNew > State.Config.MaxSharesPerPlayer) return false;
+
+                var fromHeld = State.Properties.Values.Count(p => p.ShareholderPlayerId == from.Id);
+                var fromNew = offer.SharesRequested.Count(i => State.Properties[i].OwnerId != from.Id);
+                if (fromHeld - offer.SharesOffered.Count + fromNew > State.Config.MaxSharesPerPlayer) return false;
+            }
+        }
 
         var fromBailCost = 0;
         var toBailCost = 0;
@@ -1577,17 +1684,31 @@ public sealed class MonopolyEngine
         else if (offer.RequestsBailout)
         {
             if (!from.InJail || to.InJail) return false;
-            if (offer.CashRequested > 0 || offer.PropertiesRequested.Count > 0 || offer.JailCardsRequested > 0) return false;
+            if (offer.CashRequested > 0
+                || offer.PropertiesRequested.Count > 0
+                || offer.JailCardsRequested > 0
+                || offer.RentDiscountPercentRequested > 0
+                || offer.RentDiscountUsesRequested > 0
+                || offer.DeferredCashRequested > 0
+                || offer.SharesRequested.Count > 0)
+                return false;
             toBailCost = State.Config.JailBail;
         }
 
         if (offer.CashOffered < 0 || offer.CashRequested < 0) return false;
-        if (!offer.IncludesBailout && !offer.RequestsBailout
-            && offer.PropertiesOffered.Count == 0
-            && offer.PropertiesRequested.Count == 0
-            && offer.JailCardsOffered == 0
-            && offer.JailCardsRequested == 0)
-            return false;
+        var hasSubstantiveItem = offer.IncludesBailout
+            || offer.RequestsBailout
+            || offer.PropertiesOffered.Count > 0
+            || offer.PropertiesRequested.Count > 0
+            || offer.JailCardsOffered > 0
+            || offer.JailCardsRequested > 0
+            || offer.RentDiscountPercentOffered > 0
+            || offer.RentDiscountPercentRequested > 0
+            || offer.DeferredCashOffered > 0
+            || offer.DeferredCashRequested > 0
+            || offer.SharesOffered.Count > 0
+            || offer.SharesRequested.Count > 0;
+        if (!hasSubstantiveItem) return false;
         if (from.Money < offer.CashOffered + fromBailCost || to.Money < offer.CashRequested + toBailCost) return false;
         if (from.GetOutOfJailCards.Count < offer.JailCardsOffered || to.GetOutOfJailCards.Count < offer.JailCardsRequested) return false;
         if (offer.PropertiesOffered.Any(i => !IsTradeableProperty(from.Id, i))) return false;
@@ -1798,6 +1919,16 @@ public sealed class MonopolyEngine
                 Emit(GameEventType.MoneyTransfer, $"{player.Name} trả lãi vay {interest:N0}K cho {lender.Name}.", player.Id, lender.Id, interest);
             }
         }
+
+        foreach (var deferred in State.ActiveDeferredPayments.Where(d => d.PayerId == player.Id).ToList())
+        {
+            State.ActiveDeferredPayments.Remove(deferred);
+            var receiver = GetPlayer(deferred.ReceiverId);
+            if (receiver is null || receiver.IsBankrupt || deferred.Amount <= 0) continue;
+            player.Money -= deferred.Amount;
+            receiver.Money += deferred.Amount;
+            Emit(GameEventType.MoneyTransfer, $"{player.Name} thanh toán trả sau {deferred.Amount:N0}K cho {receiver.Name} khi qua ô Xuất Phát.", player.Id, receiver.Id, deferred.Amount);
+        }
     }
 
     private bool IsTradeableProperty(string ownerId, int tileIndex)
@@ -1911,6 +2042,8 @@ public sealed class MonopolyEngine
         player.BankDeposit = 0;
         player.BankLoan = 0;
         State.ActivePlayerLoans.RemoveAll(l => l.BorrowerId == player.Id || l.LenderId == player.Id);
+        State.ActiveRentConcessions.RemoveAll(c => c.LandlordId == player.Id || c.BeneficiaryId == player.Id);
+        State.ActiveDeferredPayments.RemoveAll(d => d.PayerId == player.Id || d.ReceiverId == player.Id);
         State.BonusRollAvailable = false;
         State.PendingDebtAmount = 0;
 
@@ -1971,6 +2104,8 @@ public sealed class MonopolyEngine
         player.BankDeposit = 0;
         player.BankLoan = 0;
         State.ActivePlayerLoans.RemoveAll(l => l.BorrowerId == player.Id || l.LenderId == player.Id);
+        State.ActiveRentConcessions.RemoveAll(c => c.LandlordId == player.Id || c.BeneficiaryId == player.Id);
+        State.ActiveDeferredPayments.RemoveAll(d => d.PayerId == player.Id || d.ReceiverId == player.Id);
         State.BonusRollAvailable = false;
         State.PendingDebtAmount = 0;
         State.PendingDebtCreditorId = null;
@@ -2029,6 +2164,7 @@ public sealed class MonopolyEngine
         State.RolledDouble = false;
         State.ExitedJailByDoubleThisTurn = false;
         State.PendingTrade = null;
+        State.BotProposedTradeThisTurn = false;
 
         var startIdx = State.CurrentPlayerIndex;
         for (var i = 1; i <= State.Players.Count; i++)

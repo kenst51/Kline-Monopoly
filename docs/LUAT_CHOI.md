@@ -100,7 +100,13 @@ Khi dừng vào ô đã có chủ (và không bị thế chấp):
 ## 8. Giao Dịch Giữa Người Chơi (Trade)
 
 - Trong lượt của mình (trước hoặc sau khi tung xúc xắc), người chơi có thể gửi đề nghị **Giao Dịch** với bất kỳ người chơi nào khác.
-- Vật phẩm có thể trao đổi: **Tiền mặt**, **Sổ đỏ bất động sản** (nhóm màu đó chưa có nhà/khách sạn) và **Thẻ Ra Tù Miễn Phí**.
+- Vật phẩm và điều kiện có thể trao đổi:
+  - **Tiền mặt**, **Sổ đỏ bất động sản** (nhóm màu đó chưa có nhà/khách sạn) và **Thẻ Ra Tù Miễn Phí**.
+  - **Ưu đãi tiền thuê (Giảm giá / Miễn thuê):** Cam kết giảm `25%`, `50%` hoặc `100%` (Miễn thuê) tiền thuê cho đối tác trong `1 / 2 / 3 / 5` lần dừng trúng bất kỳ ô đất nào của mình. Nếu có nhiều hợp đồng với cùng 1 chủ đất, hệ thống ưu tiên dùng **mức giảm cao nhất trước**; nếu đồng thời giữ **Cổ phần 25%** trên ô đó thì giảm nối tiếp trên phần thuê còn lại.
+  - **Trả sau khi qua Xuất Phát (`0..5.000K`):** Tự động trích tiền chuyển cho đối tác ở lần kế tiếp đi qua ô Xuất Phát.
+  - **Chuyển nhượng Cổ phần 25%:** Chuyển suất cổ phần đang nắm giữ cho người chơi khác; nếu trả lại đúng chủ đất thì tự động xóa cổ đông, khôi phục 100% quyền sở hữu.
+  - **Trả giá lại (Counter-offer):** Khi nhận đề nghị giao dịch, có thể bấm **Trả giá lại** để hủy đề nghị cũ và mở sẵn form đảo chiều nhằm thương lượng tiếp.
+- **Bot AI:** Định giá đủ cả Ưu đãi tiền thuê, Trả sau và Cổ phần 25%; biết **Trả giá lại** khi nhận kèo hơi lỗ từ người chơi; chủ động **kêu gọi bảo lãnh** (từ lượt 2 trong tù) và đề nghị mua ô chốt bộ màu (tối đa 1 kèo/lượt, cooldown 3 vòng nếu bị từ chối).
 - Nếu giao dịch một ô đất đang bị thế chấp, người nhận giữ nguyên trạng thái thế chấp của ô đất đó.
 
 ---

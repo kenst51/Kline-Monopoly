@@ -70,8 +70,20 @@ public static class BotAiPlayer
             var recipient = engine.GetPlayer(trade.ToPlayerId);
             if (recipient is { IsBot: true })
             {
-                if (EvaluateTrade(engine, recipient, trade)) engine.AcceptTrade();
-                else engine.RejectTrade();
+                var (accepted, receiveVal, neededVal) = EvaluateTradeDetailed(engine, recipient, trade);
+                if (accepted)
+                {
+                    engine.AcceptTrade();
+                }
+                else if (TryBuildCounterOffer(engine, recipient, trade, receiveVal, neededVal) is { } counter)
+                {
+                    engine.RejectTrade();
+                    engine.ProposeTrade(counter);
+                }
+                else
+                {
+                    engine.RejectTrade();
+                }
                 return;
             }
         }
@@ -92,6 +104,8 @@ public static class BotAiPlayer
             case TurnPhase.WaitingForRoll:
                 if (player.InJail && player.GetOutOfJailCards.Count > 0)
                     engine.UseGetOutOfJailCard(player.Id);
+                else if (player.InJail && TryProposeBailoutRequest(engine, player))
+                    return;
                 engine.RollBothDice();
                 break;
 
@@ -125,6 +139,8 @@ public static class BotAiPlayer
                     TryManageShares(engine, player);
                     TryManageLandInsurance(engine, player);
                     TryManageBanking(engine, player);
+                    if (TryProposeStrategicTrade(engine, player))
+                        return;
                 }
                 engine.EndTurn();
                 break;
@@ -484,17 +500,48 @@ public static class BotAiPlayer
         }
     }
 
-    private static bool EvaluateTrade(MonopolyEngine engine, PlayerState recipient, TradeOffer offer)
+    private static bool IsOnTradeCooldown(GameState state, string fromId, string toId)
+        => state.TradeRejectCooldownRound.TryGetValue($"{fromId}->{toId}", out var untilRound) && state.RoundNumber < untilRound;
+
+    private static int EstimateRentConcessionValue(MonopolyEngine engine, string landlordId, int percent, int uses)
+    {
+        if (percent <= 0 || uses <= 0) return 0;
+        var ownedProps = engine.State.Properties.Values
+            .Where(p => p.OwnerId == landlordId && !p.IsMortgaged)
+            .ToList();
+        var avgRent = ownedProps.Count == 0
+            ? 600
+            : (int)Math.Round(ownedProps.Average(p => engine.CalculateRent(p.TileIndex, 7)));
+        var baseRent = Math.Max(300, avgRent);
+        return (int)Math.Round(baseRent * (percent / 100.0) * uses);
+    }
+
+    private static int EstimateSharesValue(GameState state, string recipientId, IEnumerable<int> tileIndices)
+        => tileIndices.Sum(idx =>
+        {
+            if (!state.Properties.TryGetValue(idx, out var prop)) return 0;
+            var price = state.Tiles[idx].Price;
+            return (int)Math.Round(price * (prop.OwnerId == recipientId ? 0.55 : 0.40));
+        });
+
+    private static (bool Accepted, int ReceiveValue, int NeededValue) EvaluateTradeDetailed(MonopolyEngine engine, PlayerState recipient, TradeOffer offer)
     {
         var state = engine.State;
         var receiveValue = offer.CashOffered
             + offer.JailCardsOffered * 500
             + offer.PropertiesOffered.Sum(i => state.Tiles[i].Price)
-            + (offer.IncludesBailout ? 500 : 0);
+            + (offer.IncludesBailout ? 500 : 0)
+            + (int)Math.Round(offer.DeferredCashOffered * 0.85)
+            + EstimateRentConcessionValue(engine, offer.FromPlayerId, offer.RentDiscountPercentOffered, offer.RentDiscountUsesOffered)
+            + EstimateSharesValue(state, recipient.Id, offer.SharesOffered);
+
         var giveValue = offer.CashRequested
             + offer.JailCardsRequested * 500
             + offer.PropertiesRequested.Sum(i => state.Tiles[i].Price)
-            + (offer.RequestsBailout ? 500 : 0);
+            + (offer.RequestsBailout ? 500 : 0)
+            + (int)Math.Round(offer.DeferredCashRequested * 0.85)
+            + EstimateRentConcessionValue(engine, recipient.Id, offer.RentDiscountPercentRequested, offer.RentDiscountUsesRequested)
+            + EstimateSharesValue(state, offer.FromPlayerId, offer.SharesRequested);
 
         if (recipient.BotDifficulty != BotDifficulty.Easy)
         {
@@ -511,7 +558,163 @@ public static class BotAiPlayer
             BotDifficulty.Free => 0.85 + Random.Shared.NextDouble() * 0.45,
             _ => 1.10
         };
-        return receiveValue >= giveValue * threshold;
+        var neededValue = (int)Math.Ceiling(giveValue * threshold);
+        return (receiveValue >= neededValue, receiveValue, neededValue);
+    }
+
+    private static TradeOffer? TryBuildCounterOffer(MonopolyEngine engine, PlayerState bot, TradeOffer incoming, int receiveValue, int neededValue)
+    {
+        var state = engine.State;
+        if (incoming.IsCounterOffer || incoming.RequestsBailout || bot.BotDifficulty == BotDifficulty.Easy) return null;
+        if (neededValue <= 0 || receiveValue < neededValue * 0.70) return null;
+
+        var sender = engine.GetPlayer(incoming.FromPlayerId);
+        if (sender is null || sender.IsBot || sender.IsBankrupt) return null;
+
+        var shortfall = Math.Max(100, (int)Math.Ceiling((neededValue - receiveValue) / 100.0) * 100);
+        var counter = new TradeOffer
+        {
+            FromPlayerId = bot.Id,
+            ToPlayerId = sender.Id,
+            CashOffered = incoming.CashRequested,
+            CashRequested = incoming.CashOffered,
+            PropertiesOffered = [.. incoming.PropertiesRequested],
+            PropertiesRequested = [.. incoming.PropertiesOffered],
+            JailCardsOffered = incoming.JailCardsRequested,
+            JailCardsRequested = incoming.JailCardsOffered,
+            RentDiscountPercentOffered = incoming.RentDiscountPercentRequested,
+            RentDiscountUsesOffered = incoming.RentDiscountUsesRequested,
+            RentDiscountPercentRequested = incoming.RentDiscountPercentOffered,
+            RentDiscountUsesRequested = incoming.RentDiscountUsesOffered,
+            DeferredCashOffered = incoming.DeferredCashRequested,
+            DeferredCashRequested = incoming.DeferredCashOffered,
+            SharesOffered = [.. incoming.SharesRequested],
+            SharesRequested = [.. incoming.SharesOffered],
+            IsCounterOffer = true
+        };
+
+        if (sender.Money >= counter.CashRequested + shortfall)
+        {
+            counter.CashRequested += shortfall;
+        }
+        else if (counter.RentDiscountPercentRequested == 0)
+        {
+            counter.RentDiscountPercentRequested = shortfall >= 600 ? 50 : 25;
+            counter.RentDiscountUsesRequested = 2;
+        }
+        else if (counter.DeferredCashRequested + shortfall <= 5_000)
+        {
+            counter.DeferredCashRequested += Math.Min(shortfall, 5_000 - counter.DeferredCashRequested);
+        }
+        else
+        {
+            return null;
+        }
+
+        return counter;
+    }
+
+    private static bool TryProposeBailoutRequest(MonopolyEngine engine, PlayerState bot)
+    {
+        var state = engine.State;
+        if (state.BotProposedTradeThisTurn || state.PendingTrade is not null) return false;
+        if (bot.BotDifficulty == BotDifficulty.Easy || bot.JailTurns < 1) return false;
+
+        var bail = state.Config.JailBail;
+        var target = state.Players
+            .Where(p => !p.IsBankrupt && !p.InJail && p.Id != bot.Id && p.Money >= bail + 500 && !IsOnTradeCooldown(state, bot.Id, p.Id))
+            .OrderByDescending(p => p.Money)
+            .FirstOrDefault();
+        if (target is null) return false;
+
+        var offer = new TradeOffer
+        {
+            FromPlayerId = bot.Id,
+            ToPlayerId = target.Id,
+            RequestsBailout = true,
+            CashOffered = Math.Min(200, Math.Max(0, bot.Money)),
+            RentDiscountPercentOffered = 50,
+            RentDiscountUsesOffered = 2,
+            DeferredCashOffered = bot.Money < 200 ? 600 : 0
+        };
+
+        if (engine.ProposeTrade(offer))
+        {
+            state.BotProposedTradeThisTurn = true;
+            return true;
+        }
+        return false;
+    }
+
+    private static bool TryProposeStrategicTrade(MonopolyEngine engine, PlayerState bot)
+    {
+        var state = engine.State;
+        if (state.BotProposedTradeThisTurn || state.PendingTrade is not null || bot.IsInDebt) return false;
+        if (bot.BotDifficulty == BotDifficulty.Easy) return false;
+
+        // Find a color group where the bot is missing exactly 1 property owned by a rival
+        foreach (var group in state.ColorGroups)
+        {
+            var groupProps = engine.GetGroupProperties(group.Id);
+            if (groupProps.Count <= 1 || groupProps.Any(p => p.Houses > 0)) continue;
+
+            var unownedByBot = groupProps.Where(p => p.OwnerId != bot.Id).ToList();
+            if (unownedByBot.Count != 1) continue;
+
+            var targetProp = unownedByBot[0];
+            if (targetProp.OwnerId is null || IsOnTradeCooldown(state, bot.Id, targetProp.OwnerId)) continue;
+
+            var owner = engine.GetPlayer(targetProp.OwnerId);
+            if (owner is null || owner.IsBankrupt || owner.IsInDebt) continue;
+
+            var tilePrice = state.Tiles[targetProp.TileIndex].Price;
+            var fairCash = (int)Math.Round(tilePrice * (bot.BotDifficulty == BotDifficulty.Hard ? 1.15 : 1.05));
+            var cashToOffer = Math.Min(Math.Max(0, bot.Money - 500), fairCash);
+            var gap = Math.Max(0, fairCash - cashToOffer);
+
+            var offer = new TradeOffer
+            {
+                FromPlayerId = bot.Id,
+                ToPlayerId = owner.Id,
+                PropertiesRequested = [targetProp.TileIndex],
+                CashOffered = cashToOffer,
+                DeferredCashOffered = Math.Min(800, gap),
+                RentDiscountPercentOffered = gap > 0 ? 25 : 0,
+                RentDiscountUsesOffered = gap > 0 ? 2 : 0
+            };
+
+            if (engine.ProposeTrade(offer))
+            {
+                state.BotProposedTradeThisTurn = true;
+                return true;
+            }
+        }
+
+        // Free bot occasionally initiates a spontaneous concession offer
+        if (bot.BotDifficulty == BotDifficulty.Free && Random.Shared.NextDouble() < 0.15)
+        {
+            var rival = state.Players
+                .Where(p => !p.IsBankrupt && p.Id != bot.Id && p.Money >= 500 && !IsOnTradeCooldown(state, bot.Id, p.Id))
+                .FirstOrDefault();
+            if (rival is not null)
+            {
+                var offer = new TradeOffer
+                {
+                    FromPlayerId = bot.Id,
+                    ToPlayerId = rival.Id,
+                    RentDiscountPercentOffered = 25,
+                    RentDiscountUsesOffered = 2,
+                    CashRequested = 300
+                };
+                if (engine.ProposeTrade(offer))
+                {
+                    state.BotProposedTradeThisTurn = true;
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private static bool WouldCompleteGroup(GameState state, string playerId, int targetTileIndex)

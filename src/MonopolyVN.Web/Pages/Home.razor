@@ -10,10 +10,10 @@
     <div id="lobby3dPreview" class="menu-3d-backdrop"></div>
     <div class="menu-3d-scrim"></div>
 
-    @* Top-Left Compact Profile Pill *@
-    <button type="button" class="menu-profile-pill" @onclick='() => _activePanel = "wardrobe"' title="Mở Tủ Nhân Vật">
-        <CharacterAvatar SkinId="@_profile.SkinId" ColorHex="@_profile.ColorHex" Size="40" />
-        <div class="menu-profile-meta">
+    @* Top-Left Compact Profile Chip (always visible on Desktop & Mobile) *@
+    <button type="button" class="game-profile-chip" @onclick='() => _activePanel = "wardrobe"' title="Mở Tủ Nhân Vật">
+        <CharacterAvatar SkinId="@_profile.SkinId" ColorHex="@_profile.ColorHex" Size="36" />
+        <div class="game-profile-meta">
             <strong>@_profile.Name</strong>
             <span>@CharacterSkinCatalog.GetById(_profile.SkinId).Name · Đổi skin</span>
         </div>
@@ -21,79 +21,67 @@
 
     @if (_activePanel == "menu")
     {
-        <main class="menu-title-layer">
-            <div class="menu-hero-crest">
-                <img src="images/kline-space-logo.jpg" alt="Kline Space" class="menu-hero-logo" />
-                <div class="menu-hero-text">
-                    <h1>KLINE MONOPOLY</h1>
-                    <span class="menu-hero-badge">SAIGON DIORAMA EDITION</span>
-                </div>
+        <main class="game-title-layer">
+            <div class="game-title-emblem">
+                <img src="images/kline-space-logo.jpg" alt="Kline Space" class="game-title-logo" />
+                <h1>KLINE MONOPOLY</h1>
+                <span class="game-title-sub">SAIGON DIORAMA EDITION</span>
             </div>
 
-            <div class="menu-blocks-grid">
-                @if (OnlineRoom.HasActiveRoom)
-                {
-                    <button type="button" class="mode-block mode-continue" @onclick="ReenterOnlineRoom">
-                        <div class="mode-block-icon"><UiIcon Name="globe" /></div>
-                        <div class="mode-block-body">
-                            <strong>QUAY LẠI PHÒNG (@OnlineRoom.RoomCode)</strong>
-                            <span>@(OnlineRoom.IsInMatch ? "Ván đấu đang diễn ra" : $"{OnlineRoom.LobbyPlayers.Count} người đang chờ")</span>
-                        </div>
+            <div class="game-bottom-zone">
+                <div class="game-play-cluster">
+                    @if (OnlineRoom.HasActiveRoom)
+                    {
+                        <button type="button" class="game-cta-sub game-cta-room" @onclick="ReenterOnlineRoom">
+                            <UiIcon Name="globe" />
+                            <span>VỀ PHÒNG @OnlineRoom.RoomCode</span>
+                        </button>
+                    }
+
+                    <button type="button" class="game-cta-main" @onclick='() => { _activePanel = "setup"; _setupTab = "quick"; }'>
+                        <UiIcon Name="dice" />
+                        <span>CHƠI NGAY</span>
                     </button>
-                }
 
-                <button type="button" class="mode-block mode-play" @onclick='() => { _activePanel = "setup"; _setupTab = "quick"; }'>
-                    <div class="mode-block-icon"><UiIcon Name="dice" /></div>
-                    <div class="mode-block-body">
-                        <strong>CHƠI NGAY</strong>
-                        <span>Tạo ván mới · Chơi với Bot hoặc Pass &amp; Play</span>
+                    <div class="game-play-secondary">
+                        @if (Session.HasSavedGame)
+                        {
+                            <button type="button" class="game-cta-sub game-cta-continue" @onclick="ContinueSavedGame">
+                                <UiIcon Name="save" />
+                                <span>TIẾP TỤC</span>
+                            </button>
+                        }
+                        <button type="button" class="game-cta-sub game-cta-online" @onclick='() => _activePanel = "online"'>
+                            <UiIcon Name="globe" />
+                            <span>PHÒNG ONLINE</span>
+                        </button>
                     </div>
-                </button>
+                </div>
 
-                @if (Session.HasSavedGame)
-                {
-                    <button type="button" class="mode-block mode-continue" @onclick="ContinueSavedGame">
-                        <div class="mode-block-icon"><UiIcon Name="save" /></div>
-                        <div class="mode-block-body">
-                            <strong>TIẾP TỤC VÁN</strong>
-                            <span>Khôi phục ván đấu đang lưu trên máy</span>
-                        </div>
+                <nav class="game-bottom-nav" aria-label="Tiện ích sảnh chính">
+                    <button type="button" class="game-nav-item" @onclick='() => _activePanel = "wardrobe"'>
+                        <CharacterAvatar SkinId="@_profile.SkinId" ColorHex="@_profile.ColorHex" Size="26" />
+                        <span>Nhân vật</span>
                     </button>
-                }
-
-                <button type="button" class="mode-block mode-online" @onclick='() => _activePanel = "online"'>
-                    <div class="mode-block-icon"><UiIcon Name="globe" /></div>
-                    <div class="mode-block-body">
-                        <strong>PHÒNG ONLINE</strong>
-                        <span>Tạo hoặc vào phòng P2P bằng mã phòng</span>
-                    </div>
-                </button>
-
-                <button type="button" class="mode-block mode-wardrobe" @onclick='() => _activePanel = "wardrobe"'>
-                    <div class="mode-block-icon">
-                        <CharacterAvatar SkinId="@_profile.SkinId" ColorHex="@_profile.ColorHex" Size="42" />
-                    </div>
-                    <div class="mode-block-body">
-                        <strong>TỦ NHÂN VẬT</strong>
-                        <span>12 skin thường · 8 VIP</span>
-                    </div>
-                </button>
-
-                <button type="button" class="mode-block mode-cards" @onclick="() => _showCustomCardModal = true">
-                    <div class="mode-block-icon"><UiIcon Name="plus" /></div>
-                    <div class="mode-block-body">
-                        <strong>THẺ TỰ CHẾ (@Config.CustomCards.Count)</strong>
-                        <span>Thêm ý tưởng Cơ Hội / Khí Vận</span>
-                    </div>
-                </button>
-
-                <button type="button" class="mode-block mode-guide" @onclick="OpenWelcomeGuide">
-                    <div class="mode-block-icon"><UiIcon Name="book" /></div>
-                    <div class="mode-block-body">
-                        <strong>HƯỚNG DẪN</strong>
-                        <span>Mẹo điều khiển 3D &amp; cách chơi nhanh</span>
-                    </div>
-                </button>
+                    <button type="button" class="game-nav-item" @onclick="() => _showCustomCardModal = true">
+                        <span class="game-nav-icon-wrap">
+                            <UiIcon Name="plus" />
+                            @if (Config.CustomCards.Count > 0)
+                            {
+                                <span class="game-nav-badge">@Config.CustomCards.Count</span>
+                            }
+                        </span>
+                        <span>Thẻ chế</span>
+                    </button>
+                    <button type="button" class="game-nav-item" @onclick="OpenWelcomeGuide">
+                        <span class="game-nav-icon-wrap"><UiIcon Name="help" /></span>
+                        <span>Hướng dẫn</span>
+                    </button>
+                    <button type="button" class="game-nav-item" @onclick="() => { Session.ShowRulesModal = true; Session.Notify(); }">
+                        <span class="game-nav-icon-wrap"><UiIcon Name="book" /></span>
+                        <span>Bộ luật</span>
+                    </button>
+                </nav>
             </div>
         </main>
     }

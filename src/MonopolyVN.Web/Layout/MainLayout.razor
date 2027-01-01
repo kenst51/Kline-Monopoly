@@ -39,10 +39,13 @@
             <button type="button" class="btn btn-sm btn-icon" @onclick="() => Session.ToggleThemeAsync()" title="@(Session.IsDarkTheme ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối")">
                 <UiIcon Name="@(Session.IsDarkTheme ? "sun" : "moon")" />
             </button>
-            <button type="button" class="btn btn-sm" @onclick="() => { Session.ShowRulesModal = true; Session.Notify(); }">
-                <UiIcon Name="book" />
-                <span>Bộ Luật</span>
-            </button>
+            @if (!isHomeRoute)
+            {
+                <button type="button" class="btn btn-sm" @onclick="() => { Session.ShowRulesModal = true; Session.Notify(); }">
+                    <UiIcon Name="book" />
+                    <span>Bộ Luật</span>
+                </button>
+            }
         </div>
     </header>
 

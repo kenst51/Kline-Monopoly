@@ -137,6 +137,10 @@ public sealed class GameState
     public TradeOffer? PendingTrade { get; set; }
     public PlayerLoan? PendingLoanRequest { get; set; }
     public List<PlayerLoan> ActivePlayerLoans { get; set; } = [];
+    public List<RentConcessionContract> ActiveRentConcessions { get; set; } = [];
+    public List<DeferredPaymentContract> ActiveDeferredPayments { get; set; } = [];
+    public Dictionary<string, int> TradeRejectCooldownRound { get; set; } = [];
+    public bool BotProposedTradeThisTurn { get; set; }
 
     public List<GameEvent> Events { get; set; } = [];
     public List<ChatMessage> ChatMessages { get; set; } = [];

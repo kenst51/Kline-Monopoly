@@ -75,7 +75,9 @@ else
                     var ownedProps = state.Properties.Values.Where(pr => pr.OwnerId == p.Id).OrderBy(pr => pr.TileIndex).ToList();
                     var hasDelta = Session.PlayerMoneyDeltas.TryGetValue(p.Id, out var delta);
                     <div class="hud-glass hud-player-card @(isTurn ? "active" : "") @(p.IsBankrupt ? "bankrupt" : "")"
-                         style="border-left-color:@p.ColorHex;">
+                         style="border-left-color:@p.ColorHex;cursor:pointer;"
+                         title="Chạm để xem Sổ tài sản"
+                         @onclick="() => _portfolioPlayerId = p.Id">
                         @if (hasDelta && delta is not null)
                         {
                             <div @key="delta.Token" class="player-money-delta @(delta.Amount >= 0 ? "pos" : "neg")">
@@ -91,12 +93,12 @@ else
                                 </div>
                                 <div class="hud-player-money-line">
                                     <strong class="@(p.Money < 0 ? "neg" : "")">@p.Money.ToString("N0")K</strong>
-                                    <button type="button" class="mini-link-btn" @onclick="() => _portfolioPlayerId = p.Id">
+                                    <button type="button" class="mini-link-btn" @onclick:stopPropagation="true" @onclick="() => _portfolioPlayerId = p.Id">
                                         @ownedProps.Count đất
                                     </button>
                                     @if (!p.IsBankrupt)
                                     {
-                                        <button type="button" class="mini-link-btn" title="Soi vị trí trên bàn cờ" @onclick="() => FocusPlayer(p.Id)">
+                                        <button type="button" class="mini-link-btn" title="Soi vị trí trên bàn cờ" @onclick:stopPropagation="true" @onclick="() => FocusPlayer(p.Id)">
                                             Soi
                                         </button>
                                     }
@@ -131,19 +133,20 @@ else
                                             class="prop-chip-dot @(op.IsMortgaged ? "mortgaged" : "") @(op.Houses == 5 ? "has-hotel" : "")"
                                             style="background:@dotColor;"
                                             title="@(ot.Name + suffix)"
+                                            @onclick:stopPropagation="true"
                                             @onclick="() => _selectedTileIndex = op.TileIndex"></button>
                                 }
                             </div>
                         }
                         @if (p.GetOutOfJailCards.Count > 0 && !p.IsBot && (!Session.IsOnlineMode || Session.LocalPlayerId == p.Id) && p.Id == current.Id)
                         {
-                            <button type="button" class="btn btn-sm" style="margin-top:5px;width:100%;" @onclick="() => SellJailCard(p.Id)">
+                            <button type="button" class="btn btn-sm" style="margin-top:5px;width:100%;" @onclick:stopPropagation="true" @onclick="() => SellJailCard(p.Id)">
                                 Bán Thẻ Ra Tù (+500K)
                             </button>
                         }
                         @if (Session.IsOnlineMode && Session.IsOnlineHost && p.IsDisconnected && !p.IsBot && !p.IsBankrupt)
                         {
-                            <button type="button" class="btn btn-sm btn-danger" style="margin-top:5px;width:100%;" @onclick="() => AssignBotTakeover(p.Id)">
+                            <button type="button" class="btn btn-sm btn-danger" style="margin-top:5px;width:100%;" @onclick:stopPropagation="true" @onclick="() => AssignBotTakeover(p.Id)">
                                 Cho Bot chơi thay
                             </button>
                         }
@@ -156,6 +159,9 @@ else
         <div class="hud-right-stack">
             @* Mobile-only compact triggers *@
             <div class="hud-glass hud-mobile-cam-triggers">
+                <span class="hud-mobile-round-chip">
+                    Vòng @state.RoundNumber@(state.ActiveMarketEvent is not null ? $" · {state.ActiveMarketEvent.Title}" : "")
+                </span>
                 <button type="button" class="tactile-chip @(_showMobileCamMenu ? "active" : "")" @onclick="() => { _showMobileCamMenu = !_showMobileCamMenu; _showMobileMoreMenu = false; }">
                     Góc nhìn
                 </button>
@@ -394,7 +400,10 @@ else
     }
     @if (!string.IsNullOrEmpty(_portfolioPlayerId))
     {
-        <PortfolioModal PlayerId="@_portfolioPlayerId" OnInspectTile="idx => { _portfolioPlayerId = null; _selectedTileIndex = idx; }" OnClose="() => _portfolioPlayerId = null" />
+        <PortfolioModal PlayerId="@_portfolioPlayerId"
+                        OnInspectTile="idx => { _portfolioPlayerId = null; _selectedTileIndex = idx; }"
+                        OnFocusPlayer="async pid => { _portfolioPlayerId = null; await FocusPlayer(pid); }"
+                        OnClose="() => _portfolioPlayerId = null" />
     }
     @if (_showSurrenderConfirm)
     {

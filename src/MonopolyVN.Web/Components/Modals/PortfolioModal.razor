@@ -27,7 +27,15 @@
                         </div>
                     </div>
                 </div>
-                <button type="button" class="btn btn-icon btn-sm" @onclick="OnClose"><UiIcon Name="close" /></button>
+                <div style="display:flex;align-items:center;gap:6px;">
+                    @if (!Player.IsBankrupt && OnFocusPlayer.HasDelegate)
+                    {
+                        <button type="button" class="tactile-chip" @onclick="() => OnFocusPlayer.InvokeAsync(Player.Id)">
+                            Soi vị trí
+                        </button>
+                    }
+                    <button type="button" class="btn btn-icon btn-sm" @onclick="OnClose"><UiIcon Name="close" /></button>
+                </div>
             </div>
 
             <div class="stat-badges" style="margin-top:0;margin-bottom:12px;">
@@ -52,7 +60,7 @@
             }
             else
             {
-                <div style="max-height:52vh;overflow-y:auto;">
+                <div style="max-height:52vh;overflow:auto;-webkit-overflow-scrolling:touch;">
                     <table class="rent-table">
                         <thead>
                             <tr>
@@ -151,6 +159,7 @@
 @code {
     [Parameter] public string PlayerId { get; set; } = string.Empty;
     [Parameter] public EventCallback<int> OnInspectTile { get; set; }
+    [Parameter] public EventCallback<string> OnFocusPlayer { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
 
     protected override void OnInitialized() => Session.Changed += OnSessionChanged;
