@@ -25,10 +25,10 @@ export class BuildingFactory {
             roughness: 0.25
         });
         this.creamMat = new THREE.MeshStandardMaterial({ color: 0xfdf6e7, roughness: 0.72 });
-        this.greenRoofMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.58 });
-        this.terracottaMat = new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.68 });
+        this.greenRoofMat = new THREE.MeshStandardMaterial({ color: 0x568875, roughness: 0.82 });
+        this.terracottaMat = new THREE.MeshStandardMaterial({ color: 0xba7155, roughness: 0.85 });
         this.goldMat = new THREE.MeshStandardMaterial({ color: 0xf5a623, emissive: 0xd97706, emissiveIntensity: 0.08, metalness: 0.7, roughness: 0.25 });
-        this.glassBlueMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.5, roughness: 0.18 });
+        this.glassBlueMat = new THREE.MeshStandardMaterial({ color: 0x73aaba, metalness: 0.25, roughness: 0.36 });
         this.glassDeepMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, metalness: 0.52, roughness: 0.2 });
         this.darkSteelMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.35 });
         this.whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.65 });
@@ -64,6 +64,7 @@ export class BuildingFactory {
     clear() {
         for (const entry of this._mounted.values()) {
             if (entry.group.parent) entry.group.parent.remove(entry.group);
+            entry.group.traverse(o => o.geometry?.dispose());
         }
         this._mounted.clear();
         this._animations = [];
@@ -84,6 +85,7 @@ export class BuildingFactory {
         }
         if (prev && prev.group.parent) {
             prev.group.parent.remove(prev.group);
+            prev.group.traverse(o => o.geometry?.dispose());
         }
 
         const g = new THREE.Group();

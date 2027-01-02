@@ -2,6 +2,14 @@
 
 Tài liệu hướng dẫn từng bước để bắt đầu và sử dụng đầy đủ tính năng trong **Kline Monopoly** (thuộc hệ sinh thái **Kline Space**).
 
+## Chơi trên điện thoại
+
+- Khi mở ván ở màn hình dọc, camera theo quân của người đến lượt. Chọn **Toàn bàn** để quan sát tài sản và **Về quân** để quay lại lượt đang diễn ra.
+- Kéo để xoay hoặc thu/phóng sẽ tạm ngừng camera tự bám; nút **Về quân** bật lại. Chạm một ô để đọc tên, giá và chủ sở hữu trong thẻ thông tin dưới bàn; chọn **Chi tiết** để mở sổ đất. **Về vị trí** bỏ ô đang xem và hiện lại vị trí quân đến lượt.
+- Có thể xoay ngang giữa ván. Bàn nằm bên trái, thông tin và hành động nằm bên phải; ván và góc nhìn đã chọn được giữ lại.
+- Với hơn bốn người, chọn **Người chơi (N)** để mở danh sách đầy đủ; danh sách thu gọn vẫn hiện người đến lượt. Chạm tên người chơi để xem sổ tài sản.
+- Nút **⋯** mở ngân hàng, giao dịch, lưu ván và đầu hàng. Các hành động chỉ được phép theo luật và lượt của ván hiện tại; ví dụ luật yêu cầu đi hết vòng đầu vẫn ngăn mua đất ở vòng đầu.
+
 ---
 
 ## 1. Khởi chạy trò chơi

@@ -26,6 +26,10 @@ export class CameraRig {
         this.rotationQuarter = 0; // 0..3
         this.autoOrbit = false;
         this.freeWalk = false;
+        this.manual = false;
+        this.reduceMotion = false;
+        this.insets = { left: 0, right: 0, top: 0, bottom: 0 };
+        this.boardWidth = this.boardHeight = 32;
 
         // Transition lerp state
         this._transitioning = false;
@@ -53,20 +57,19 @@ export class CameraRig {
     }
 
     _bindEvents() {
-        this._onControlStart = () => {
-            if (this.preset !== 'fpv') {
-                this._transitioning = false;
-            }
-        };
-        this.controls.addEventListener('start', this._onControlStart);
-
+        // A simple tile tap also starts OrbitControls; wait for a real drag.
         this._onPointerDown = (e) => {
+            this._dragStart = {x:e.clientX,y:e.clientY};
             if (this.preset !== 'fpv') return;
             this._fpvDragging = true;
             this._fpvLastX = e.clientX;
             this._fpvLastY = e.clientY;
         };
         this._onPointerMove = (e) => {
+            if (this.preset !== 'fpv' && this._dragStart
+                && Math.hypot(e.clientX-this._dragStart.x,e.clientY-this._dragStart.y)>4) {
+                this._takeManual();
+            }
             if (this.preset !== 'fpv' || !this._fpvDragging) return;
             const dx = e.clientX - this._fpvLastX;
             const dy = e.clientY - this._fpvLastY;
@@ -76,8 +79,10 @@ export class CameraRig {
             this._fpvPitch = Math.max(-0.65, Math.min(0.65, this._fpvPitch - dy * 0.004));
         };
         this._onPointerUp = () => {
+            this._dragStart = null;
             this._fpvDragging = false;
         };
+        this._onWheel = () => { if (this.preset !== 'fpv') this._takeManual(); };
         this._onKeyDown = (e) => {
             this._keys.add(e.key.toLowerCase());
         };
@@ -88,18 +93,41 @@ export class CameraRig {
         this.domElement.addEventListener('pointerdown', this._onPointerDown);
         window.addEventListener('pointermove', this._onPointerMove);
         window.addEventListener('pointerup', this._onPointerUp);
+        window.addEventListener('pointercancel', this._onPointerUp);
+        this.domElement.addEventListener('wheel', this._onWheel, {passive:true});
         window.addEventListener('keydown', this._onKeyDown);
         window.addEventListener('keyup', this._onKeyUp);
     }
 
-    setBoardSpan(span) {
+    _takeManual() {
+        this._transitioning = false;
+        if (this.manual) return;
+        this.manual = true;
+        this.onModeChanged?.('manual');
+    }
+
+    setBoardSpan(span, width = span, height = span) {
         this.boardSpan = Math.max(20, span || 32);
-        this.controls.maxDistance = Math.max(95, this.boardSpan * 3.1);
+        this.boardWidth = width || this.boardSpan;
+        this.boardHeight = height || this.boardSpan;
+        this.controls.maxDistance = Math.max(160, this.boardSpan * 6);
+    }
+
+    resize(insets = this.insets) {
+        this.insets = insets;
+        const { width, height } = this.core._getSize();
+        this.camera.setViewOffset(width, height,
+            (insets.right - insets.left) / 2, (insets.bottom - insets.top) / 2, width, height);
+        if (!this.manual && this.preset !== 'fpv') {
+            this._computeGoalForPreset(this.preset);
+            this._transitioning = true;
+        }
     }
 
     setFollowFocus(x, y, z) {
+        if ((this._followTarget.x-x)**2 + (this._followTarget.y-(y ?? 0.8))**2 + (this._followTarget.z-z)**2 < 0.0001) return;
         this._followTarget.set(x, y ?? 0.8, z);
-        if (this.preset === 'follow') {
+        if (this.preset === 'follow' && !this.manual) {
             this._computeGoalForPreset('follow');
             this._transitioning = true;
         }
@@ -107,6 +135,8 @@ export class CameraRig {
 
     focusWorldPoint(x, y, z, pullClose = true) {
         if (this.preset === 'fpv') return;
+        this.manual = true;
+        this.onModeChanged?.('manual');
         const yaw = this.rotationQuarter * (Math.PI / 2);
         const s = this.boardSpan;
         this._goalTarget.set(x, y ?? 0.8, z);
@@ -138,6 +168,8 @@ export class CameraRig {
 
     setShakeEnabled(enabled) {
         this.shakeEnabled = !!enabled;
+        this.reduceMotion = !enabled;
+        this.controls.enableDamping = !!enabled;
         if (!this.shakeEnabled) {
             this.trauma = 0;
         }
@@ -156,12 +188,7 @@ export class CameraRig {
     }
 
     fitBoard() {
-        if (this.preset === 'fpv') {
-            this.setPreset('iso', false);
-            return;
-        }
-        this._computeGoalForPreset(this.preset);
-        this._transitioning = true;
+        this.setPreset('top');
     }
 
     zoomBy(factor = 1.0) {
@@ -173,6 +200,8 @@ export class CameraRig {
             Math.min(this.controls.maxDistance, currentDist * factor)
         );
         if (currentDist > 0.001) {
+            this.manual = true;
+            this.onModeChanged?.('manual');
             offset.setLength(nextDist);
             this.camera.position.copy(this.controls.target).add(offset);
             this._transitioning = false;
@@ -183,6 +212,8 @@ export class CameraRig {
     setPreset(preset, instant = false) {
         const allowed = new Set(['iso', 'top', 'tilt', 'follow', 'fpv']);
         this.preset = allowed.has(preset) ? preset : 'iso';
+        this.manual = false;
+        this.onModeChanged?.(this.preset);
 
         if (this.preset === 'fpv') {
             this.controls.enabled = false;
@@ -209,8 +240,7 @@ export class CameraRig {
         const s = this.boardSpan;
         const yaw = this.rotationQuarter * (Math.PI / 2);
         const aspect = this.camera?.aspect || 1;
-        // Pull camera back automatically on portrait mobile screens so the entire board fits cleanly
-        const portraitBoost = aspect < 1 ? Math.min(1.78, 1.04 / Math.max(0.52, aspect)) : 1.0;
+        const portraitBoost = 1;
 
         // Shift target gently toward bottom-of-screen so the board clears the bottom Action Dock
         const hudShift = aspect >= 1 ? (preset === 'top' ? s * 0.055 : s * 0.04) : 0;
@@ -218,9 +248,9 @@ export class CameraRig {
         const shiftZ = Math.cos(yaw) * hudShift;
 
         if (preset === 'top') {
-            const dist = s * 1.22 * portraitBoost;
-            this._goalTarget.set(shiftX, 0, shiftZ);
-            this._goalPos.set(shiftX + Math.sin(yaw) * 0.25, dist, shiftZ + Math.cos(yaw) * (s * 0.14));
+            this._goalTarget.set(0, 0.4, 0);
+            this._fitBox(this.boardWidth / 2 + 0.5, this.boardHeight / 2 + 0.5, 3.8,
+                new THREE.Vector3(Math.sin(yaw) * 0.12, 1, Math.cos(yaw) * 0.12).normalize());
             return;
         }
 
@@ -233,14 +263,9 @@ export class CameraRig {
         }
 
         if (preset === 'follow') {
-            const dist = Math.max(15, s * 0.46) * Math.min(1.35, portraitBoost);
-            const angle = yaw + Math.PI * 0.2;
             this._goalTarget.copy(this._followTarget);
-            this._goalPos.set(
-                this._followTarget.x + Math.sin(angle) * dist,
-                s * 0.34 * Math.min(1.35, portraitBoost),
-                this._followTarget.z + Math.cos(angle) * dist
-            );
+            this._fitBox(3.4, 2.9, 2.2,
+                new THREE.Vector3(Math.sin(yaw + 0.2) * 0.7, 1, Math.cos(yaw + 0.2) * 0.7).normalize());
             return;
         }
 
@@ -249,6 +274,27 @@ export class CameraRig {
         const angle = yaw + Math.PI * 0.22;
         this._goalTarget.set(shiftX, 0.5, shiftZ);
         this._goalPos.set(shiftX + Math.sin(angle) * dist, s * 0.68 * portraitBoost, shiftZ + Math.cos(angle) * dist);
+    }
+
+    // Solve the perspective constraints for every corner, rather than multiplying
+    // distance by a portrait constant. Bounds include structures above the tiles.
+    _fitBox(halfX, halfZ, height, direction) {
+        const size = this.core._getSize();
+        const usableX = Math.max(0.2, 1 - (this.insets.left + this.insets.right) / size.width);
+        const usableY = Math.max(0.2, 1 - (this.insets.top + this.insets.bottom) / size.height);
+        const tanY = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * usableY / 1.08;
+        const tanX = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * this.camera.aspect * usableX / 1.08;
+        const right = new THREE.Vector3(direction.z, 0, -direction.x).normalize();
+        const up = new THREE.Vector3().crossVectors(direction, right).normalize();
+        let distance = 8;
+        for (const x of [-halfX, halfX]) for (const z of [-halfZ, halfZ]) for (const y of [-0.5, height]) {
+            const corner = new THREE.Vector3(x, y, z);
+            const towardCamera = corner.dot(direction);
+            distance = Math.max(distance, towardCamera + Math.abs(corner.dot(right)) / tanX,
+                towardCamera + Math.abs(corner.dot(up)) / tanY);
+        }
+        this.controls.maxDistance = Math.max(this.controls.maxDistance, distance * 1.2);
+        this._goalPos.copy(this._goalTarget).addScaledVector(direction, distance);
     }
 
     update(dt) {
@@ -276,14 +322,14 @@ export class CameraRig {
             this.camera.quaternion.setFromEuler(euler);
         } else {
             if (this._transitioning) {
-                const k = 1 - Math.exp(-dt * 5.2);
+                const k = this.reduceMotion ? 1 : 1 - Math.exp(-dt * 8);
                 this.camera.position.lerp(this._goalPos, k);
                 this.controls.target.lerp(this._goalTarget, k);
                 if (this.camera.position.distanceTo(this._goalPos) < 0.08 &&
                     this.controls.target.distanceTo(this._goalTarget) < 0.05) {
                     this._transitioning = false;
                 }
-            } else if (this.autoOrbit) {
+            } else if (this.autoOrbit && !this.reduceMotion && !this.manual) {
                 const offset = this.camera.position.clone().sub(this.controls.target);
                 const rot = dt * 0.16;
                 const cos = Math.cos(rot);
@@ -312,10 +358,11 @@ export class CameraRig {
     }
 
     dispose() {
-        this.controls.removeEventListener('start', this._onControlStart);
         this.domElement.removeEventListener('pointerdown', this._onPointerDown);
         window.removeEventListener('pointermove', this._onPointerMove);
         window.removeEventListener('pointerup', this._onPointerUp);
+        window.removeEventListener('pointercancel', this._onPointerUp);
+        this.domElement.removeEventListener('wheel', this._onWheel);
         window.removeEventListener('keydown', this._onKeyDown);
         window.removeEventListener('keyup', this._onKeyUp);
         this.controls.dispose();

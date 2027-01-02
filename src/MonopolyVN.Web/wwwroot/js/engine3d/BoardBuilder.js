@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildSaigonQuarter } from './SaigonQuarter.js';
 
 /**
  * BoardBuilder: builds the Saigon Diorama Island, animated Saigon River shader,
@@ -359,9 +360,7 @@ export class BoardBuilder {
     buildBoard(snapshot, theme = 'light') {
         if (this.boardGroup) {
             this.root.remove(this.boardGroup);
-            this.boardGroup.traverse((o) => {
-                if (o.geometry) o.geometry.dispose();
-            });
+            this._disposeObjects(this.boardGroup);
             this.boardGroup = null;
         }
         this.tileEntries.clear();
@@ -391,6 +390,8 @@ export class BoardBuilder {
             ? edgeSpanZ * TILE_UNIT + tileDepth * 2
             : hUnits * TILE_UNIT;
         this.currentSpan = Math.max(worldW, worldH) + 3.0;
+        this.boardWidth = worldW + 2;
+        this.boardHeight = worldH + 2;
 
         const group = new THREE.Group();
         group.name = `board_${shape.toLowerCase()}`;
@@ -669,6 +670,7 @@ export class BoardBuilder {
         const ch = edgeSpanZ > 0
             ? Math.max(8, edgeSpanZ * TILE_UNIT * 0.92)
             : Math.max(8, (snapshot.centerBoxHeight || 8) * TILE_UNIT * 0.78);
+        group.add(buildSaigonQuarter(cw, ch, isNight));
 
         // Plaza floor plate (rotate +PI/2 so CylinderGeometry top cap text sits upright at -Z)
         const plazaFloor = new THREE.Mesh(
@@ -1099,11 +1101,21 @@ export class BoardBuilder {
     }
 
     dispose() {
-        if (this.boardGroup) {
-            this.root.remove(this.boardGroup);
-            this.boardGroup = null;
-        }
+        this._disposeObjects(this.root);
+        this.boardGroup = null;
         this.scene.remove(this.root);
         this.tileEntries.clear();
+    }
+
+    _disposeObjects(root) {
+        const geometries = new Set(), materials = new Set();
+        root.traverse(o => {
+            if (o.geometry) geometries.add(o.geometry);
+            for (const m of (Array.isArray(o.material) ? o.material : [o.material])) if (m) materials.add(m);
+            if (o.isInstancedMesh) o.dispose();
+        });
+        geometries.forEach(g => g.dispose());
+        // TextureFactory owns cached maps; only release this builder's materials.
+        materials.forEach(m => m.dispose());
     }
 }

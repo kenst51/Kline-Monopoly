@@ -1,0 +1,212 @@
+/* Game-only layout: keep the WebGL viewport clear of the phone's HUD. */
+.game-3d-root {
+    height: var(--game-height, 100dvh);
+    background: var(--bg);
+}
+.hud-player-name {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+}
+.turn-indicator {
+    color: var(--text);
+    background: var(--gold-soft);
+    padding: 2px 5px;
+    border-radius: 5px;
+    font-size: 11px;
+    white-space: nowrap;
+}
+.tile-summary {
+    width: 100%;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: 4px solid var(--group-color);
+    border-radius: 12px;
+    padding: 9px 12px;
+    box-shadow: var(--hud-shadow);
+    text-align: left;
+}
+.tile-summary-heading { display: flex; gap: 8px; align-items: center; }
+.tile-summary-heading > div { flex: 1; min-width: 0; }
+.tile-summary-heading strong { display: block; font-size: 16px; overflow-wrap: anywhere; }
+.tile-summary-context { display: block; font-size: 11px; color: var(--text-muted); }
+.game-3d-root .tile-summary.is-collapsed {
+    width: auto;
+    align-self: flex-end;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+.tile-summary-toggle { min-height: 44px; }
+.tile-summary-values { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; margin-top: 4px; }
+.game-3d-root > .hud-bottom-dock { width: min(1000px, calc(100vw - 32px)); }
+.game-3d-root .tactile-btn.primary {
+    background: #286650; color: #fff; border-color: #194e3c;
+    box-shadow: 0 2px 0 #194e3c;
+}
+[data-theme="dark"] .game-3d-root .tactile-btn.primary { background: #337a62; }
+.game-3d-root button:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+.game-3d-root .hud-dock-actions { flex-wrap: wrap; }
+.is-game-route ~ .modal-backdrop .modal-header { position: sticky; top: 0; }
+.modal-box { max-height: min(90dvh, calc(100dvh - 24px)); overflow-y: auto; overscroll-behavior: contain; }
+.title-deed-modal .modal-header { position: sticky; top: -1px; background: var(--surface); z-index: 2; padding-block: 10px; }
+.title-deed-modal .modal-header .btn { flex-shrink: 0; min-width: 44px; min-height: 44px; }
+.roster-toggle { align-self: flex-start; }
+
+@media (max-width: 900px) {
+    .is-game-route .app-header.floating-header {
+        top: max(5px, env(safe-area-inset-top));
+        height: 44px; min-height: 44px;
+        width: calc(100% - max(16px, env(safe-area-inset-left)) - max(16px, env(safe-area-inset-right)));
+        max-width: 600px; padding: 0 6px;
+        border-radius: 14px; justify-content: space-between;
+        background: var(--surface); backdrop-filter: none;
+    }
+    .is-game-route .brand-name, .is-game-route .brand-badge { display: none; }
+    .is-game-route .brand-logo-wrap { width: 32px; height: 32px; }
+    .is-game-route .header-actions { gap: 2px; }
+    .is-game-route .header-actions .btn { min-width: 40px; min-height: 40px; font-size: 13px; padding: 5px 8px; }
+    .is-game-route .header-actions .btn:has(.ui-icon) { gap: 4px; }
+    .game-3d-root {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto auto minmax(0, 1fr) auto;
+        gap: 7px;
+        width: 100%;
+        padding: calc(55px + env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    }
+    .game-3d-root > .viewport-3d {
+        position: relative; inset: auto;
+        grid-column: 1; grid-row: 3;
+        min-width: 0; min-height: 0;
+        height: 100%; width: 100%;
+        border-radius: 18px; overflow: hidden;
+        touch-action: none;
+    }
+    .game-3d-root > .hud-left-stack {
+        position: relative; inset: auto;
+        grid-column: 1; grid-row: 1;
+        width: 100%; max-height: none;
+        flex-direction: column; gap: 4px;
+        min-width: 0; z-index: 26;
+    }
+    .game-3d-root .hud-meta-bar, .game-3d-root .hud-room-pill { display: none; }
+    .game-3d-root .hud-player-list {
+        display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px; padding: 2px;
+        overflow: visible; width: 100%; flex: auto;
+    }
+    .game-3d-root .hud-player-card {
+        min-width: 0; padding: 6px 7px;
+        border-radius: 12px; border-left-width: 4px;
+        background: var(--surface); box-shadow: none;
+    }
+    .game-3d-root .hud-player-card.active { background: var(--gold-soft); border: 2px solid var(--gold); border-left-width: 4px; }
+    .game-3d-root .hud-player-row { gap: 6px; }
+    .game-3d-root .hud-player-name-line { display: flex; gap: 3px; align-items: center; }
+    .game-3d-root .hud-player-name { font-size: 14px; line-height: 1.35; font-weight: 600; min-width: 0; }
+    .game-3d-root .hud-player-name-line > .pill { display: none; }
+    .game-3d-root .hud-player-money-line { margin: 0; }
+    .game-3d-root .hud-player-money-line strong { font-size: 16px; color: var(--text); }
+    .game-3d-root .hud-player-card .mini-link-btn,
+    .game-3d-root .hud-player-card .player-card-meta,
+    .game-3d-root .hud-player-card .prop-strip { display: none; }
+    .game-3d-root .turn-indicator { font-size: 0; width: 8px; height: 8px; border-radius: 50%; padding: 0; background: var(--gold); flex-shrink: 0; }
+    .game-3d-root .has-overflow:not(.expanded) .hud-player-card:not(.active) { display: none; }
+    .game-3d-root .has-overflow.expanded .hud-player-list { max-height: 30dvh; overflow-y: auto; }
+    .game-3d-root > .hud-right-stack {
+        grid-column: 1; grid-row: 2; position: relative; inset: auto;
+        width: 100%; align-items: stretch; gap: 0;
+    }
+    .game-3d-root .desktop-only-cam, .game-3d-root .desktop-only-action,
+    .game-3d-root .hud-tile-callout { display: none !important; }
+    .game-3d-root .hud-mobile-cam-triggers {
+        display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+        background: transparent; padding: 0; border: 0; box-shadow: none;
+    }
+    .game-3d-root .hud-mobile-round-chip { font-size: 12px; flex: 1; min-width: 42px; color: var(--text-muted); }
+    .game-3d-root .tactile-chip {
+        min-height: 44px; font-size: 14px; padding: 7px 9px;
+        box-shadow: none; border-radius: 9px;
+    }
+    .game-3d-root .camera-overview { background: var(--surface); font-weight: 700; }
+    .game-3d-root .hud-mobile-cam-popover {
+        position: absolute; inset: calc(100% + 4px) 0 auto auto;
+        width: min(320px, 100%); max-height: 48dvh; overflow-y: auto;
+        background: var(--surface); z-index: 40;
+    }
+    .game-3d-root > .hud-bottom-dock {
+        position: relative; inset: auto; transform: none;
+        grid-column: 1; grid-row: 4;
+        width: 100%; max-width: 100%; gap: 5px;
+        min-width: 0;
+    }
+    .game-3d-root .tile-summary { padding: 7px 9px; box-shadow: none; }
+    .game-3d-root .tile-summary-context { font-size: 11px; }
+    .game-3d-root .tile-summary-heading { gap: 5px; }
+    .game-3d-root .tile-summary-heading strong { font-size: 16px; line-height: 1.35; }
+    .game-3d-root .tile-summary-values { gap: 3px 10px; font-size: 14px; }
+    .game-3d-root .hud-event-ticker { display: none; }
+    .game-3d-root .hud-dock-inner {
+        flex-wrap: wrap; padding: 5px 0 0; gap: 5px;
+        border: 0; box-shadow: none; background: transparent;
+        justify-content: space-between; width: 100%;
+    }
+    .game-3d-root .hud-turn-chip { gap: 4px; padding: 0; border: 0; }
+    .game-3d-root .hud-turn-chip > div:nth-child(2) { display: none; }
+    .game-3d-root .hud-dice-mini { gap: 3px; margin: 0; }
+    .game-3d-root .hud-dice-mini span { width: 24px; height: 28px; font-size: 16px; }
+    .game-3d-root .hud-dock-actions { flex: 1; min-width: 0; justify-content: flex-end; flex-wrap: wrap; gap: 5px; }
+    .game-3d-root .tactile-btn { min-height: 44px; padding: 8px 10px; font-size: 14px; white-space: normal; }
+    .game-3d-root .tactile-btn.primary { font-size: 16px; }
+    .game-3d-root .mobile-more-anchor { display: inline-flex; position: relative; }
+    .game-3d-root .mobile-more-anchor > button { min-width: 44px; }
+    .game-3d-root .mobile-more-popover { background: var(--surface); bottom: calc(100% + 7px); }
+    .game-3d-root .hud-chat-drawer { position: absolute; top: auto; bottom: 8px; left: 8px; right: 8px; height: min(65dvh, calc(var(--game-height, 100dvh) - 16px), 500px); width: auto; z-index: 42; }
+    .modal-backdrop { padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); }
+    .modal-box { max-width: 100%; font-size: 14px; }
+    .modal-box .btn { min-height: 44px; }
+    .title-deed-modal .rent-table, .title-deed-modal p { font-size: 14px !important; }
+}
+
+@media (max-width: 900px) and (orientation: landscape) {
+    .game-3d-root {
+        grid-template-columns: minmax(0, 1fr) minmax(230px, 34%);
+        grid-template-rows: auto auto minmax(0, 1fr);
+        padding-top: calc(51px + env(safe-area-inset-top));
+        gap: 6px 10px;
+    }
+    .game-3d-root > .hud-left-stack { grid-column: 1 / -1; grid-row: 1; }
+    .game-3d-root .hud-player-list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .game-3d-root .hud-player-card { padding: 3px 6px; }
+    .game-3d-root .hud-player-name { font-size: 13px; }
+    .game-3d-root .hud-player-money-line strong { font-size: 15px; }
+    .game-3d-root > .viewport-3d { grid-column: 1; grid-row: 2 / 4; }
+    .game-3d-root > .hud-right-stack { grid-column: 2; grid-row: 2; }
+    .game-3d-root .hud-mobile-round-chip { display: none; }
+    .game-3d-root .hud-mobile-cam-triggers { justify-content: space-between; }
+    .game-3d-root > .hud-bottom-dock { grid-column: 2; grid-row: 3; align-self: stretch; justify-content: flex-end; overflow-y: auto; overflow-x: visible; }
+    .game-3d-root .tile-summary-heading { flex-wrap: wrap; }
+    .game-3d-root .tile-summary-heading > div { flex-basis: 100%; }
+    .game-3d-root .tile-summary .tactile-chip { min-height: 44px; padding: 4px 8px; }
+    .game-3d-root .hud-turn-chip { display: none; }
+    .game-3d-root .hud-dock-actions { justify-content: stretch; }
+    .game-3d-root .hud-dock-actions > .tactile-btn { flex: 1; }
+    .game-3d-root .has-overflow.expanded .hud-player-list { max-height: 25dvh; }
+    .game-3d-root .hud-chat-drawer { left: auto; width: min(380px, calc(100vw - 16px)); height: min(80dvh, calc(var(--game-height, 100dvh) - 16px)); }
+}
+
+@media (max-width: 900px) and (max-height: 660px) and (orientation: portrait) {
+    .game-3d-root { gap: 4px; }
+    .game-3d-root .hud-player-card { padding: 3px 5px; }
+    .game-3d-root .hud-player-row .character-avatar { width: 24px !important; height: 24px !important; }
+    .game-3d-root .tile-summary-context { display: none; }
+    .game-3d-root .hud-turn-chip { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .game-3d-root *, .event-banner { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

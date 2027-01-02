@@ -473,6 +473,7 @@ public sealed class GameSessionService : IDisposable
 
     public async Task RollBothWithAnimAsync()
     {
+        if (IsRollingAnim || IsTurnVisualBusy) return;
         if (Engine is null || (State?.Phase != TurnPhase.WaitingForRoll && !Engine.CanTakeBonusDoubleRoll)) return;
         if (IsOnlineMode && !IsOnlineHost)
         {
@@ -488,6 +489,7 @@ public sealed class GameSessionService : IDisposable
 
     public async Task RollFirstWithAnimAsync()
     {
+        if (IsRollingAnim || IsTurnVisualBusy) return;
         if (Engine is null || (State?.Phase != TurnPhase.WaitingForRoll && !Engine.CanTakeBonusDoubleRoll)) return;
         if (IsOnlineMode && !IsOnlineHost)
         {
@@ -503,6 +505,7 @@ public sealed class GameSessionService : IDisposable
 
     public async Task RollSecondWithAnimAsync()
     {
+        if (IsRollingAnim || IsTurnVisualBusy) return;
         if (Engine is null || State?.Phase != TurnPhase.WaitingForSecondDie) return;
         if (IsOnlineMode && !IsOnlineHost)
         {

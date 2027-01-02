@@ -1,0 +1,57 @@
+@inject GameSessionService Session
+
+@if (Session.State is { } state && TileIndex >= 0 && TileIndex < state.Tiles.Count)
+{
+    var tile = state.Tiles[TileIndex];
+    var prop = state.Properties.GetValueOrDefault(TileIndex);
+    var owner = prop?.OwnerId is { } id ? Session.Engine?.GetPlayer(id) : null;
+    var group = state.ColorGroups.FirstOrDefault(g => g.Id == tile.ColorGroupId);
+    <section class="tile-summary @(Collapsed ? "is-collapsed" : "")" aria-label="Thông tin ô đang xem" style="--group-color:@(group?.ColorHex ?? "var(--blue)");">
+        @if (Collapsed)
+        {
+            <button type="button" class="tactile-chip tile-summary-toggle" aria-expanded="false" @onclick="OnToggle">Thông tin ô ▴</button>
+        }
+        else
+        {
+        <div class="tile-summary-heading">
+            <div><span class="tile-summary-context">@(Inspecting ? "Đang xem" : "Vị trí người đến lượt")</span><strong>@tile.Name</strong></div>
+            <button type="button" class="tactile-chip" aria-label="Ẩn thông tin ô" aria-expanded="true" @onclick="OnToggle">Ẩn ▾</button>
+            @if (Inspecting)
+            {
+                <button type="button" class="tactile-chip" @onclick="OnReturn">Về vị trí</button>
+            }
+            @if (tile.IsOwnable)
+            {
+                <button type="button" class="tactile-chip" @onclick="() => OnDetails.InvokeAsync(tile.Index)">Chi tiết</button>
+            }
+        </div>
+        <div class="tile-summary-values">
+            @if (tile.Price > 0) { <span>Giá <b>@tile.Price.ToString("N0")K</b></span> }
+            @if (tile.Type == TileType.Tax) { <span>Thuế <b>@Session.Engine!.GetTaxAmount(tile.Index).ToString("N0")K</b></span> }
+            @if (tile.Type == TileType.Go) { <span>Qua xuất phát <b>+@state.Config.GoBonus.ToString("N0")K</b></span> }
+            @if (tile.IsOwnable)
+            {
+                <span>@(owner is null ? "Chưa có chủ" : $"Chủ: {owner.Name}")</span>
+                @if (prop?.IsMortgaged == true) { <span>Đang thế chấp · Không thu thuê</span> }
+                else if (owner is not null)
+                {
+                    @if (tile.Type == TileType.Utility)
+                    { <span>Thuê theo xúc xắc · Xem chi tiết</span> }
+                    else
+                    { <span>Thuê <b>@Session.Engine!.CalculateRent(tile.Index, state.LastDiceTotal).ToString("N0")K</b></span> }
+                }
+                @if (prop?.Houses > 0) { <span>@(prop.Houses == 5 ? "Công trình cấp 5" : $"{prop.Houses} nhà")</span> }
+            }
+        </div>
+        }
+    </section>
+}
+
+@code {
+    [Parameter] public int TileIndex { get; set; }
+    [Parameter] public bool Inspecting { get; set; }
+    [Parameter] public bool Collapsed { get; set; }
+    [Parameter] public EventCallback OnToggle { get; set; }
+    [Parameter] public EventCallback<int> OnDetails { get; set; }
+    [Parameter] public EventCallback OnReturn { get; set; }
+}

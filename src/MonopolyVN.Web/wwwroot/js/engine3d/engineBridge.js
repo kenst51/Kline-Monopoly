@@ -7,6 +7,8 @@ import { BuildingFactory } from './BuildingFactory.js';
 import { TokenFactory } from './TokenFactory.js';
 import { DiceRig } from './DiceRig.js';
 import { VfxSystem } from './VfxSystem.js';
+import * as THREE from 'three';
+import { mountGameUi } from './GameUiController.js';
 
 /**
  * engineBridge.js: single public entry point exposed on window.klineEngine3d
@@ -81,9 +83,11 @@ function mountInternal(containerId, options = {}) {
     const vfx = new VfxSystem(core.scene, core.camera, core.renderer.domElement, quality);
 
     const cameraRig = new CameraRig(core);
-    cameraRig.setBoardSpan(boardBuilder.currentSpan);
-    cameraRig.setPreset(options.preset || 'iso', true);
+    cameraRig.setBoardSpan(boardBuilder.currentSpan, boardBuilder.boardWidth, boardBuilder.boardHeight);
+    const phone = options.adaptiveCamera && window.matchMedia('(max-width: 900px)').matches;
+    cameraRig.setPreset(phone ? 'follow' : (options.preset || 'iso'), true);
     cameraRig.setAutoOrbit(!!options.autoOrbit);
+    cameraRig.setShakeEnabled(!options.reduceMotion);
 
     const dotNetRef = options.dotNetRef || null;
 
@@ -125,8 +129,10 @@ function mountInternal(containerId, options = {}) {
     // Global Desktop keyboard shortcut bridge (ignores text inputs)
     const onKeyShortcut = (e) => {
         if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.repeat) return;
         const tag = (e.target?.tagName || '').toLowerCase();
         if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) return;
+        if (e.key !== 'Escape' && (tag === 'button' || tag === 'a' || document.querySelector('.modal-backdrop'))) return;
         if (cameraRig.preset === 'fpv' && cameraRig.freeWalk) return;
         const key = e.key === ' ' ? 'Space' : e.key;
         if (['Space', 'b', 'B', 'r', 'R', 'f', 'F', '1', '2', '3', '4', '5', 'Escape'].includes(key)) {
@@ -152,15 +158,34 @@ function mountInternal(containerId, options = {}) {
         dotNetRef,
         onKeyShortcut
     };
+    const marker = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.055, 6, 32),
+        new THREE.MeshBasicMaterial({ color: '#c08029', depthTest: false }));
+    marker.rotation.x = -Math.PI / 2;
+    marker.renderOrder = 10;
+    core.scene.add(marker);
+    active.turnMarker = marker;
+    cameraRig.onModeChanged = mode => dotNetRef?.invokeMethodAsync('OnCameraModeChanged', mode).catch(() => {});
+    vfx.isBlocked = () => !!document.querySelector('.modal-backdrop, .hud-chat-drawer');
+    active.disposeUi = options.adaptiveCamera ? mountGameUi(el, cameraRig, core) : () => {};
+    core.onResize = () => cameraRig.resize();
 
     syncAllVisuals(false);
 
     core.start((dt, elapsed) => {
         lighting.update(dt);
-        cameraRig.update(dt);
         boardBuilder.update(elapsed, dt);
         buildingFactory.update(dt);
         tokenFactory.update(dt);
+        const currentId = active.currentSnapshot?.currentPlayerId || active.currentSnapshot?.players?.[0]?.id;
+        const token = tokenFactory.getTokenInfo(currentId);
+        marker.visible = !!token?.pos;
+        if (token?.pos) {
+            cameraRig.setFollowFocus(token.pos.x, token.pos.y + 0.5, token.pos.z);
+            marker.position.set(token.pos.x, token.pos.y + 0.08, token.pos.z);
+            marker.material.color.set(token.colorHex || '#c08029');
+            marker.scale.setScalar(cameraRig.reduceMotion ? 1 : 1 + Math.sin(elapsed * 3) * 0.06);
+        }
+        cameraRig.update(dt);
         diceRig.update(dt);
         vfx.update(dt);
     });
@@ -188,7 +213,8 @@ function syncState(snapshot, animateBuildings = true) {
     if (snapshot.boardShape !== prevShape || (snapshot.tiles?.length || 0) !== prevCount) {
         active.buildingFactory.clear();
         active.boardBuilder.buildBoard(snapshot, active.lighting.theme);
-        active.cameraRig.setBoardSpan(active.boardBuilder.currentSpan);
+        active.cameraRig.setBoardSpan(active.boardBuilder.currentSpan, active.boardBuilder.boardWidth, active.boardBuilder.boardHeight);
+        active.cameraRig.resize();
     } else {
         // Patch tile data & visual flags in-place without rebuilding entire board
         for (const t of (snapshot.tiles || [])) {
@@ -230,7 +256,7 @@ function playDiceRoll(die1, die2, mode = 'both') {
 function hopToken(playerId, toTileIndex, followCamera = false) {
     if (!active) return;
     const dest = active.tokenFactory.hopToTile(playerId, toTileIndex, active.boardBuilder.tileEntries);
-    if (dest && followCamera) {
+    if (dest && followCamera && (!active.currentSnapshot.currentPlayerId || playerId === active.currentSnapshot.currentPlayerId)) {
         active.cameraRig.setFollowFocus(dest.x, dest.y + 0.6, dest.z);
     }
     const tile = active.boardBuilder.tileEntries.get(toTileIndex);
@@ -539,12 +565,28 @@ function focusTile(tileIndex) {
 
 function getDiagnostics() {
     if (!active) return null;
-    return active.core.getDiagnostics();
+    const project = (x,y,z) => new THREE.Vector3(x,y,z).project(active.core.camera).toArray();
+    const currentToken = active.tokenFactory.getTokenInfo(active.currentSnapshot?.currentPlayerId);
+    const w = active.boardBuilder.boardWidth / 2, h = active.boardBuilder.boardHeight / 2;
+    return { ...active.core.getDiagnostics(), cameraMode: getCameraMode(),
+        viewport: active.core._getSize(), boardWidth: active.boardBuilder.boardWidth,
+        boardHeight: active.boardBuilder.boardHeight,
+        currentPlayerId: active.currentSnapshot?.currentPlayerId,
+        cameraPosition: active.cameraRig.camera.position.toArray(),
+        cameraTarget: active.cameraRig.controls.target.toArray(),
+        currentTokenScreen: currentToken?.pos ? project(currentToken.pos.x,currentToken.pos.y+0.5,currentToken.pos.z) : null,
+        boardCorners: [-w,w].flatMap(x=>[-h,h].map(z=>project(x,0.4,z))),
+        tileCenters: [...active.boardBuilder.tileEntries.values()].map(e=>({index:e.index,screen:project(e.worldX,e.baseY+0.2,e.worldZ)})) };
+}
+
+function getCameraMode() {
+    return active?.cameraRig.manual ? 'manual' : (active?.cameraRig.preset || 'iso');
 }
 
 function unmount() {
     if (!active) return;
     if (active.onKeyShortcut) window.removeEventListener('keydown', active.onKeyShortcut);
+    active.disposeUi?.();
     active.vfx.dispose();
     active.diceRig.dispose();
     active.tokenFactory.dispose();
@@ -592,5 +634,6 @@ window.klineEngine3d = {
     setAutoOrbit,
     addShake,
     getDiagnostics,
+    getCameraMode,
     unmount
 };

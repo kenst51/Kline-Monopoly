@@ -3,3 +3,6 @@ obj/
 dist/
 .vs/
 *.user
+
+# Local safety copy of the user's graph before the scoped rebuild.
+plans/reports/mobile-saigon/graph-before/

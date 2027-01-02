@@ -2,6 +2,16 @@
 
 Tài liệu mô tả kiến trúc, vai trò từng file, các luồng xử lý chính và bảng tra cứu nhanh cho mã nguồn **Kline Monopoly** (thuộc hệ sinh thái **Kline Space**).
 
+## Bổ sung giao diện Sài Gòn và điện thoại (02/01/2027)
+
+- `wwwroot/css/saigon-game.css` áp dụng sau stylesheet chính. Trên điện thoại, CSS grid cấp riêng vùng 3D và các hàng HUD; màn hình ngang chuyển thông tin/hành động sang cột bên phải. Kích thước renderer lấy đúng vùng còn lại, kể cả khi Safari thay chiều cao vùng nhìn.
+- `Components/Shared/TileSummary.razor` hiển thị ô đang xem hoặc vị trí quân đến lượt. Giá, thuế, chủ sở hữu, thế chấp và tiền thuê lấy từ `Session`/`Engine`. Chạm đất không tự mở giao dịch; nút Chi tiết mở sổ đất hiện có.
+- `GameUiController.js` đo bố cục qua `ResizeObserver` và `visualViewport`, giữ tiêu điểm trong hộp thoại và dọn observer/listener khi rời ván. HUD không gọi .NET mỗi frame.
+- `CameraRig` có hai trạng thái độc lập: preset và quyền điều khiển thủ công. Chạm ô đơn thuần giữ preset; kéo/zoom tạm ngừng bám. `top` tính khoảng cách theo FOV và các góc bao bàn; `follow` bám vị trí quân của `currentPlayerId` trong snapshot. Xoay máy giữ chế độ đang chọn.
+- `SaigonQuarter.js` dựng một cụm nhà phố/chợ nguyên bản bằng ba nhóm `InstancedMesh`. `LightingRig`, `TextureFactory` và vật liệu công trình dùng bảng màu ban ngày sáng, dịu hơn. Dữ liệu và luật chơi giữ trong Core.
+- `.graphifyignore` loại mã thư viện công cụ/skill và báo cáo sinh ra khỏi graph game. Graph cũ trước đợt nâng cấp được sao lưu trong `plans/reports/mobile-saigon/graph-before/`. Sau thay đổi mã, chạy `graphify update .`; dùng `--force` khi đã có bản sao và chủ động thu hẹp corpus.
+- Kiểm tra giao diện tương tác: `tests/ui/mobile-saigon-check.cjs`. Kết quả, ảnh và giới hạn kiểm chứng: `plans/reports/mobile-saigon/RESULTS.md`.
+
 ---
 
 ## 1. Tổng Quan Kiến Trúc & Công Nghệ

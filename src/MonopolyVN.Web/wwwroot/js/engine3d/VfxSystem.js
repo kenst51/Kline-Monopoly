@@ -33,6 +33,8 @@ export class VfxSystem {
         this._hoveredDiceTray = false;
         this._diceTrayMesh = null;
         this._downPos = { x: 0, y: 0 };
+        this._pointers = new Set();
+        this._gestureMoved = false;
         this._tileEntries = new Map();
         this._beaconTime = 0;
 
@@ -58,15 +60,21 @@ export class VfxSystem {
 
     _bindPointer() {
         this._onMove = (e) => {
+            if (this.isBlocked?.() || e.pointerType === 'touch') return;
             const rect = this.domElement.getBoundingClientRect();
             this._pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
             this._pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
             this._checkHover();
         };
         this._onDown = (e) => {
+            this._pointers.add(e.pointerId);
+            if (this._pointers.size === 1) this._gestureMoved = false;
+            else this._gestureMoved = true;
             this._downPos = { x: e.clientX, y: e.clientY };
         };
         this._onUp = (e) => {
+            this._pointers.delete(e.pointerId);
+            if (this._gestureMoved || this.isBlocked?.()) return;
             const moved = Math.hypot(e.clientX - this._downPos.x, e.clientY - this._downPos.y);
             if (moved > 6) return;
             const rect = this.domElement.getBoundingClientRect();
@@ -81,6 +89,7 @@ export class VfxSystem {
                 this.onTileClicked(idx);
             }
         };
+        this._onCancel = e => { this._pointers.delete(e.pointerId); this._gestureMoved = true; };
 
         this._onContextMenu = (e) => {
             e.preventDefault();
@@ -89,6 +98,7 @@ export class VfxSystem {
         this.domElement.addEventListener('pointermove', this._onMove);
         this.domElement.addEventListener('pointerdown', this._onDown);
         this.domElement.addEventListener('pointerup', this._onUp);
+        this.domElement.addEventListener('pointercancel', this._onCancel);
         this.domElement.addEventListener('contextmenu', this._onContextMenu);
     }
 
@@ -1230,6 +1240,7 @@ export class VfxSystem {
         this.domElement.removeEventListener('pointermove', this._onMove);
         this.domElement.removeEventListener('pointerdown', this._onDown);
         this.domElement.removeEventListener('pointerup', this._onUp);
+        this.domElement.removeEventListener('pointercancel', this._onCancel);
         this.domElement.removeEventListener('contextmenu', this._onContextMenu);
         for (const ef of this._effects) {
             this.group.remove(ef.container);

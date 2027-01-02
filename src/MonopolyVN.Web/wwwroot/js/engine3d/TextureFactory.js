@@ -309,8 +309,8 @@ export class TextureFactory {
             bgGrad.addColorStop(0, '#222d47');
             bgGrad.addColorStop(1, '#151d30');
         } else {
-            bgGrad.addColorStop(0, '#f4ecdc');
-            bgGrad.addColorStop(1, '#e5d8be');
+            bgGrad.addColorStop(0, '#fffcf2');
+            bgGrad.addColorStop(1, '#eee8d7');
         }
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, w, h);
@@ -360,10 +360,10 @@ export class TextureFactory {
             ctx.fillStyle = textColor;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.font = '800 54px "Be Vietnam Pro", "Segoe UI", sans-serif';
+            ctx.font = '800 62px "Be Vietnam Pro", "Segoe UI", sans-serif';
             const lines = this._wrapText(ctx, tile.name, w - 62, 3);
             const startY = 300 - (lines.length - 1) * 32;
-            lines.forEach((line, idx) => ctx.fillText(line, w / 2, startY + idx * 62));
+            lines.forEach((line, idx) => ctx.fillText(line, w / 2, startY + idx * 66));
 
             if (tile.district) {
                 ctx.fillStyle = mutedColor;

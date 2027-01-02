@@ -48,8 +48,8 @@ export class SceneCore {
     }
 
     _getSize() {
-        const w = Math.max(240, this.container?.clientWidth || window.innerWidth);
-        const h = Math.max(200, this.container?.clientHeight || window.innerHeight);
+        const w = Math.max(1, this.container?.clientWidth || window.innerWidth);
+        const h = Math.max(1, this.container?.clientHeight || window.innerHeight);
         return { width: w, height: h };
     }
 
@@ -68,6 +68,7 @@ export class SceneCore {
         this.camera.aspect = width / height;
         this.camera.updateProjectionMatrix();
         this.renderer.setSize(width, height, false);
+        this.onResize?.();
     }
 
     start(onUpdate) {

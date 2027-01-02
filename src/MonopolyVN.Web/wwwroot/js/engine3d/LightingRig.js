@@ -11,7 +11,7 @@ export class LightingRig {
         this.scene = sceneCore.scene;
         this.renderer = sceneCore.renderer;
         this.theme = 'light'; // default: Saigon Daylight
-        this._emissiveMaterials = new Set();
+        this._emissiveMaterials = new Map();
 
         // Image-Based Lighting (no external HDR download required)
         this._pmrem = new THREE.PMREMGenerator(this.renderer);
@@ -52,7 +52,7 @@ export class LightingRig {
 
     registerEmissive(material, dayIntensity = 0.0, nightIntensity = 1.4) {
         if (!material) return;
-        this._emissiveMaterials.add({ material, dayIntensity, nightIntensity });
+        this._emissiveMaterials.set(material, { material, dayIntensity, nightIntensity });
         material.emissiveIntensity = this.theme === 'dark' ? nightIntensity : dayIntensity;
     }
 
@@ -92,22 +92,22 @@ export class LightingRig {
         const isNight = this.theme === 'dark';
 
         // Saigon Daylight vs Saigon Nightlife palette
-        this._targetBg = new THREE.Color(isNight ? 0x0e1830 : 0x9ed7f0);
-        this._targetFog = new THREE.Color(isNight ? 0x111d3a : 0xbce5f5);
+        this._targetBg = new THREE.Color(isNight ? 0x0e1830 : 0xc8e6e9);
+        this._targetFog = new THREE.Color(isNight ? 0x111d3a : 0xd8eee9);
         this._targetFogDensity = isNight ? 0.0085 : 0.0052;
         this._targetHemiSky = new THREE.Color(isNight ? 0x5c82c9 : 0xe0f5ff);
         this._targetHemiGround = new THREE.Color(isNight ? 0x1f2235 : 0xbca782);
-        this._targetHemiInt = isNight ? 0.55 : 0.62;
+        this._targetHemiInt = isNight ? 0.55 : 0.9;
         this._targetKeyColor = new THREE.Color(isNight ? 0x9ec5ff : 0xffefd0);
-        this._targetKeyInt = isNight ? 1.15 : 1.55;
+        this._targetKeyInt = isNight ? 1.15 : 2.0;
         this._targetKeyPos = isNight
             ? new THREE.Vector3(-22, 34, -18)
             : new THREE.Vector3(28, 38, 22);
         this._targetRimColor = new THREE.Color(isNight ? 0xffb35c : 0x9dd4ff);
         this._targetRimInt = isNight ? 0.65 : 0.36;
         this._targetPlazaInt = isNight ? 28.0 : 0.0;
-        this._targetEnvInt = isNight ? 0.34 : 0.42;
-        this._targetExposure = isNight ? 1.08 : 0.92;
+        this._targetEnvInt = isNight ? 0.34 : 0.65;
+        this._targetExposure = isNight ? 1.08 : 1.04;
 
         if (!this.scene.background) this.scene.background = this._targetBg.clone();
         if (!this.scene.fog) this.scene.fog = new THREE.FogExp2(this._targetFog.getHex(), this._targetFogDensity);
@@ -134,7 +134,7 @@ export class LightingRig {
         this.renderer.toneMappingExposure = this._targetExposure;
 
         const isNight = this.theme === 'dark';
-        for (const entry of this._emissiveMaterials) {
+        for (const entry of this._emissiveMaterials.values()) {
             entry.material.emissiveIntensity = isNight ? entry.nightIntensity : entry.dayIntensity;
         }
     }
@@ -157,7 +157,7 @@ export class LightingRig {
         this.renderer.toneMappingExposure += (this._targetExposure - this.renderer.toneMappingExposure) * k;
 
         const isNight = this.theme === 'dark';
-        for (const entry of this._emissiveMaterials) {
+        for (const entry of this._emissiveMaterials.values()) {
             const target = isNight ? entry.nightIntensity : entry.dayIntensity;
             entry.material.emissiveIntensity += (target - entry.material.emissiveIntensity) * k;
         }
