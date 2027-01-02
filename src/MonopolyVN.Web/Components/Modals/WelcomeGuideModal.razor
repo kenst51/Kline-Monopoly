@@ -66,7 +66,7 @@
                     <div class="guide-card">
                         <h3>Xây nhà, Bảo hiểm &amp; Ngân hàng</h3>
                         <p>Sở hữu đủ nhóm màu không thế chấp để xây đều <strong>1–4 căn nhà</strong> và nâng cấp <strong>Khách sạn / Công trình biểu tượng</strong> (Landmark 81, Bitexco, Chợ Bến Thành...).</p>
-                        <p>Bấm ô đất trống để mua <strong>Bảo hiểm đất</strong> khóa quyền mua của đối thủ (cần có ít nhất 1 BĐS), hoặc mở nút <strong>Ngân hàng</strong> để gửi tiết kiệm, vay vốn 50% giá đất và vay P2P giữa người chơi.</p>
+                        <p>Khi bật <strong>Bảo hiểm đất</strong>, trong lượt của mình có thể giữ chỗ nhiều ô chưa có chủ, không do người khác bảo hiểm; không cần sở hữu sẵn BĐS, nhưng cần qua vòng đầu nếu bật luật vòng 1, không âm nợ và đủ tiền. Phí mua/gia hạn tăng theo số ô khác đang giữ, mỗi ô tối đa 5 phút. Mở <strong>Ngân hàng</strong> để gửi tiết kiệm, vay vốn với tổng dư nợ tối đa 50% tổng giá gốc đất đang sở hữu (trần mặc định 10.000K) hoặc vay P2P.</p>
                     </div>
                     break;
 
@@ -74,24 +74,24 @@
                     <div class="guide-card">
                         <h3>Thẻ Cơ Hội / Khí Vận &amp; Giao dịch</h3>
                         <p>Khi quân cờ đáp hẳn xuống ô <strong>Cơ Hội / Khí Vận</strong>, lá bài 3D sẽ phóng lên từ cọc trung tâm trước khi mở hộp thoại úp mặt để bạn bấm lật.</p>
-                        <p><strong>Thẻ Ra Tù Miễn Phí</strong> có thể giữ dùng, đem trao đổi hoặc <strong>bán nhanh cho Ngân hàng (+500K)</strong> bất cứ lúc nào.</p>
+                        <p><strong>Thẻ Ra Tù Miễn Phí</strong> có thể giữ dùng, đem trao đổi hoặc <strong>bán nhanh cho Ngân hàng (+500K)</strong> trong lượt của mình, kể cả khi xử lý nợ.</p>
                     </div>
                     <div class="guide-card">
                         <h3>Trại Giam &amp; Cơ chế Gỡ Nợ 3 lượt</h3>
-                        <p>Ra tù bằng Thẻ Ra Tù, đổ đôi, <strong>Bảo lãnh 2 chiều (500K)</strong>, hoặc được <strong>ân xá miễn phí ở lượt thứ 5</strong>.</p>
-                        <p>Khi bật Gỡ Nợ, số dư âm trong mức <strong>-5.000K</strong> có <strong>3 lượt</strong> để bán nhà / thế chấp (nhận 50%, chuộc 55%) kéo về dương.</p>
+                        <p>Ra tù bằng Thẻ Ra Tù, đổ đôi hoặc <strong>Bảo lãnh 2 chiều (500K)</strong>. Từ lượt thứ 3, không đổ đôi mà đủ tiền thì bắt buộc đóng 500K; đến lượt thứ 5 vẫn thiếu tiền và chưa đổ đôi mới được <strong>ân xá miễn phí</strong>.</p>
+                        <p>Khi bật Gỡ Nợ, số dư âm trong mức <strong>-5.000K</strong> có <strong>3 lượt</strong> để huy động tiền về <strong>ít nhất 0K</strong> (lượt tung thêm do đổ đôi không trừ hạn). Có thể bán nhà, thế chấp (nhận 50% giá đất; chuộc 55% thông thường), rút tiết kiệm hoặc giao dịch.</p>
                     </div>
                     break;
 
                 default:
                     <div class="guide-card">
-                        <h3>Nhân vật Sài Gòn &amp; 4 Shinobi VIP</h3>
-                        <p>Vào khối <strong>Tủ Nhân Vật</strong> để chọn trong <strong>12 nhân vật Sài Gòn</strong> hoặc <strong>4 Shinobi VIP</strong> (Naruto, Sasuke, Itachi, Minato) có hiệu ứng Nhẫn Thuật đặc biệt khi chạy, nhận tiền và rút thẻ (chỉ mang tính thẩm mỹ, không phá vỡ cân bằng luật).</p>
+                        <h3>Nhân vật Sài Gòn &amp; VIP</h3>
+                        <p>Vào <strong>Tủ Nhân Vật</strong> để chọn trong <strong>@CharacterSkinCatalog.Standard.Count nhân vật Sài Gòn</strong> hoặc <strong>@CharacterSkinCatalog.Vip.Count VIP</strong>: Shinobi (@string.Join(", ", CharacterSkinCatalog.VipShinobi.Select(s => s.Name))) và Saiyan (@string.Join(", ", CharacterSkinCatalog.VipSaiyan.Select(s => s.Name))). Hiệu ứng khi di chuyển, nhận tiền và rút thẻ chỉ mang tính thẩm mỹ, không thay đổi luật chơi.</p>
                     </div>
                     <div class="guide-card">
                         <h3>Online P2P, Ngày/Đêm &amp; Âm thanh</h3>
                         <p>Mở <strong>Phòng Online</strong> để tạo mã phòng (vd: <strong>SG8429</strong>) chơi cùng bạn bè không cần cài thêm app.</p>
-                        <p>Trên thanh trên cùng: đổi tốc độ <strong>0.5x/1x/2x</strong>, bấm nút <strong>Loa</strong> để chỉnh 3 thanh âm lượng (nhạc nền tự trộn 6 bài vui tươi), và bấm <strong>Mặt trời / Mặt trăng</strong> để chuyển <strong>Ban ngày / Phố đêm</strong>.</p>
+                        <p>Trên thanh trên cùng: đổi tốc độ <strong>0.5x/1x/2x</strong>, bấm nút <strong>Loa</strong> để chỉnh 3 thanh âm lượng (nhạc nền tự chuyển ngẫu nhiên giữa <strong>12 bản đa thể loại</strong>, tránh lặp 3 bản vừa phát), và bấm <strong>Mặt trời / Mặt trăng</strong> để chuyển <strong>Ban ngày / Phố đêm</strong>.</p>
                     </div>
                     break;
             }
@@ -132,7 +132,7 @@
         ("Điều khiển", "2. Điều khiển Đảo 3D & Camera"),
         ("Xây dựng", "3. Mua đất, Bảo hiểm & Ngân hàng"),
         ("Thẻ & Nợ", "4. Thẻ bài, Trại Giam & Gỡ nợ"),
-        ("Mở rộng", "5. Shinobi VIP, Online & Âm thanh")
+        ("Mở rộng", "5. Nhân vật VIP, Online & Âm thanh")
     ];
 
     private void PrevStep() { if (_step > 0) _step--; }

@@ -52,7 +52,7 @@ public sealed class PlayerState
     public bool IsInDebt => Money < 0;
     public bool IsBankrupt { get; set; }
     public List<CardDefinition> GetOutOfJailCards { get; set; } = [];
-    /// <summary>When set, player cannot insure another property until this tile is bought (by self or by someone else after expiry).</summary>
+    /// <summary>Legacy single-tile insurance lock retained for save compatibility; new insurance purchases/extensions clear it. Active reservations are tracked per PropertyState.</summary>
     public int? InsuranceLockedTileIndex { get; set; }
     public int ConsecutiveDoubles { get; set; }
     public string? LastCreditorId { get; set; }

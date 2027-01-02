@@ -39,7 +39,8 @@
                         <ul class="codex-list">
                             <li><strong>Ngân hàng Vô hạn (mặc định BẬT):</strong> Ngân hàng luôn đủ tiền chi thưởng, mua lại nhà, thế chấp và trả lãi gửi.</li>
                             <li><strong>Ngân hàng Hữu hạn (khi tắt):</strong> Ngân hàng thu tiền mua đất/nhà/thuế vào quỹ và chi ra theo đúng số dư thực tế. Nếu chạm <code>0K</code>, chỉ chi tối đa phần còn lại cho tới khi có người nộp tiền vào.</li>
-                            <li><strong>Mục tiêu thắng:</strong> Trụ lại cuối cùng trên bàn cờ, hoặc sở hữu <strong>tổng tài sản lớn nhất</strong> (tiền mặt + đất + nhà + tiết kiệm - nợ vay) khi hết giới hạn vòng.</li>
+                            <li><strong>Mục tiêu thắng:</strong> Trụ lại cuối cùng trên bàn cờ, hoặc có <strong>tổng tài sản lớn nhất trong số người chưa phá sản</strong> khi hoàn tất giới hạn vòng và chuyển sang vòng kế tiếp.</li>
+                            <li><strong>Tổng tài sản:</strong> Tiền mặt + tiết kiệm − dư nợ Ngân hàng + giá trị đất + giá trị cấp xây dựng + giá trị Thẻ Ra Tù + gốc cho người khác vay − gốc vay người khác. Đất chưa thế chấp tính giá gốc, đất thế chấp tính 50%; cấp xây dựng tính số cấp × giá xây cơ sở (cấp 5 tính 5 lần); mỗi Thẻ Ra Tù tính 500K mặc định. Công thức hiện không định giá riêng cổ phần, ưu đãi thuê hay hợp đồng trả sau.</li>
                         </ul>
                         break;
 
@@ -57,7 +58,7 @@
                             </tbody>
                         </table>
                         <div class="codex-tip">
-                            Mỗi 4 ô mở rộng thêm gồm <strong>2 ô đất TP.HCM mới + 1 Cơ Hội + 1 Khí Vận</strong>, đồng thời bộ thẻ tự động tổ hợp thêm <strong>+3 lá mới / bộ</strong> theo địa danh thực tế trên bàn cờ.
+                            Mỗi người thêm từ người thứ 5 mở rộng bàn cờ thêm <strong>2 ô đất TP.HCM mới + 1 Cơ Hội + 1 Khí Vận</strong> nếu bật mở rộng bàn cờ. Quỹ tiền và bộ thẻ vẫn tăng theo số người thực tế ngay cả khi tắt mở rộng: <strong>+3 lá mới / bộ / người thêm</strong>, cùng tổng cộng 1 Thẻ Ra Tù thêm cho mỗi 4 người vượt mốc 4, chia luân phiên giữa hai bộ.
                         </div>
                         break;
 
@@ -76,23 +77,25 @@
                         <ul class="codex-list">
                             <li><strong>Luật hết vòng 1 mới mua (mặc định BẬT):</strong> Phải đi qua ô Xuất Phát ít nhất 1 lần (<code>LapsCompleted ≥ 1</code>) mới được mua đất, mua bảo hiểm hoặc đấu giá.</li>
                             <li><strong>Đấu giá (mặc định TẮT):</strong> Khi tắt, bạn chọn <strong>Mua</strong> hoặc <strong>Bỏ qua</strong>. Khi bật tại Sảnh chờ, nút Bỏ qua bị ẩn — từ chối mua đất trống sẽ mở đấu giá công khai từ <strong>100K</strong>.</li>
-                            <li><strong>Bảo hiểm đất (thời gian thực):</strong> Yêu cầu đang sở hữu ít nhất <strong>1 bất động sản</strong> và không âm nợ. Mỗi người giữ tối đa <strong>1 ô đất trống</strong>; chỉ được bảo hiểm ô mới khi ô cũ đã có chủ.</li>
+                            <li><strong>Bảo hiểm đất (mặc định BẬT, thời gian thực):</strong> Trong lượt của mình, người chơi chưa phá sản được giữ chỗ ô bất động sản <strong>chưa có chủ</strong> và <strong>không đang được người khác bảo hiểm</strong>. Không cần sở hữu sẵn bất động sản; cần qua vòng đầu nếu bật luật vòng 1, không âm nợ và đủ tiền trả phí.</li>
+                            <li><strong>Giữ nhiều ô:</strong> Không giới hạn số ô bảo hiểm đồng thời. Phí cả mua mới lẫn gia hạn nhân hệ số <strong>×(1 + 0,5 × số ô khác đang bảo hiểm)</strong>, không tính ô đang thao tác: ô đầu ×1,0; ô thứ hai ×1,5; ô thứ ba ×2,0…</li>
                         </ul>
                         <table class="codex-table">
                             <thead>
-                                <tr><th>Thời lượng giữ chỗ</th><th>Tổng phí (% giá đất)</th><th>Ghi chú</th></tr>
+                                <tr><th>Thời lượng giữ chỗ</th><th>Phí cơ sở lũy tiến (% giá đất)</th><th>Ghi chú</th></tr>
                             </thead>
                             <tbody>
-                                <tr><td>1 phút</td><td>15%</td><td>Khóa quyền mua ngay lập tức</td></tr>
+                                <tr><td>1 phút</td><td>15%</td><td>Chặn người khác mua hoặc đấu giá</td></tr>
                                 <tr><td>2 phút</td><td>35%</td><td>Gia hạn thêm +20%</td></tr>
                                 <tr><td>3 phút</td><td>60%</td><td>Gia hạn thêm +25%</td></tr>
                                 <tr><td>4 phút</td><td>90%</td><td>Gia hạn thêm +30%</td></tr>
-                                <tr><td>5 phút (tối đa)</td><td>125%</td><td>Không hoàn lại phí; hủy sớm tự hạ hệ số</td></tr>
+                                <tr><td>5 phút (tối đa)</td><td>125%</td><td>Thời gian còn lại trên mỗi ô không vượt 5 phút</td></tr>
                             </tbody>
                         </table>
                         <div class="codex-tip">
-                            Có thể <strong>bật/tắt Bảo hiểm đất</strong> tại tab <em>Luật nâng cao</em>. Không cần sở hữu sẵn bất động sản và không giới hạn số ô đồng thời, nhưng phí nhân thêm hệ số <strong>×(1 + 0,5 × số ô khác đang bảo hiểm)</strong>.
+                            <strong>Gia hạn:</strong> Thời gian còn lại được làm tròn lên theo phút để tính phí, chỉ thu chênh lệch giữa hai mức lũy tiến. Ví dụ còn 90 giây, gia hạn 1 phút có phí cơ sở <strong>60% − 35% = 25% giá đất</strong> và cộng thêm 60 giây. Sau đó áp dụng hệ số số lượng; khi có <em>Khủng hoảng thanh khoản</em>, phí giảm thêm <strong>20%</strong>. Số tiền cuối cùng làm tròn đến đơn vị K.
                         </div>
+                        <p>Có thể <strong>bật/tắt Bảo hiểm đất</strong> tại thiết lập ván. Người giữ chỗ vẫn phải dừng vào ô để mua theo luật thông thường. Bảo hiểm kết thúc khi hết giờ, hủy sớm hoặc ô được mua; <strong>không hoàn phí</strong>. Số ô dùng tính hệ số phí được cập nhật cho lần mua/gia hạn tiếp theo.</p>
                         break;
 
                     case 4:
@@ -105,13 +108,13 @@
                                 <tr><td>Đất thường (chưa đủ bộ)</td><td>Theo mức cơ bản trên Sổ Đỏ</td></tr>
                                 <tr><td>Đất thường (đủ bộ, 0 nhà)</td><td><strong>Gấp đôi (×2)</strong> nếu không có ô thế chấp</td></tr>
                                 <tr><td>1–4 nhà / Khách sạn</td><td>Theo bảng giá từng cấp trên Sổ Đỏ</td></tr>
-                                <tr><td>Giao thông (1 / 2 / 3 / 4 trạm)</td><td><strong>250K / 500K / 1.000K / 2.000K</strong></td></tr>
-                                <tr><td>Tiện ích (1 / 2 công ty)</td><td><strong>40K ×</strong> hoặc <strong>100K ×</strong> tổng 2 xúc xắc</td></tr>
+                                <tr><td>Giao thông (1 / 2 / 3 / 4 trạm chưa thế chấp)</td><td><strong>250K / 500K / 1.000K / 2.000K</strong></td></tr>
+                                <tr><td>Tiện ích (1 / 2 công ty chưa thế chấp)</td><td><strong>40K ×</strong> hoặc <strong>100K ×</strong> tổng 2 xúc xắc</td></tr>
                             </tbody>
                         </table>
                         <ul class="codex-list">
-                            <li><strong>Luật xây/bán đều:</strong> Chênh lệch số nhà giữa 2 ô cùng nhóm màu tối đa <strong>1 căn</strong>. Đủ 4 nhà trên mọi ô trong bộ mới được nâng lên <strong>Khách sạn (cấp 5)</strong>.</li>
-                            <li><strong>Bán nhà:</strong> Hoàn lại <strong>50% chi phí xây</strong>.</li>
+                            <li><strong>Luật xây/bán đều:</strong> Chênh lệch số cấp giữa 2 ô cùng nhóm màu tối đa <strong>1</strong>. Ô có 4 nhà được lên <strong>cấp 5</strong> khi mọi ô khác trong bộ có ít nhất 4 nhà và còn quỹ khách sạn. Nếu bật luật công trình đặc biệt, chọn 1 trong 6 loại công trình cấp 5.</li>
+                            <li><strong>Bán nhà:</strong> Hoàn lại <strong>50% giá xây cơ sở mỗi cấp</strong>, không tính biến động phí xây do sự kiện; tiền thực nhận phụ thuộc quỹ ngân hàng hữu hạn. Hạ cấp 5 về 4 nhà cần ngân hàng còn ít nhất 4 nhà.</li>
                             <li><strong>Thế chấp &amp; Chuộc lại:</strong> Chỉ thế chấp khi nhóm màu không còn nhà. Nhận <strong>50% giá gốc</strong> (không thu tiền thuê); chuộc lại trả <strong>55% giá gốc</strong>.</li>
                         </ul>
                         break;
@@ -133,16 +136,15 @@
                             </thead>
                             <tbody>
                                 <tr><td>Lượt 1 – 2</td><td>Dùng Thẻ Ra Tù, đổ đôi, hoặc được người chơi khác <strong>bảo lãnh 500K</strong> (không tự đóng 500K sớm)</td></tr>
-                                <tr><td>Lượt 3</td><td>Nếu không đổ đôi: tự trừ <strong>500K</strong> để ra tù nếu đủ tiền</td></tr>
-                                <tr><td>Lượt 4</td><td>Nếu thiếu tiền ở lượt 3: tiếp tục ở tù, chờ đổ đôi / bảo lãnh / Thẻ Ra Tù</td></tr>
-                                <tr><td><strong>Lượt 5</strong></td><td><strong>Ân Xá miễn phí (0K)</strong> và di chuyển ngay theo xúc xắc lượt 5</td></tr>
+                                <tr><td>Lượt 3 – 4</td><td>Nếu không đổ đôi nhưng đủ tiền: bắt buộc đóng <strong>500K</strong> và di chuyển; chưa đủ thì tiếp tục ở tù, chờ đổ đôi / bảo lãnh / Thẻ Ra Tù</td></tr>
+                                <tr><td><strong>Lượt 5</strong></td><td>Đổ đôi thì ra tù; không đổ đôi nhưng đủ tiền thì đóng 500K. Nếu vẫn thiếu tiền mới được <strong>Ân Xá miễn phí (0K)</strong>; di chuyển theo xúc xắc lượt đó</td></tr>
                             </tbody>
                         </table>
                         <div class="codex-tip">
                             <strong>Quy tắc Bảo Lãnh 2 chiều:</strong> Người tự do chỉ được chủ động bảo lãnh khi <strong>đứng đúng ô Thăm Tù</strong>. Ngược lại, người ở tù được bấm <strong>Kêu gọi bảo lãnh</strong> tới bất kỳ ai đang tự do (chỉ người bảo lãnh mới được hưởng quyền lợi đi kèm).
                         </div>
                         <div class="codex-tip" style="margin-top:8px;">
-                            <strong>Điều kiện Giao dịch nâng cao:</strong> Hỗ trợ <strong>Ưu đãi tiền thuê</strong> (-25% / -50% / Miễn 100% cho 1 / 2 / 3 / 5 lần, dùng mức cao nhất trước và nối tiếp cổ phần 25%), <strong>Trả sau qua Xuất Phát</strong> (tối đa 5.000K), <strong>Chuyển nhượng Cổ phần 25%</strong>, và nút <strong>Trả giá lại</strong>. Bot AI định giá đầy đủ, biết trả giá lại và chủ động gửi kèo (tối đa 1/lượt, cooldown 3 vòng nếu bị từ chối).
+                            <strong>Điều kiện Giao dịch nâng cao:</strong> Hỗ trợ <strong>Ưu đãi tiền thuê</strong> (-25% / -50% / Miễn 100% cho 1 / 2 / 3 / 5 lần, dùng mức cao nhất trước và nối tiếp cổ phần 25%), <strong>Trả sau qua Xuất Phát</strong> (tối đa 5.000K), <strong>Chuyển nhượng Cổ phần 25%</strong>, và nút <strong>Trả giá lại</strong>. Không nhận đề nghị trống hoặc chỉ trao đổi tiền mặt: cần ít nhất một điều kiện khác như đất, thẻ, bảo lãnh, ưu đãi thuê, trả sau hoặc cổ phần. Bot AI định giá đầy đủ, biết trả giá lại và chủ động gửi kèo (tối đa 1/lượt, cooldown 3 vòng nếu bị từ chối).
                         </div>
                         break;
 
@@ -154,7 +156,7 @@
                             </thead>
                             <tbody>
                                 <tr><td><strong>Gửi tiết kiệm</strong></td><td>Mở sau khi qua vòng 1</td><td><strong>5%/vòng</strong> (tùy chỉnh 3% / 5% / 8%)</td></tr>
-                                <tr><td><strong>Vay Ngân hàng</strong></td><td>Có ≥ 1 BĐS · tối đa <strong>50% giá đất</strong> (trần <strong>10.000K</strong>)</td><td><strong>10%/vòng</strong> (tùy chỉnh 8% / 10% / 15%)</td></tr>
+                                <tr><td><strong>Vay Ngân hàng</strong></td><td>Có ≥ 1 BĐS · tổng dư nợ tối đa <strong>50% tổng giá gốc đất đang sở hữu</strong> (trần mặc định <strong>10.000K</strong>)</td><td><strong>10%/vòng</strong> (tùy chỉnh 8% / 10% / 15%)</td></tr>
                                 <tr><td><strong>Vay P2P</strong></td><td>Thỏa thuận trực tiếp giữa 2 người chơi</td><td><strong>0% – 25%/vòng</strong></td></tr>
                             </tbody>
                         </table>
@@ -170,36 +172,51 @@
                         </div>
                         <ul class="codex-list">
                             <li><strong>Khi đang âm tiền (bật Gỡ Nợ):</strong> Không được mua đất mới, đấu giá hay xây nhà. Nếu kéo số dư về <strong>≥ 0K</strong> trong 3 lượt sẽ thoát nợ bình thường.</li>
-                            <li><strong>Phá sản:</strong> Vượt quá <strong>−5.000K</strong> ngay lúc phát sinh nợ, hoặc hết 3 lượt vẫn âm tiền mà không bán/thế chấp đủ tài sản.</li>
+                            <li><strong>Xử lý nợ &amp; Phá sản:</strong> Khi số dư dưới <strong>−5.000K</strong> (hoặc dưới 0K nếu tắt Gỡ Nợ), chủ lượt phải bán/thế chấp hoặc huy động tiền để đạt ngưỡng cho phép; chưa đạt mà kết thúc lượt hoặc bấm Phá sản thì rời ván. Khi bật Gỡ Nợ và số dư còn trong hạn mức, hết <strong>3 lượt</strong> vẫn âm tiền sẽ phá sản; lượt tung thêm do đổ đôi không trừ thời hạn gỡ nợ.</li>
                             <li><strong>Đầu hàng chủ động:</strong> Bấm nút <strong>Đầu hàng</strong> ở thanh hành động dưới màn hình; toàn bộ đất, nhà và Thẻ Ra Tù được trả sạch về Ngân hàng để những người còn lại tiếp tục.</li>
                         </ul>
                         break;
 
                     default:
-                        <h3>10. Shinobi VIP, Online P2P &amp; Điều Khiển</h3>
+                        <h3>10. Nhân Vật VIP, Online P2P &amp; Điều Khiển</h3>
+                        <p>Tủ Nhân Vật có <strong>@CharacterSkinCatalog.Standard.Count nhân vật Sài Gòn + @CharacterSkinCatalog.Vip.Count VIP</strong>, gồm @CharacterSkinCatalog.VipShinobi.Count Shinobi và @CharacterSkinCatalog.VipSaiyan.Count Saiyan (tổng cộng @CharacterSkinCatalog.All.Count nhân vật).</p>
+                        <h4>Shinobi VIP</h4>
                         <table class="codex-table">
                             <thead>
                                 <tr><th>Nhân vật VIP</th><th>Di chuyển</th><th>Nhận tiền</th><th>Rút thẻ</th></tr>
                             </thead>
                             <tbody>
-                                <tr><td><strong>Naruto</strong></td><td>Chạy Ninja</td><td>Ảnh Phân Thân</td><td>Rasengan</td></tr>
-                                <tr><td><strong>Sasuke</strong></td><td>Chạy Ninja</td><td>Hỏa Độn</td><td>Chidori</td></tr>
-                                <tr><td><strong>Itachi</strong></td><td>Đàn Quạ</td><td>Hỏa Độn</td><td>Sharingan</td></tr>
-                                <tr><td><strong>Minato</strong></td><td>Phi Lôi Thần</td><td>Triệu Hồi Cóc</td><td>Rasengan</td></tr>
+                                @foreach (var skin in CharacterSkinCatalog.VipShinobi)
+                                {
+                                    <tr><td><strong>@skin.Name</strong></td><td>@skin.MoveSkill</td><td>@skin.IncomeSkill</td><td>@skin.CardSkill</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                        <h4>Saiyan VIP</h4>
+                        <table class="codex-table">
+                            <thead>
+                                <tr><th>Nhân vật VIP</th><th>Di chuyển</th><th>Nhận tiền</th><th>Thẻ Khí Vận</th><th>Thẻ Cơ Hội</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var skin in CharacterSkinCatalog.VipSaiyan)
+                                {
+                                    <tr><td><strong>@skin.Name</strong></td><td>@skin.MoveSkill</td><td>@skin.IncomeSkill</td><td>@skin.CardSkill</td><td>@skin.ChanceSkill</td></tr>
+                                }
                             </tbody>
                         </table>
                         <div class="codex-tip">
-                            Hiệu ứng Nhẫn Thuật của 4 nhân vật Shinobi VIP chỉ mang tính <strong>hình ảnh &amp; âm thanh giải trí</strong>, giữ nguyên 100% cân bằng luật chơi với 12 nhân vật Sài Gòn.
+                            Hiệu ứng VIP chỉ mang tính <strong>hình ảnh &amp; âm thanh giải trí</strong>, không thay đổi tiền thưởng, xúc xắc hay luật chơi. <strong>Đại Gia Phú Mỹ Hưng</strong> thuộc nhóm nhân vật thường.
                         </div>
                         <ul class="codex-list">
                             <li><strong>Online P2P:</strong> Tạo mã phòng (dạng <code>SG...</code>) tại khối <strong>Phòng Online</strong>. Nếu có người mất kết nối, Chủ phòng có thể bấm <strong>Cho Bot chơi thay</strong> để ván không bị kẹt.</li>
-                            <li><strong>Điều khiển 3D &amp; Âm thanh:</strong> 5 góc camera (<code>Iso</code>, <code>Trên cao</code>, <code>Gần</code>, <code>Theo dõi</code>, <code>Dạo phố WASD</code>), nút <code>3D: Cao / Nhẹ</code>, đổi <strong>Ban ngày / Phố đêm</strong>, và nút <strong>Loa</strong> mở 3 thanh trượt âm lượng (nhạc nền tự trộn ngẫu nhiên 6 bài vui tươi).</li>
+                            <li><strong>Điều khiển 3D &amp; Âm thanh:</strong> 5 góc camera (<code>Iso</code>, <code>Trên cao</code>, <code>Gần</code>, <code>Theo dõi</code>, <code>Dạo phố WASD</code>), nút <code>3D: Cao / Nhẹ</code>, đổi <strong>Ban ngày / Phố đêm</strong>, và nút <strong>Loa</strong> mở 3 thanh trượt âm lượng. Nhạc nền gồm <strong>12 bản đa thể loại</strong>, tự chuyển ngẫu nhiên và tránh lặp 3 bản vừa phát.</li>
                         </ul>
                         break;
 
                     case 10:
                         <h3>11. Kinh Tế Vĩ Mô, 6 Công Trình Cấp 5 &amp; Cổ Phần Đất</h3>
                         <p>Cả 4 cơ chế đều có công tắc bật/tắt độc lập tại Sảnh chờ (mặc định <strong>BẬT</strong>).</p>
+                        <p>Các mặc định áp dụng cho cấu hình ban đầu. Bộ Luật Mẫu thay đổi nhiều tùy chọn: <strong>Cổ điển thuần</strong> bật đấu giá và quỹ Bãi Đậu Xe, tắt các cơ chế mở rộng; <strong>Siêu tốc 20 vòng</strong> bật quỹ Bãi Đậu Xe và giới hạn 20 vòng, 30 giây/lượt.</p>
                         <ul class="codex-list">
                             <li><strong>Biến động thị trường vĩ mô:</strong> Cứ mỗi <strong>120 giây</strong> có 35% xảy ra 1 trong 9 sự kiện kéo dài 120–180s (<em>Phổ biến 5–6%</em>: Kích cầu, Lạm phát, Sốt đất cục bộ, Lãi suất vàng; <em>Trung bình 2.5–4%</em>: Suy thoái nhẹ, Cao điểm giao thông, Siết tín dụng; <em>Hiếm 1–1.5%</em>: Bùng nổ du lịch, Khủng hoảng thanh khoản).</li>
                             <li><strong>6 Công trình Cấp 5:</strong> Khách Sạn (100%), TT Thương Mại (80% + 300K/khách), Công Viên (65% + 25% cả bộ), Tháp Văn Phòng (75% + 350K qua Xuất Phát), TT Giải Trí (85%, kháng suy thoái, +30% đổ đôi), Trụ Sở Tài Chính (85%, chặn cổ phần cả bộ, -2% lãi vay).</li>
@@ -232,7 +249,7 @@
         "Trại Giam & Bảo lãnh",
         "Ngân hàng & Vay vốn",
         "Gỡ nợ & Đầu hàng",
-        "Shinobi VIP & Online",
+        "Nhân vật VIP & Online",
         "Kinh tế & Cấp 5"
     ];
 }

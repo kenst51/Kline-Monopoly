@@ -7,8 +7,8 @@ Tài liệu mô tả kiến trúc, vai trò từng file, các luồng xử lý c
 ## 1. Tổng Quan Kiến Trúc & Công Nghệ
 
 - **Ngôn ngữ & nền tảng:** C# / `.NET 9` (`net9.0`), `Blazor WebAssembly Standalone` (biên dịch thành file tĩnh).
-- **Dữ liệu game:** JSON nhúng (`EmbeddedResource`) đọc bằng `System.Text.Json`, không phụ thuộc cơ sở dữ liệu hay server backend.
-- **Đồ họa & âm thanh:** CSS Grid / CSS 3D Perspective, Vector SVG tự vẽ, `Three.js` (WebGL cho góc nhìn thứ nhất 3D), `Web Audio API`.
+- **Dữ liệu game:** JSON nhúng (`EmbeddedResource`) đọc bằng `System.Text.Json`, không cần cơ sở dữ liệu hay backend game riêng. Chơi online vẫn dùng dịch vụ báo hiệu PeerJS và STUN/TURN cho kết nối WebRTC.
+- **Đồ họa & âm thanh:** `Three.js` dựng toàn bộ bàn cờ WebGL với 5 góc camera; CSS/SVG cho HUD và modal; `Web Audio API` tổng hợp nhạc nền và hiệu ứng.
 - **Online Multiplayer:** WebRTC Peer-to-Peer qua `PeerJS` (máy Chủ phòng chạy `MonopolyEngine` và đồng bộ trạng thái).
 - **Kiểm thử:** `xUnit` (`tests/MonopolyVN.Tests`).
 - **Triển khai:** Chạy cục bộ/LAN qua `run.bat`, deploy tĩnh lên `Vercel` qua `vercel.json` + `build-vercel.sh`.
@@ -26,8 +26,9 @@ flowchart TD
         Pages["Pages: Home, GameBoard, OnlineLobby"]
         Layout["Layout: MainLayout"]
         Shared["Components/Shared: UiIcon, CharacterAvatar, TileSceneryArt, ChatPanel"]
-        Modals["Components/Modals: 7 modals nghiệp vụ & luật chơi"]
+        Modals["Components/Modals: 9 modal nghiệp vụ, hướng dẫn & luật chơi"]
         Session["Services/GameSessionService"]
+        Room["Services/OnlineRoomService"]
         JSFX["wwwroot/js/gameEffects.js (klineFx)"]
         JS3D["wwwroot/js/engine3d/* (klineEngine3d — Three.js r188 ESM)"]
         JSPeer["wwwroot/js/peerRoom.js (klinePeer)"]
@@ -41,7 +42,7 @@ flowchart TD
     end
 
     subgraph Tests["tests/MonopolyVN.Tests (xUnit)"]
-        CoreTests["CoreTests.cs (22 ca kiểm thử)"]
+        CoreTests["CoreTests.cs (46 ca kiểm thử xUnit)"]
     end
 
     Pages --> Session
@@ -51,7 +52,9 @@ flowchart TD
     Pages --> Shared
     Pages --> Modals
     Pages --> JS3D
-    Pages --> JSPeer
+    Pages --> Room
+    Room --> JSPeer
+    Room --> Session
     Session --> JSFX
     Session --> Engine
     Session --> AI
@@ -88,9 +91,9 @@ Phụ thuộc giữa các project đi theo một chiều: `MonopolyVN.Web` và `
 | `Data/hcm-expansion.json` | Kho 42 địa danh mở rộng dùng khi số người chơi lớn hơn 4. |
 | `Data/hcm-cards.json` | 48 lá gốc (24 Cơ Hội, 24 Khí Vận) và kho `ideaAtoms` để sinh thẻ động. |
 | `Data/JsonBoardLoader.cs` | Đọc và giải tuần tự 3 file JSON nhúng bằng `System.Text.Json`. |
-| `Models/BoardTile.cs` | Định nghĩa `TileType`, `SceneryType`, `ColorGroup`, `BoardTile`, `PropertyState`. |
+| `Models/BoardTile.cs` | Định nghĩa `TileType`, `SceneryType`, `ColorGroup`, `BoardTile` (kèm `SceneryLabel` cho 8 phân loại bất động sản + 2 hạ tầng), `PropertyState`. |
 | `Models/CardDefinition.cs` | Định nghĩa `CardDeckType`, `CardEffectType`, `CardDefinition`, `CardIdeaAtoms`, `CardDataFile`. |
-| `Models/CharacterSkin.cs` | Danh mục 12 skin nhân vật (`CharacterSkinCatalog`), bảng màu hào quang và hàm sinh màu HSL góc vàng. |
+| `Models/CharacterSkin.cs` | `CharacterSkinCatalog`: 12 nhân vật thường (`Standard`) + 8 VIP (4 `VipShinobi`, 4 `VipSaiyan`), tổng 20 skin (`All`); `Vip` gộp hai nhóm VIP, `IsVipSkin` nhận diện VIP; tên hiệu ứng `MoveSkill`/`IncomeSkill`/`CardSkill`/`ChanceSkill`, bảng màu hào quang và hàm sinh màu HSL góc vàng. Skin thường có mã `vip` (Đại Gia Phú Mỹ Hưng) không có cờ `IsVip`. Danh sách tại [Bộ Luật, mục 13.2](LUAT_CHOI.md#132-nhân-vật-vip--hiệu-ứng-riêng). |
 | `Models/PlayerState.cs` | Định nghĩa `PlayerSetup`, `PlayerStats`, `PlayerState` (tiền, vị trí, `LapsCompleted`, tù, nợ, thẻ Ra Tù, cờ Bot/mất kết nối). |
 | `Models/GameConfig.cs` | Các hằng số mặc định, enum `BoardShape` (`Square`, `Rectangle`, `Circle`, `Winding`) và cờ cấu hình ván đấu (hình dáng bàn cờ, mở rộng bàn cờ, `RequireFirstLapToBuy`, `EnableAuction = false`, `MaxLandInsuranceMinutes = 5`, ngân hàng vô hạn, gửi/vay ngân hàng, gỡ nợ, bãi đậu xe, giới hạn vòng, đồng hồ lượt, thẻ tự chế). |
 | `Models/AuctionAndTrade.cs` | Định nghĩa `AuctionState`, `TradeOffer` (kèm cờ `IncludesBailout`, `RequestsBailout`) và `PlayerLoan` (vay tiền giữa người chơi). |
@@ -98,62 +101,63 @@ Phụ thuộc giữa các project đi theo một chiều: `MonopolyVN.Web` và `
 | `Engine/BoardLayoutCalculator.cs` | Tính tọa độ chuẩn hóa (`LayoutX`, `LayoutY`, `FacingAngle`) và khung trung tâm không đè ô đất cho cả 4 hình dáng bàn cờ (`Square`, `Rectangle`, `Circle`, `Winding`), làm nguồn sự thật duy nhất cho cả giao diện 2D/2.5D/Isometric và Góc nhìn thứ nhất 3D. |
 | `Engine/DynamicBoardBuilder.cs` | Tạo bàn cờ chuẩn 40 ô hoặc mở rộng `40 + 4E` ô, tự sinh ô & màu mới, mở rộng ngân quỹ/quỹ nhà và gọi `BoardLayoutCalculator.ApplyLayout`. |
 | `Engine/ProceduralCardComposer.cs` | Tổ hợp thẻ Cơ Hội/Khí Vận mới từ `ideaAtoms` + các ô đất thực tế trên bàn cờ mở rộng và trộn thẻ tự chế. |
-| `Models/OnlineGameAction.cs` | Định nghĩa `OnlineActionType` (30 lệnh) và DTO `OnlineGameAction` tuần tự hóa qua JSON cho giao thức Online P2P. |
+| `Models/OnlineGameAction.cs` | Định nghĩa `OnlineActionType` (33 lệnh) và DTO `OnlineGameAction` tuần tự hóa qua JSON cho giao thức Online P2P. |
 | `Engine/MonopolyEngine.cs` | Máy trạng thái và toàn bộ luật chơi: xúc xắc 2 viên/từng viên, luật vòng 1 mới mua, bảo hiểm đất lũy tiến theo thời gian, mua/đấu giá (mặc định tắt), xây đều/khách sạn, thế chấp, giao dịch + bảo lãnh 2 chiều, bán Thẻ Ra Tù (+500K), ân xá tù lượt 5, gỡ nợ 3 lượt, đầu hàng (`Surrender`), phá sản, ngân quỹ hữu hạn/vô hạn, gửi lãi kép/vay Ngân hàng & P2P, `ExecuteOnlineAction`, Save/Load JSON, chat. |
-| `AI/BotAiPlayer.cs` | Bot AI 3 cấp độ khó (`Easy` / `Medium` / `Hard`) xử lý mọi `TurnPhase`, Ngân hàng (gửi/rút/vay/trả), chọn 6 công trình Cấp 5, đầu tư/mua lại cổ phần 25%, bảo hiểm mảnh ghép bộ màu, phản ứng 9 sự kiện vĩ mô và chặn độc quyền trong Giao dịch/Đấu giá. |
+| `AI/BotAiPlayer.cs` | Bot AI 4 chế độ (`Easy` / `Medium` / `Hard` / `Free`, tương ứng Dễ / TB / Khó / Tự do) xử lý mọi `TurnPhase`, Ngân hàng (gửi/rút/vay/trả), chọn 6 công trình Cấp 5, đầu tư/mua lại cổ phần 25%, bảo hiểm mảnh ghép bộ màu, phản ứng 9 sự kiện vĩ mô và chặn độc quyền trong Giao dịch/Đấu giá. Chế độ Tự do dùng các ngưỡng quyết định ngẫu nhiên. |
 
 ### `src/MonopolyVN.Web/` — Giao diện Blazor WebAssembly & JS Interop
 | File | Vai trò |
 |---|---|
 | `MonopolyVN.Web.csproj` | Project Blazor WASM Standalone `net9.0`, tham chiếu `MonopolyVN.Core`. |
-| `Program.cs` | Điểm khởi động WASM, đăng ký `HttpClient` và `GameSessionService` (Scoped). |
+| `Program.cs` | Điểm khởi động WASM, đăng ký `HttpClient`, `GameSessionService` và `OnlineRoomService` (Scoped). |
 | `App.razor` / `_Imports.razor` | Định tuyến SPA và danh sách `@using` dùng chung. |
-| `Layout/MainLayout.razor` | Header thương hiệu Kline Space (đổi tốc độ `0.5x/1x/2x`, bật/tắt nhạc nền BGM, hiệu ứng âm thanh, Sáng/Tối, nút Bộ Luật), footer và nơi gắn `WelcomeGuideModal` / `RulesModal`. |
-| `Services/GameSessionService.cs` | Trung tâm điều phối phía client: giữ `MonopolyEngine`, `DispatchActionAsync` (dùng chung cho Local/Host/Guest), vòng lặp Bot, đồng hồ lượt, bộ đếm ngược bảo hiểm đất 1s, hoạt ảnh nhảy từng ô (`VisualPositions`), Banner lãi tiết kiệm/sự kiện (`ActiveBanner`), âm thanh, lưu/tải `localStorage`, bong bóng biểu cảm. |
-| `Services/OnlineRoomService.cs` | Quản lý kết nối WebRTC/PeerJS sống xuyên suốt toàn bộ phiên (`/` ↔ `/online/*` ↔ `/game`), hỗ trợ nút `← Về sảnh` giữ phòng sống, khối `QUAY LẠI PHÒNG (SG...)`, đồng bộ đổi Tên/Skin/Hào quang từ Tủ Nhân Vật (`update_profile`), `Đóng phòng / Rời phòng` và tự kéo Khách vào `/game`. |
-| `Pages/Home.razor` | Màn hình chính chuẩn game (Full-Bleed 3D Title Screen trên nền đảo Sài Gòn xoay trực tiếp): 6 khối chế độ nổi (`CHƠI NGAY`, `TIẾP TỤC VÁN`, `PHÒNG ONLINE`, `TỦ NHÂN VẬT`, `THẺ TỰ CHẾ`, `HƯỚNG DẪN`) và các bảng nổi tập trung (`setup` 2 tab Nhanh/Luật nâng cao, `online`, `wardrobe`). |
-| `Pages/GameBoard.razor` | Màn hình chơi chính Full-Bleed 3D Diorama + Floating HUD (Desktop đầy đủ 2 thanh camera & dock rộng; Mobile Dọc `390×844` & Ngang `844×390` dùng dải Avatar gọn, nút `Góc nhìn` popover, Dock 1 hàng + nút `⋯`). |
-| `Pages/OnlineLobby.razor` | Phòng chờ P2P Online (`/online/host` và `/online/join/{JoinCode}`) trên nền 3D Diorama sống: 2 tab (**Phòng & Người chơi** / **Hình dáng & Luật chơi**), Host thêm/xóa Bot không giới hạn, chỉnh đủ 4 hình dáng & 10 luật và đồng bộ `config`/`lobby`/`state`/`chat` trực tiếp sang máy Khách. |
+| `Layout/MainLayout.razor` | Header thương hiệu Kline Space (`home-utility-only` ở góc trên phải tại `/` để tránh trùng logo), đổi tốc độ `0.5x/1x/2x`, bảng Âm thanh, Sáng/Tối, Bộ Luật và nơi gắn `WelcomeGuideModal` / `RulesModal`. |
+| `Services/GameSessionService.cs` | Trung tâm điều phối phía client: giữ `MonopolyEngine`, `DispatchActionAsync` (Local/Host/Guest), vòng lặp Bot, đồng hồ lượt, bảo hiểm đất 1s, hoạt ảnh nhảy từng ô (`VisualPositions`), tiền bay 3D / pháo giấy 3D, `ReduceMotion`, âm thanh (`Master: 0.90 / Music: 0.80 / SFX: 0.85`), lưu/tải `localStorage`. |
+| `Services/OnlineRoomService.cs` | Quản lý kết nối WebRTC/PeerJS xuyên suốt (`/` ↔ `/online/*` ↔ `/game`), giữ phòng sống khi về sảnh, theo dõi `ConnectionMode` (`direct` / `relay` / `connecting` / `error`), `RetryConnectionAsync()`, đồng bộ đổi Tên/Skin (`update_profile`) và tự kéo Khách vào `/game`. |
+| `Pages/Home.razor` | Màn hình chính chuẩn **Dark Royal Glass** trên nền đảo Sài Gòn 3D: biểu trưng nổi 3D không khung, cụm nút Chơi (`CHƠI NGAY`, `TIẾP TỤC`, `PHÒNG ONLINE`, `VỀ PHÒNG`), Thanh Dock 4 icon đáy (`Nhân vật`, `Thẻ chế`, `Hướng dẫn`, `Bộ luật`) và các bảng nổi (`setup` với 3 Bộ Luật Mẫu + 3 nhóm luật `.game-switch`/`.seg-pills`, `online`, `wardrobe`). |
+| `Pages/GameBoard.razor` | Màn hình chơi chính Full-Bleed 3D Diorama + Floating HUD: dirty-check `_lastEngineSyncSig` tối ưu `syncState`, tương tác trực tiếp (`OnDiceTrayClicked`, `OnTileHovered`, `OnTileClicked`, `FocusPlayer`), phím tắt Desktop (`Space`, `B`, `R`, `F`, `1–5`, `Esc`), chạm thẻ Avatar mở `PortfolioModal` + badge `.hud-mobile-round-chip` trên Mobile. |
+| `Pages/OnlineLobby.razor` | Phòng chờ P2P Online (`/online/host` và `/online/join/{JoinCode}`) trên nền 3D: khung `.room-code-hero` kèm nút **Sao chép mã**, badge trạng thái mạng (`P2P trực tiếp` / `Relay 4G/5G`) & nút **`Thử lại`**, 2 tab (Phòng & Người chơi / Hình dáng & 3 Bộ Luật Mẫu + 3 nhóm luật đồng bộ sang Khách). |
 | `Components/Shared/UiIcon.razor` | Bộ icon vector SVG nét mảnh dùng chung toàn app (không dùng emoji). |
-| `Components/Shared/CharacterAvatar.razor` | Vẽ 12 skin nhân vật vector SVG kèm viền màu hào quang. |
-| `Components/Shared/TileSceneryArt.razor` | Đồ họa phong cảnh tiến hóa cho từng ô (0 nhà hiện đất nền + cờ chủ sở hữu; 1–4 nhà hiện đúng số căn nhà; cấp 5 hiện khách sạn / công trình biểu tượng). |
-| `Components/Shared/AudioMixerPopover.razor` | Popover âm thanh tối giản dưới nút Loa trên Header: 3 thanh trượt (`Tổng`, `Nhạc nền`, `Hiệu ứng`) + tắt/bật nhanh từng kênh (bật nhạc tự trộn 6 bài vui tươi). |
+| `Components/Shared/CharacterAvatar.razor` | Vẽ 12 skin nhân vật thường + 8 VIP (4 Shinobi + 4 Saiyan) kèm viền màu hào quang. |
+| `Components/Shared/TileSceneryArt.razor` | Minh họa SVG **`320×110`** sắc nét theo bầu trời chuyển sắc Sài Gòn, 8 cảnh quan nền `SceneryType`, tiến hóa cấp `0 → 1–4 → 5` (đủ 9 Landmark) và Trạm/Tiện ích (`EVN`/`SAWACO`). |
+| `Components/Shared/AudioMixerPopover.razor` | Popover âm thanh dưới nút Loa trên Header: 3 thanh trượt (`Tổng`, `Nhạc nền`, `Hiệu ứng`), nút tắt/bật từng kênh và công tắc `.game-switch` **Giảm rung / chuyển động** (`ReduceMotion`). |
 | `Components/Shared/ChatPanel.razor` | Khung chat thu gọn bên phải kèm thanh thả biểu cảm SVG. |
-| `Components/Modals/WelcomeGuideModal.razor` | Hướng dẫn nhanh 3 bước hiện lần đầu vào game (có lưu tùy chọn không hiện lại). |
-| `Components/Modals/RulesModal.razor` | Modal tra cứu bộ luật mở từ Header bất cứ lúc nào. |
-| `Components/Modals/PropertyDetailModal.razor` | Xem sổ đỏ, bảng giá thuê, nút xây/bán nhà và thế chấp/chuộc lại. |
-| `Components/Modals/PortfolioModal.razor` | Bảng quản lý toàn bộ tài sản đang sở hữu của một người chơi, tổng tài sản, tiền thuê hiện tại và thao tác xây/bán/thế chấp nhanh. |
-| `Components/Modals/AuctionModal.razor` | Đấu giá công khai (+100K, +500K, bỏ lượt). |
-| `Components/Modals/BankModal.razor` | Giao diện Gửi tiết kiệm (khóa vòng 1), Vay Ngân hàng (50% đất, trần 10.000K), Vay giữa người chơi (P2P Loan) và hộp thoại duyệt yêu cầu vay. |
-| `Components/Modals/TradeModal.razor` | Tạo và duyệt đề nghị giao dịch (tiền, đất chưa có nhà, Thẻ Ra Tù, bảo lãnh 2 chiều `IncludesBailout` / `RequestsBailout`). |
+| `Components/Modals/WelcomeGuideModal.razor` | Hướng dẫn nhanh tương tác hiện lần đầu vào game (có lưu tùy chọn không hiện lại). |
+| `Components/Modals/RulesModal.razor` | Modal tra cứu bộ luật 11 chương mở từ Header hoặc Thanh Dock đáy; danh sách VIP lấy trực tiếp từ `CharacterSkinCatalog`. |
+| `Components/Modals/PropertyDetailModal.razor` | Sổ Đỏ chuẩn Tabletop: nhãn phân loại `SceneryLabel`, khung ảnh `116px`, 3 thẻ `.deed-stat` (`Giá xây`, `Thế chấp`, `Chuộc lại`), cổ phần 25% & bảo hiểm đất. |
+| `Components/Modals/PortfolioModal.razor` | Bảng quản lý tài sản kèm 3 thẻ `.stat-badge`, nút **`Soi vị trí`** trên bàn cờ, nhãn `SceneryLabel` và cuộn mượt 2 chiều trên Mobile. |
+| `Components/Modals/AuctionModal.razor` | Đấu giá công khai với khung `.auction-hero`, Avatar người dẫn đầu và nút `.tactile-btn`. |
+| `Components/Modals/BankModal.razor` | Ngân hàng & Vay vốn: 2 tab `.modal-tab-bar`, 2 thẻ `.finance-card`, chip chọn nhanh tiền, thanh hạn mức `.loan-meter`, chọn đối tác P2P bằng `.partner-chip-grid` (xếp 1 cột trên Mobile) & `.seg-pills` lãi suất. |
+| `Components/Modals/TradeModal.razor` | Giao dịch & bảo lãnh 2 chiều: chọn đối tác bằng `.partner-chip-grid`, công tắc `.game-switch` bảo lãnh, ưu đãi tiền thuê `.seg-pills`. |
 | `Components/Modals/CardModal.razor` | Mở thẻ Cơ Hội / Khí Vận 2 bước (úp mặt logo Kline Space → bấm mở lật 3D 180° → thực hiện; Bot tự lật). |
-| `Components/Modals/GameOverModal.razor` | Bảng xếp hạng tổng tài sản và thống kê cuối ván. |
-| `wwwroot/index.html` | Màn hình loading Kline Space, favicon, nạp `three.min.js`, `peerjs.min.js` và 3 script JS nội bộ. |
-| `wwwroot/css/monopoly.css` | Toàn bộ biến màu Dark/Light (`data-theme`), layout desktop/mobile, bàn cờ CSS Grid/3D và keyframes animation. |
+| `Components/Modals/GameOverModal.razor` | Bục vinh danh Top 3 (`.podium-grid`) kèm Avatar lớn, bảng xếp hạng tổng tài sản và thống kê cuối ván. |
+| `wwwroot/index.html` | Màn hình loading Kline Space, `viewport-fit=cover`, import map Three.js `r188` ESM, nạp `peerjs.min.js` và script nội bộ. |
+| `wwwroot/ice-config.json` | File cấu hình tĩnh nạp thêm `meteredApiUrl` hoặc `extraIceServers` (TURN riêng cho mạng 4G/5G mà không cần build lại C#). |
+| `wwwroot/css/monopoly.css` | Toàn bộ hệ thống design Tabletop Game Sang Trọng & Dark Royal Glass: `.game-switch`, `.seg-pills` (kèm `.seg-pills > button`), `.player-slot-card`, `.modal-tab-bar`, `.finance-card`, khóa bôi đen & `touch-action: none` trên Mobile, responsive `100dvh` + `safe-area-inset`. |
 | `wwwroot/css/app.css` | CSS gốc còn lại của template Blazor. |
 | `wwwroot/images/kline-space-logo.jpg` | Logo thương hiệu Kline Space dùng ở loading, header, lobby, tâm bàn cờ và mặt thẻ. |
-| `wwwroot/js/audio/soundEngine.js` | Đối tượng `window.klineAudio`: bộ trộn Web Audio 3 bus (`Master` + Limiter, `MusicDuck` -> `Music`, `SFX`), **6 bản nhạc nền vui tươi tự động trộn bài ngẫu nhiên**, SFX biến thiên cao độ, lưu `kline_monopoly_audio_v2`. |
+| `wwwroot/js/audio/soundEngine.js` | Đối tượng `window.klineAudio`: bộ trộn Web Audio 3 bus (`Master` + Limiter, `Music` có Warm EQ -> `MusicDuck`, `SFX` kèm `tick`), **12 bản nhạc đa thể loại** (cấu trúc 128 bước `A → A' → B → A'`, arpeggio, shuffle không lặp 3 bài gần nhất), lưu `kline_monopoly_audio_v3`. |
 | `wwwroot/js/gameEffects.js` | Đối tượng `window.klineFx`: chuyển tiếp hàm âm thanh sang `window.klineAudio`, quản lý `localStorage`, theme (mặc định `light`), rung màn hình, pháo giấy vàng kim. |
 | `wwwroot/js/engine3d/engineBridge.js` | Điểm giao tiếp duy nhất `window.klineEngine3d` cho Blazor WASM & trang sandbox tĩnh `engine3d-preview.html` (bao gồm `focusPlayer`, `focusTile`, `zoomBy`, `playMoneyTransferFx`, `playConfettiFx`, `setShakeEnabled`, listener phím tắt Desktop). |
 | `wwwroot/js/engine3d/SceneCore.js` | Lõi WebGL (`WebGLRenderer`, `ACESFilmicToneMapping`, `PCFShadowMap`, `THREE.Timer`, `ResizeObserver`, chất lượng `high`/`low`, `dispose()`). |
 | `wwwroot/js/engine3d/LightingRig.js` | IBL `RoomEnvironment` + `PMREMGenerator`, chuyển đổi mượt giữa **Saigon Daylight** (chống lóa) và **Saigon Nightlife** kèm registry vật liệu phát sáng về đêm. |
 | `wwwroot/js/engine3d/CameraRig.js` | `OrbitControls` damping, 5 góc nhìn mượt (`iso`, `top`, `tilt`, `follow`, `fpv`) có bù trừ Dock HUD-safe, `focusWorldPoint`, `zoomBy`, xoay 90°, `fitBoard()`, `WASD` dạo phố & trauma shake. |
-| `wwwroot/js/engine3d/TextureFactory.js` | Sinh & cache HiDPI `CanvasTexture` (`512×640`, `SRGBColorSpace`): icon vector sắc nét cho mọi ô đặc biệt, **dải chủ sở hữu + sao/vương miện cấp nhà**, vân gỗ đảo, quảng trường Kline Space, 2 cọc thẻ, bảng thế chấp & mặt xúc xắc. |
+| `wwwroot/js/engine3d/TextureFactory.js` | Sinh & cache HiDPI `CanvasTexture` (`512×640`, `SRGBColorSpace`): icon vector sắc nét cho mọi ô đặc biệt, **nhãn & watermark 8 phân loại**, **dải chủ sở hữu + sao/vương miện cấp nhà**, vân gỗ đảo, quảng trường Kline Space, 2 cọc thẻ, bảng thế chấp & mặt xúc xắc. |
 | `wwwroot/js/engine3d/BoardBuilder.js` | Dựng đảo Diorama Sài Gòn tỉ lệ Monopoly chuẩn cho cả 4 hình dáng (`Square`, `Rectangle`, `Circle`, `Winding`), viền đồng, công viên nhiều tầng tán + đèn phố cổ điển + ghế đá, **đài phun nước động**, **2 Buýt sông Sài Gòn**, **cầu tàu gỗ**, shader sông Sài Gòn mượt, mây & quảng trường trung tâm. |
-| `wwwroot/js/engine3d/BuildingFactory.js` | Nhà phố Sài Gòn 1–4 căn (tỉ lệ phóng lớn `1.26×`, cửa sổ phát sáng đêm), cờ chủ sở hữu (`1.18×`), khách sạn 5 sao, trạm xe buýt & 9 landmark biểu tượng TP.HCM kèm animation mọc `easeOutBack`. |
-| `wwwroot/js/engine3d/TokenFactory.js` | 12 tượng figurine 3D stylized với đế màu hào quang, tự dàn hàng khi đứng chung ô & animation nhảy parabol `squash & stretch`. |
+| `wwwroot/js/engine3d/BuildingFactory.js` | Tiểu cảnh nền cấp 0 + 8 biến thể nhà phố 1–4 căn + **8 Công trình Đỉnh cao cấp 5** theo 8 phân loại `SceneryType`, cờ chủ sở hữu (`1.18×`), trạm xe buýt, tiện ích **EVN / SAWACO** & 9 landmark biểu tượng TP.HCM kèm animation mọc `easeOutBack`. |
+| `wwwroot/js/engine3d/TokenFactory.js` | 12 tượng figurine 3D stylized + 8 VIP (4 Shinobi + 4 Saiyan) anime/GLB với đế màu hào quang, tự dàn hàng khi đứng chung ô & animation nhảy parabol `squash & stretch`. |
 | `wwwroot/js/engine3d/DiceRig.js` | 2 viên xúc xắc 3D nảy vật lý trong khay nỉ trung tâm, khóa mặt trên chính xác theo `Die1`/`Die2`. |
-| `wwwroot/js/engine3d/VfxSystem.js` | Hệ thống hạt nhẹ, `Landing Ring`, **Tiền bay 3D parabol** (`spawnMoneyTransfer`), **Pháo giấy 3D** (`spawnConfettiBurst`), vòng nhấp nháy ô tiềm năng & Raycasting ô đất + **khay xúc xắc 3D** (`OnTileHovered`, `OnTileClicked`, `OnDiceTrayClicked`). |
+| `wwwroot/js/engine3d/VfxSystem.js` | Hệ thống hạt nhẹ, `Landing Ring`, **Tiền bay 3D parabol** (`spawnMoneyTransfer`), **Pháo giấy 3D** (`spawnConfettiBurst`), vòng nhấp nháy ô tiềm năng, chặn `contextmenu` trên canvas & Raycasting ô đất + **khay xúc xắc 3D** (`OnTileHovered`, `OnTileClicked`, `OnDiceTrayClicked`). |
 | `wwwroot/engine3d-preview.html` | Trang sandbox tĩnh độc lập dùng trực tiếp `engine3d/` để test ánh sáng, 4 hình dáng bàn cờ, landmark, xúc xắc & chất lượng 3D không cần chạy Blazor. |
 | `wwwroot/images/avatars/*.jpg` | Bộ chân dung nhân vật phong cách *Stylized 3D Toy / Figurine Render* (`tycoon`, `astronaut`, `aodai`, `shipper`, `businessman`, `trader`, `barista`, `hacker`, `artist`, `robot`; `cyclo`/`vip` tạm fallback SVG). |
 | `wwwroot/images/cards/*.jpg` | 2 artwork mặt lưng thẻ bài đắp nổi 3D (`chance-back.jpg`, `community-back.jpg`). |
-| `wwwroot/js/peerRoom.js` | Đối tượng `window.klinePeer`: quản lý kết nối Host/Guest WebRTC qua PeerJS. |
+| `wwwroot/js/peerRoom.js` | Đối tượng `window.klinePeer`: quản lý WebRTC qua PeerJS với STUN + TURN dự phòng (`openrelay` / `ice-config.json`), theo dõi `iceConnectionState` (`direct`/`relay`), timeout 14s, tự kết nối lại tối đa 3 lần & `retryLast()`. |
 
 ### `tests/MonopolyVN.Tests/` — Kiểm thử tự động
 | File | Vai trò |
 |---|---|
 | `MonopolyVN.Tests.csproj` | Project xUnit `net9.0`, tham chiếu `MonopolyVN.Core`. |
-| `CoreTests.cs` | 22 ca kiểm thử: nạp JSON, mở rộng bàn cờ 4–20 người, xúc xắc từng viên, luật hết vòng 1 mới mua, bỏ qua không mua, đổ đôi 2 lần liên tiếp & không trừ lượt gỡ nợ, ân xá tù lượt 5, xây đều/khách sạn/thế chấp, bán Thẻ Ra Tù, bảo lãnh 2 chiều, gửi/vay Ngân hàng, vay P2P giữa người chơi, đầu hàng, Bot đấu giá, Save/Load JSON và mô phỏng 8 Bot. |
+| `CoreTests.cs` | **46 ca xUnit** từ **33 phương thức `[Fact]` + 2 phương thức `[Theory]` với 13 bộ `[InlineData]`** (5 bộ mở rộng bàn cờ, 8 bộ bố cục). Bao gồm dữ liệu JSON, bàn cờ 4–20 người và 4 hình dáng, xúc xắc, vòng đầu, bỏ qua mua đất, bảo hiểm nhiều ô, tù/ân xá, xây/thế chấp, ngân hàng/vay P2P, đầu hàng, danh mục nhân vật, lệnh online, vĩ mô/công trình/cổ phần, Bot (có chế độ Tự do), giao dịch nâng cao, Save/Load và mô phỏng nhiều Bot. |
 
 ---
 
@@ -171,7 +175,8 @@ stateDiagram-v2
     WaitingForRoll --> ResolvingDebt : Vượt trần nợ hoặc tắt Gỡ Nợ
     WaitingForRoll --> TurnEndReady : Xử lý xong ô / ở lại tù
     AwaitingBuyDecision --> TurnEndReady : Mua đất
-    AwaitingBuyDecision --> InAuction : Từ chối / không đủ tiền
+    AwaitingBuyDecision --> InAuction : Từ chối mua khi bật đấu giá
+    AwaitingBuyDecision --> TurnEndReady : Bỏ qua khi tắt đấu giá
     InAuction --> TurnEndReady : Kết thúc đấu giá
     AwaitingCardAck --> TurnEndReady : AcknowledgeDrawnCard
     ResolvingDebt --> TurnEndReady : Bán tài sản đủ ngưỡng
@@ -188,15 +193,23 @@ stateDiagram-v2
   - Khi vượt quá 42 địa danh trong `hcm-expansion.json`, `DynamicBoardBuilder` tự sinh thêm ô mới và màu HSL góc vàng.
   - `BankMoney` khởi tạo từ `205.800K + 50.000K * E` (trừ tiền phát cho người chơi); số nhà `32 + 8E`, số khách sạn `12 + 3E`.
   - `ProceduralCardComposer` thêm `3 * E` lá mới cho mỗi bộ bài (kết hợp `ideaAtoms` và tên ô thực tế trên bàn cờ) và bổ sung Thẻ Ra Tù theo tỉ lệ.
+- Quỹ tiền và bộ thẻ vẫn tăng theo số người thực tế ngay cả khi tắt mở rộng bàn cờ: `bankPool = max(50.000K, CustomBankBaseMoney) + 50.000K * max(0, N - 4)`, `BankMoney = max(0, bankPool - N * StartingMoney)`. Bộ thẻ thêm `3 * max(0, N - 4)` lá mỗi bộ và tổng cộng `floor(max(0, N - 4) / 4)` Thẻ Ra Tù, phân bổ luân phiên giữa hai bộ. Quỹ nhà/khách sạn chỉ tăng khi bật mở rộng bàn cờ.
 
 ### 3.3. Cầu nối C# và JavaScript (JS Interop)
 1. **`klineFx` (`wwwroot/js/gameEffects.js`):** được `GameSessionService`, `GameBoard` và `ChatPanel` gọi để phát âm thanh tổng hợp Web Audio, đổi `data-theme`, đọc/ghi `localStorage` (`kline_monopoly_save_v1`, `kline_monopoly_profile_v1`, `kline_monopoly_guide_seen_v1`, `kline_monopoly_quality_v1`, `kline_monopoly_theme`), rung màn hình và bắn pháo giấy.
 2. **`klineEngine3d` (`wwwroot/js/engine3d/engineBridge.js`):** Blazor truyền snapshot trạng thái (`mount`, `mountPreview`, `syncState`, `playDiceRoll`, `hopToken`, `triggerBuildFx`, `setPotentialTargets`, `setTheme`, `setQuality`, `setCameraPreset`, `rotateBoard90`, `fitBoard`, `setFreeWalk`, `unmount`) xuống Three.js `r188` ESM. Ngược lại, `VfxSystem` dùng `DotNetObjectReference` gọi `[JSInvokable]` `OnTileHovered(int)` và `OnTileClicked(int)` trên `GameBoard.razor` để hiện thẻ callout và mở Sổ Đỏ.
-3. **`klinePeer` (`wwwroot/js/peerRoom.js`):** `OnlineLobby.razor` dùng `DotNetObjectReference` để nhận callback (`OnPeerReady`, `OnGuestConnected`, `OnHostReceiveMessage`, `OnGuestReceiveMessage`, `OnGuestDisconnected`, `OnPeerError`). Host giữ `MonopolyEngine` gốc và broadcast JSON `state`/`lobby`; Guest gửi `join`/`chat` về Host.
+3. **`klinePeer` (`wwwroot/js/peerRoom.js`):** `OnlineRoomService` giữ `DotNetObjectReference` để nhận callback (`OnPeerReady`, `OnGuestConnected`, `OnHostReceiveMessage`, `OnGuestReceiveMessage`, `OnGuestDisconnected`, `OnPeerError`), duy trì phòng khi chuyển trang. Host giữ `MonopolyEngine` gốc và broadcast JSON `state`/`lobby`; Guest gửi `join`/`update_profile`/`action`/`chat` về Host. `OnlineLobby.razor` sử dụng service để hiển thị và thao tác với phòng.
 
 ### 3.4. Lưu & tải ván chơi
 - `MonopolyEngine.SerializeState()` ghi toàn bộ `GameState` (có `SaveVersion = 1`) ra JSON và lưu vào `localStorage` thông qua `GameSessionService.SaveCurrentGameAsync()` sau mỗi thao tác hợp lệ.
 - Khi tải lại, `MonopolyEngine.LoadFromJson()` kiểm tra `SaveVersion`, số người chơi và số ô tối thiểu trước khi khởi tạo lại engine.
+
+### 3.5. Bảo hiểm đất theo thời gian thực
+- `GameConfig.EnableLandInsurance` mặc định bật; `MaxLandInsuranceMinutes` giới hạn thời gian còn lại trên mỗi ô. Điều kiện và biểu phí được mô tả tại [Bộ Luật, mục 5.1](LUAT_CHOI.md#51-mua-đất-bảo-hiểm-đất--đấu-giá).
+- `MonopolyEngine.CanBuyOrExtendLandInsurance()` kiểm tra tính năng, người chơi, vòng đầu, ô chưa có chủ/không do người khác bảo hiểm, thời gian và khả năng trả phí; không yêu cầu có sẵn bất động sản, không giới hạn số ô bảo hiểm đồng thời. `ExecuteOnlineAction()` yêu cầu người gửi lệnh mua/gia hạn hoặc hủy bảo hiểm là chủ lượt.
+- `GetLandInsuranceCost()` lấy chênh lệch phần trăm lũy tiến theo thời gian còn lại làm tròn lên phút, nhân giá đất và hệ số số lượng từ `GetLandInsuranceQuantityMultiplier()`; áp dụng giảm phí khi có sự kiện thị trường rồi làm tròn số tiền.
+- `BuyOrExtendLandInsurance()` thu phí và lưu người giữ chỗ/thời gian trên `PropertyState.InsuredByPlayerId` và `InsuranceSecondsRemaining`. `GetActiveInsuranceCount()` đếm trực tiếp từ các ô; `PlayerState.InsuranceLockedTileIndex` không còn dùng để giới hạn một ô và được xóa khi mua/gia hạn.
+- `GameSessionService` chạy bộ đếm bảo hiểm mỗi giây và gọi `TickLandInsurance()`; bảo hiểm được giải phóng khi hết giờ, hủy sớm (`CancelLandInsurance`) hoặc mua đất (`ReleaseInsuranceOnPurchase`).
 
 ---
 
@@ -222,7 +235,7 @@ stateDiagram-v2
 | Chỉnh 5 preset camera, xoay 90°, trauma shake & `WASD` dạo phố | `src/MonopolyVN.Web/wwwroot/js/engine3d/CameraRig.js` |
 | Xem/thử đồ họa 3D độc lập không cần chạy Blazor | `src/MonopolyVN.Web/wwwroot/engine3d-preview.html` |
 | Đổi bảng màu *Saigon Tabletop Tactile*, Floating HUD hoặc responsive mobile | `src/MonopolyVN.Web/wwwroot/css/monopoly.css` |
-| Chỉnh âm thanh, 6 bài nhạc nền tự trộn hoặc SFX biến thiên cao độ | `src/MonopolyVN.Web/wwwroot/js/audio/soundEngine.js` và `AudioMixerPopover.razor` |
+| Chỉnh âm thanh, 12 bản nhạc nền tự chuyển ngẫu nhiên hoặc SFX biến thiên cao độ | `src/MonopolyVN.Web/wwwroot/js/audio/soundEngine.js` và `AudioMixerPopover.razor` |
 | Chỉnh hiệu ứng pháo giấy / rung màn hình / `localStorage` | `src/MonopolyVN.Web/wwwroot/js/gameEffects.js` |
 | Chỉnh logic vòng lặp Bot, Turn Timer hoặc key `localStorage` | `src/MonopolyVN.Web/Services/GameSessionService.cs` |
 | Sửa giao diện sảnh chờ, tạo/xóa Bot, thẻ tự chế | `src/MonopolyVN.Web/Pages/Home.razor` |
@@ -242,7 +255,7 @@ stateDiagram-v2
 # Build toàn bộ solution
 dotnet build MonopolyVN.sln
 
-# Chạy toàn bộ unit test (32 ca kiểm thử Core)
+# Chạy toàn bộ unit test (46 ca xUnit; gồm các bộ dữ liệu Theory)
 dotnet test MonopolyVN.sln --verbosity minimal
 
 # Đóng gói bản tĩnh Release cho Vercel (xuất ra dist/wwwroot)

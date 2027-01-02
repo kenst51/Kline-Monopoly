@@ -35,7 +35,8 @@ Khi bật tùy chọn này tại Sảnh chờ:
   - **4 ô tăng thêm cho mỗi người** gồm: **2 ô đất TP.HCM mới + 1 ô Cơ Hội + 1 ô Khí Vận** phân bổ đều 4 cạnh.
   - **Bộ bài Cơ Hội & Khí Vận** tự động tăng thêm số lượng thẻ tương ứng để tránh lặp bài.
   - **Quỹ nhà & khách sạn ngân hàng** tự động mở rộng (`32 + 8E` nhà, `12 + 3E` khách sạn) để không bị thiếu nhà khi đông người.
-  - Khi số người chơi lớn (> 6 người), bàn cờ tự bật chế độ **Zoom / Kéo thả** và **Tự căn giữa vào quân cờ đang đi lượt**.
+  - **Zoom / Kéo thả** dùng được với mọi số người chơi. Chọn góc **Theo dõi** để camera đi theo quân cờ của người đang trong lượt.
+  - Khi tắt mở rộng bàn cờ, bàn vẫn giữ 40 ô; quỹ tiền và bộ thẻ vẫn tăng theo số người thực tế, còn số nhà/khách sạn giữ mức cơ bản.
 
 ---
 
@@ -59,11 +60,12 @@ Khi bật tùy chọn này tại Sảnh chờ:
 - **Đấu Giá *(Mặc định TẮT — có thể bật tại Sảnh chờ)*:**
   - Khi **TẮT (mặc định):** Người chơi dừng vào ô đất trống có thể chọn **Mua** hoặc **Bỏ qua** (ô đất vẫn để trống, không đấu giá).
   - Khi **BẬT:** Nút **Bỏ qua** được ẩn; nếu từ chối mua hoặc không đủ tiền, ô đất lập tức mở **Đấu Giá Công Khai** bắt đầu từ `100K`.
-- **Bảo Hiểm Đất *(theo thời gian thực · không giới hạn số ô)*:**
-  - Không yêu cầu sở hữu sẵn bất động sản; chỉ cần qua vòng đầu (nếu bật luật vòng 1), không âm nợ và đủ tiền mặt.
-  - Biểu phí lũy tiến theo thời gian giữ: **1 phút = 15%**, **2 phút = 35%**, **3 phút = 60%**, gia hạn phút 4 **+30% (90%)**, phút 5 **+35% (125%)** giá đất (không hoàn lại).
-  - **Không giới hạn số lượng ô bảo hiểm đồng thời**, nhưng càng giữ nhiều ô phí càng tăng: hệ số **`×(1 + 0,5 × số ô khác đang bảo hiểm)`** (ô 1: `×1,0`; ô 2: `×1,5`; ô 3: `×2,0`...).
-  - Khi còn thời gian bảo hiểm, người khác không thể mua hay đấu giá ô đất đó. Hết giờ hoặc bấm **Hủy bảo hiểm sớm** (không hoàn phí) sẽ tự mở lại và hạ hệ số phí ngay.
+- **Bảo Hiểm Đất *(mặc định BẬT · theo thời gian thực · không giới hạn số ô)*:**
+  - Có thể bật/tắt tại thiết lập ván (`EnableLandInsurance`). Trong lượt của mình, người chơi chưa phá sản được mua/gia hạn bảo hiểm cho ô bất động sản **chưa có chủ** và **không đang được người khác bảo hiểm**. Không yêu cầu sở hữu sẵn bất động sản; cần qua vòng đầu (nếu bật luật vòng 1), không âm nợ và đủ tiền trả phí.
+  - Biểu phí cơ sở lũy tiến: **1 phút = 15%**, **2 phút = 35%**, **3 phút = 60%**, **4 phút = 90%**, **5 phút = 125%** giá đất (không hoàn lại). Thời gian còn lại trên mỗi ô không được vượt **5 phút**.
+  - Khi gia hạn, thời gian còn lại được **làm tròn lên theo phút** để tính phí; chỉ thu chênh lệch giữa hai mức lũy tiến. Ví dụ còn 90 giây được tính là 2 phút; gia hạn 1 phút tính phí cơ sở `60% − 35% = 25%` giá đất và cộng 60 giây vào thời gian thực còn lại.
+  - **Không giới hạn số lượng ô bảo hiểm đồng thời**. Phí cả mua mới lẫn gia hạn nhân hệ số **`×(1 + 0,5 × số ô khác đang bảo hiểm)`**, không tính ô đang thao tác (ô đầu: `×1,0`; ô thứ hai: `×1,5`; ô thứ ba: `×2,0`...). Khi có sự kiện *Khủng hoảng thanh khoản*, phí được giảm thêm `20%`; số tiền cuối cùng làm tròn đến đơn vị `K`.
+  - Khi còn thời gian bảo hiểm, người khác không thể mua hay đấu giá ô đất đó; người bảo hiểm vẫn phải dừng vào ô để mua theo luật thông thường. Hết giờ, bấm **Hủy bảo hiểm sớm** (không hoàn phí), hoặc ô được mua sẽ giải phóng bảo hiểm. Số ô dùng tính hệ số phí được cập nhật cho lần mua/gia hạn tiếp theo.
 
 ### 5.2. Tính Tiền Thuê (Rent)
 Khi dừng vào ô đã có chủ (và không bị thế chấp):
@@ -71,9 +73,9 @@ Khi dừng vào ô đã có chủ (và không bị thế chấp):
   - Chưa đủ bộ màu: trả theo mức tiền thuê cơ bản.
   - Chủ đất sở hữu **trọn bộ màu** (chưa xây nhà và không có ô nào trong bộ bị thế chấp): tiền thuê **gấp đôi (×2)**.
   - Có nhà (1–4 căn) hoặc Khách sạn: trả theo bảng giá trên sổ đỏ.
-- **Hệ thống Giao Thông (4 ô: Bến Xe Miền Tây, Bến Xe Miền Đông Mới, Ga Metro Bến Thành, Sân Bay Tân Sơn Nhất):**
+- **Hệ thống Giao Thông (4 ô: Bến Xe Miền Tây, Bến Xe Miền Đông Mới, Ga Metro Bến Thành, Sân Bay Tân Sơn Nhất):** Chỉ đếm các trạm cùng chủ **chưa thế chấp**.
   - Chủ đất sở hữu 1 / 2 / 3 / 4 trạm $\rightarrow$ tiền thuê lần lượt là **250K / 500K / 1.000K / 2.000K**.
-- **Tiện Ích (2 ô: Điện Lực EVNHCMC & Cấp Nước SAWACO):**
+- **Tiện Ích (2 ô: Điện Lực EVNHCMC & Cấp Nước SAWACO):** Chỉ đếm các công ty cùng chủ **chưa thế chấp**.
   - Chủ sở hữu 1 công ty: tiền thuê $= 40\text{K} \times \text{tổng 2 xúc xắc}$.
   - Chủ sở hữu cả 2 công ty: tiền thuê $= 100\text{K} \times \text{tổng 2 xúc xắc}$.
 
@@ -83,8 +85,8 @@ Khi dừng vào ô đã có chủ (và không bị thế chấp):
 
 - **Điều kiện:** Bạn phải sở hữu **trọn bộ tất cả các ô cùng màu** và **không có ô nào trong bộ đang bị thế chấp**.
 - **Luật Xây Đều (Even Building Rule):** Phải xây rải đều trên các ô cùng màu — số nhà giữa 2 ô bất kỳ trong cùng nhóm màu không được chênh nhau quá **1 căn**.
-- **Nâng cấp Khách Sạn:** Khi tất cả các ô trong nhóm màu đều đã có **4 căn nhà**, bạn có thể đổi 4 căn nhà trên một ô + trả phí xây để nâng lên **1 Khách Sạn** (mức thu tiền thuê cao nhất).
-- **Bán lại nhà/khách sạn:** Có thể bán lại cho ngân hàng bất cứ lúc nào trong lượt để lấy lại **50% chi phí xây**, cũng phải tuân thủ quy tắc bán đều.
+- **Nâng cấp Cấp 5:** Khi ô cần nâng có 4 nhà và mọi ô khác trong nhóm đều có **ít nhất 4 nhà** (có thể đã lên cấp 5), đổi 4 nhà trên ô đó + trả phí xây hiệu dụng để lên **Khách Sạn** hoặc chọn một trong 6 loại công trình nếu bật luật Cấp 5 (xem mục 14.2). Cần còn công trình trong quỹ khách sạn.
+- **Bán lại nhà/khách sạn:** Trong lượt, bán đều để nhận **50% giá xây cơ sở `HouseCost` mỗi cấp**, không tính biến động phí xây do sự kiện. Hạ cấp 5 về 4 nhà cần ngân hàng còn ít nhất 4 nhà; tiền thực nhận phụ thuộc số dư ngân hàng nếu dùng quỹ hữu hạn.
 
 ---
 
@@ -106,6 +108,7 @@ Khi dừng vào ô đã có chủ (và không bị thế chấp):
   - **Trả sau khi qua Xuất Phát (`0..5.000K`):** Tự động trích tiền chuyển cho đối tác ở lần kế tiếp đi qua ô Xuất Phát.
   - **Chuyển nhượng Cổ phần 25%:** Chuyển suất cổ phần đang nắm giữ cho người chơi khác; nếu trả lại đúng chủ đất thì tự động xóa cổ đông, khôi phục 100% quyền sở hữu.
   - **Trả giá lại (Counter-offer):** Khi nhận đề nghị giao dịch, có thể bấm **Trả giá lại** để hủy đề nghị cũ và mở sẵn form đảo chiều nhằm thương lượng tiếp.
+- Đề nghị không được để trống hoặc chỉ trao đổi tiền mặt; cần có ít nhất một điều kiện khác như đất, thẻ, bảo lãnh, ưu đãi thuê, trả sau hoặc cổ phần.
 - **Bot AI:** Định giá đủ cả Ưu đãi tiền thuê, Trả sau và Cổ phần 25%; biết **Trả giá lại** khi nhận kèo hơi lỗ từ người chơi; chủ động **kêu gọi bảo lãnh** (từ lượt 2 trong tù) và đề nghị mua ô chốt bộ màu (tối đa 1 kèo/lượt, cooldown 3 vòng nếu bị từ chối).
 - Nếu giao dịch một ô đất đang bị thế chấp, người nhận giữ nguyên trạng thái thế chấp của ô đất đó.
 
@@ -145,7 +148,7 @@ Khi dừng vào ô đã có chủ (và không bị thế chấp):
 
 ### Quy Tắc Khi Không Đủ 500K Để Ra Tù & Ân Xá Lượt 5
 - Nếu qua **3 lượt** vẫn không đổ đôi:
-  - **Trường hợp đủ 500K:** Bắt buộc đóng `500K` và di chuyển theo lần tung thứ 3.
+  - **Trường hợp đủ 500K:** Từ lượt thứ 3 trở đi, nếu không đổ đôi mà đủ `500K`, bắt buộc đóng tiền và di chuyển theo xúc xắc lượt đó.
   - **Trường hợp KHÔNG đủ 500K:** Người chơi **không bị ép ghi nợ hay phá sản** mà tiếp tục ở lại tù lượt 4 và lượt 5 (vẫn được thử đổ đôi mỗi lượt, thu tiền thuê đất, bán tài sản hoặc nhận bảo lãnh từ người chơi khác).
 - **Ân Xá Lượt Thứ 5:** Nếu đến **lượt thứ 5** trong tù mà vẫn không đủ `500K` và chưa đổ đôi, người chơi được **Ân Xá Ra Tù Miễn Phí (0K)** và di chuyển ngay theo xúc xắc lượt thứ 5!
 
@@ -158,18 +161,19 @@ Khi dừng vào ô đã có chủ (và không bị thế chấp):
 ### 11.1. Cơ Chế Gỡ Nợ 3 Lượt *(Mặc định BẬT — có thể tắt tại Sảnh chờ)*
 - Khi bạn phải trả một khoản tiền lớn hơn số tiền mặt hiện có, bạn **không bị phá sản ngay lập tức** mà chuyển sang trạng thái **Đang Ghi Nợ (Số Dư Âm)**:
   - Chủ nợ (người chơi khác hoặc Ngân hàng) vẫn nhận đủ tiền; số dư của bạn chuyển sang số âm (hạn mức nợ tối đa **-5.000K**).
-  - Bạn có **3 lượt liên tiếp để gỡ nợ** (đưa số dư về $\ge 0\text{K}$) bằng mọi cách hợp lệ: đi qua ô Xuất Phát (`+2.000K`), thu tiền thuê từ bất động sản, rút thẻ thưởng, **bán Thẻ Ra Tù Miễn Phí (+500K)**, bán nhà/khách sạn, thế chấp đất hoặc giao dịch.
+  - Bạn có **3 lượt liên tiếp để gỡ nợ** (đưa số dư về $\ge 0\text{K}$) bằng mọi cách hợp lệ: đi qua ô Xuất Phát (`+2.000K`), thu tiền thuê từ bất động sản, rút thẻ thưởng, **bán Thẻ Ra Tù Miễn Phí (+500K)**, bán nhà/khách sạn, thế chấp đất hoặc giao dịch. Thời hạn giảm khi kết thúc lượt chính; lượt tung thêm do đổ đôi không trừ thời hạn gỡ nợ.
   - **Hạn chế khi đang âm tiền:** Không được mua ô đất mới, không được tham gia đấu giá và không được xây thêm nhà/khách sạn.
   - Ngay khi số dư quay về $\ge 0\text{K}$, trạng thái nợ lập tức được xóa bỏ!
 - **Khi nào bị Phá Sản?**
   - Hết **3 lượt gỡ nợ** mà số dư vẫn $< 0\text{K}$, **HOẶC**
-  - Số dư tụt vượt quá hạn mức nợ **-5.000K** mà không thể bán/thế chấp tài sản kéo lên trên `-5.000K`.
+  - Số dư tụt dưới **-5.000K** thì chủ lượt chuyển sang **Xử lý nợ** để huy động tiền về ít nhất `-5.000K`. Nếu chưa đạt ngưỡng mà kết thúc lượt hoặc bấm **Phá sản**, người chơi rời ván.
 
 ### 11.2. Xử Lý Tài Sản Khi Phá Sản
 - Khi chính thức **Phá Sản**, bạn rời khỏi ván đấu:
+  - Nhà/khách sạn được gỡ bỏ và hoàn về quỹ xây dựng trước khi chuyển quyền đất. Tiết kiệm và dư nợ Ngân hàng được xóa; các khoản vay P2P, ưu đãi thuê và trả sau liên quan bị hủy; bảo hiểm đất của người phá sản được giải phóng.
   - **Nợ người chơi khác:** Toàn bộ tiền mặt còn lại (nếu có), Thẻ Ra Tù Miễn Phí và sổ đỏ của bạn được chuyển sang cho chủ nợ gần nhất.
   - **Nợ Ngân hàng (thuế / thẻ phạt):** Toàn bộ sổ đỏ của bạn được trả về ngân hàng (xóa thế chấp) để người chơi khác mua/đấu giá lại.
-- *(Nếu tắt tùy chọn Gỡ Nợ tại Sảnh chờ, game áp dụng luật Monopoly cổ điển: phải bán/thế chấp ngay trong lượt để trả đủ nợ, nếu không đủ thì phá sản ngay lập tức.)*
+- *(Nếu tắt Gỡ Nợ, số dư âm đưa chủ lượt vào Xử lý nợ với ngưỡng cần đạt là `0K`; phải huy động đủ tiền trong lượt. Kết thúc lượt khi chưa trả đủ hoặc bấm Phá sản sẽ rời ván.)*
 
 ### 11.3. Đầu Hàng (Surrender)
 - Người chơi có thể chủ động bấm **Đầu hàng** (có bước xác nhận) bất cứ lúc nào trong lượt của mình.
@@ -183,7 +187,7 @@ Khi dừng vào ô đã có chủ (và không bị thế chấp):
    - Khi **BẬT:** Mọi khoản tiền Thuế và tiền phạt nộp Ngân hàng sẽ được gom vào **Quỹ Bãi Đậu Xe**. Người nào dừng đúng ô **Bãi Đậu Xe Miễn Phí** sẽ hốt trọn quỹ thưởng!
    - Khi **TẮT:** Ô Bãi Đậu Xe chỉ là ô nghỉ ngơi an toàn theo đúng luật Monopoly cổ điển.
 2. **Chế Độ Giới Hạn Số Vòng (ví dụ 30 / 50 vòng):**
-   - Khi **BẬT:** Hết số vòng quy định, ván đấu kết thúc ngay và tính **Tổng Tài Sản** (`Tiền mặt + Giá trị đất chưa thế chấp + 50% đất thế chấp + Giá trị nhà/khách sạn`). Người giàu nhất chiến thắng.
+   - Khi **BẬT:** Sau khi hoàn tất số vòng quy định, ván kết thúc lúc chuyển sang vòng kế tiếp. Người chưa phá sản có **Tổng Tài Sản** cao nhất theo `MonopolyEngine.CalculateNetWorth()` thắng: `Tiền mặt + Tiết kiệm − Dư nợ Ngân hàng + Giá trị đất sở hữu + Giá trị cấp xây dựng + Giá trị Thẻ Ra Tù + Gốc cho người khác vay − Gốc vay người khác`. Đất chưa thế chấp tính giá gốc, đất thế chấp tính giá thế chấp (50%); giá trị cấp xây dựng bằng `Houses × HouseCost` (cấp 5 tính 5 lần giá xây cơ sở); mỗi Thẻ Ra Tù tính bằng tiền bảo lãnh (mặc định 500K). Công thức hiện không định giá riêng cổ phần 25%, ưu đãi thuê hay hợp đồng trả sau.
    - Khi **TẮT:** Chơi theo luật sinh tồn cổ điển đến khi chỉ còn **1 người duy nhất** chưa phá sản.
 3. **Cơ Chế Gỡ Nợ 3 Lượt (Mặc định BẬT):**
    - Cho phép người chơi âm tiền tối đa `-5.000K` và có 3 lượt để gỡ về $\ge 0\text{K}$ trước khi phá sản (xem Mục 11). Có thể tắt để chơi luật phá sản tức thì cổ điển.
@@ -195,10 +199,18 @@ Khi dừng vào ô đã có chủ (và không bị thế chấp):
    - **Vay Ngân hàng:** Phải sở hữu ít nhất 1 bất động sản; hạn mức tối đa `50%` tổng giá gốc đất (trần `10.000K`); lãi vay quy định (`8% / 10% / 15%`, mặc định `10%/vòng`) tự trừ khi qua ô Xuất Phát; được trả gốc hoặc tất toán bất cứ lúc nào.
    - **Vay giữa người chơi (P2P Loan):** Thỏa thuận số tiền và lãi suất `0%–25%/vòng`; khi người cho vay đồng ý, lãi tự động chuyển cho chủ nợ mỗi lần người vay qua ô Xuất Phát; có thể trả gốc bất cứ lúc nào trong bảng Ngân hàng.
 
+**Bộ Luật Mẫu** tại thiết lập ván thay đổi nhiều tùy chọn cùng lúc; trạng thái mặc định mô tả ở các mục trên là cấu hình ban đầu, không áp dụng cho mọi mẫu:
+
+| Mẫu | Các thay đổi chính |
+|---|---|
+| Sài Gòn Pro (`pro`) | Bật vòng đầu mới mua, mở rộng bàn cờ, bảo hiểm, ngân hàng, gỡ nợ, vĩ mô, Cấp 5, cổ phần và lãi vay tăng bậc; tắt đấu giá và quỹ Bãi Đậu Xe; không giới hạn vòng/đồng hồ lượt. |
+| Cổ điển thuần (`classic`) | Bật đấu giá và quỹ Bãi Đậu Xe; tắt vòng đầu mới mua, mở rộng bàn cờ, bảo hiểm, ngân hàng, gỡ nợ, vĩ mô, Cấp 5, cổ phần và lãi vay tăng bậc; không giới hạn vòng/đồng hồ lượt. |
+| Siêu tốc 20 vòng (`blitz`) | Bật mở rộng bàn cờ, bảo hiểm, ngân hàng, gỡ nợ, vĩ mô, Cấp 5, cổ phần, lãi vay tăng bậc và quỹ Bãi Đậu Xe; tắt vòng đầu mới mua và đấu giá; giới hạn 20 vòng, 30 giây/lượt. |
+
 
 ---
 
-## 13. Bàn Cờ 4 Hình Dáng, Nhân Vật Shinobi VIP & Đồng Bộ 3D
+## 13. Bàn Cờ 4 Hình Dáng, Nhân Vật VIP & Đồng Bộ 3D
 
 ### 13.1. Bốn Hình Dáng Bàn Cờ
 Ngay tại khối **Tạo Ván Mới** trên Màn hình chính, người chơi chọn 1 trong 4 hình dáng bàn cờ (đảo 3D Sài Gòn phía sau biến đổi trực tiếp):
@@ -207,8 +219,10 @@ Ngay tại khối **Tạo Ván Mới** trên Màn hình chính, người chơi c
 3. **Vòng tròn (Elip):** Khép kín mềm mại với đường nối liền mạch.
 4. **Đường uốn lượn:** 4 cánh lượn sóng hữu cơ quanh quảng trường trung tâm.
 
-### 13.2. Bộ 4 Nhân Vật Shinobi VIP & Hiệu Ứng Nhẫn Thuật
-Ngoài 12 nhân vật Sài Gòn truyền thống, **Tủ Nhân Vật** có thêm **4 nhân vật Shinobi VIP** kèm hiệu ứng hình ảnh & âm thanh riêng:
+### 13.2. Nhân Vật VIP & Hiệu Ứng Riêng
+Ngoài **12 nhân vật Sài Gòn**, **Tủ Nhân Vật** có **8 VIP**, chia thành hai nhóm **Shinobi** và **Saiyan**, mỗi nhóm 4 nhân vật (tổng cộng **20 nhân vật**). Danh mục và tên hiệu ứng được khai báo trong `CharacterSkinCatalog` tại `src/MonopolyVN.Core/Models/CharacterSkin.cs`.
+
+**Shinobi VIP:**
 
 | Nhân vật VIP | Di chuyển | Nhận tiền | Rút thẻ |
 |---|---|---|---|
@@ -217,7 +231,16 @@ Ngoài 12 nhân vật Sài Gòn truyền thống, **Tủ Nhân Vật** có thêm
 | **Itachi** | Đàn Quạ | Hỏa Độn | Sharingan |
 | **Minato** | Phi Lôi Thần Thuật | Triệu Hồi Cóc | Rasengan |
 
-*(Lưu ý: toàn bộ hiệu ứng Nhẫn Thuật chỉ mang tính **hình ảnh & âm thanh giải trí**, giữ nguyên 100% cân bằng luật chơi với 12 nhân vật còn lại.)*
+**Saiyan VIP:** Có hiệu ứng riêng cho thẻ Khí Vận (`CardSkill`) và Cơ Hội (`ChanceSkill`).
+
+| Nhân vật VIP | Di chuyển | Nhận tiền | Thẻ Khí Vận | Thẻ Cơ Hội |
+|---|---|---|---|---|
+| **Goku** | SSJ1 Cân Đẩu Vân | SSJ2 Kamehameha | SSJ Blue Genkidama | SSJ God Dragon Fist |
+| **Vegeta** | SSJ1 Bay | SSJ2 Final Flash | SSJ Blue Final Explosion | SSJ God Galick Gun |
+| **Gohan** | SSJ1 Bay | Great Saiyaman Kamehameha | Mystic Masenko | Beast Makankosappo |
+| **Trunks** | SSJ1 Bay | SSJ2 Burning Attack | SSJ Rage Sword of Hope | SSJ4 Final Flash |
+
+*(Lưu ý: hiệu ứng VIP chỉ mang tính **hình ảnh & âm thanh giải trí**, không thay đổi tiền thưởng, xúc xắc hay luật chơi. Nhân vật thường có mã `vip` là **Đại Gia Phú Mỹ Hưng**, không thuộc nhóm 8 VIP có cờ `IsVip`.)*
 
 ### 13.3. Nhịp Hoạt Ảnh 3D Đồng Bộ
 - **Xúc xắc 3D:** Cả lượt của bạn, Bot AI, lượt đổ đôi thưởng, hết giờ tự tung lẫn đối phương Online P2P đều nảy xúc xắc 3D trong khay trung tâm và dừng 1 nhịp trước khi quân cờ nhảy từng ô.

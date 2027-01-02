@@ -1,8 +1,8 @@
 /**
  * soundEngine.js (window.klineAudio)
- * Web Audio 3-bus mixer (Master + Limiter, MusicDuck -> Music, SFX),
- * 6 upbeat Monopoly-style tracks (A/B sections, bass, chords, melody, light percussion),
- * always auto-shuffling without repeating the previous track,
+ * Web Audio 3-bus mixer (Master + Limiter, Music -> Warm EQ -> MusicDuck, SFX),
+ * 12 multi-genre tracks (A/A'/B/A' sections, bass, chords, melody, light percussion),
+ * auto-shuffling without repeating the 3 most recently selected tracks,
  * plus pitched/varied SFX with zero external 404 MP3 fetches.
  */
 window.klineAudio = (() => {
@@ -51,7 +51,7 @@ window.klineAudio = (() => {
     const clamp01 = (v) => Math.max(0, Math.min(1, Number(v) || 0));
     const sliderToGain = (v, muted) => (muted || v <= 0.001) ? 0 : (v * v);
 
-    // 6 joyful upbeat tracks (each has 2 chord sections A & B, bass, melody motifs & percussion style)
+    // 12 tracks (each has 2 chord sections A & B, bass, melody motifs & percussion style)
     const TRACKS = [
         {
             name: 'Sài Gòn Nắng Sớm',
