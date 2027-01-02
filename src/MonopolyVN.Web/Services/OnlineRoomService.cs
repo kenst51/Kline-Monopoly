@@ -15,13 +15,14 @@ public sealed class OnlineRoomService : IDisposable
     private readonly GameSessionService _session;
     private readonly Dictionary<string, string> _peerToPlayerId = [];
     private DotNetObjectReference<OnlineRoomService>? _selfRef;
+    private bool _matchStarted;
 
     public string RoomCode { get; private set; } = string.Empty;
     public bool HasActiveRoom => !string.IsNullOrEmpty(RoomCode);
-    public bool IsInMatch => _session.IsOnlineMode && _session.State is not null;
+    public bool IsInMatch => HasActiveRoom && _matchStarted && _session.IsOnlineMode && _session.State is not null;
     public bool IsHost { get; private set; }
     public string Status { get; private set; } = "Đang khởi tạo kết nối...";
-    public string ConnectionMode { get; private set; } = "connecting"; // direct | relay | connecting | error
+    public string ConnectionMode { get; private set; } = "connecting"; // ready | direct | relay | connecting | error
     public string Error { get; private set; } = string.Empty;
     public List<PlayerSetup> LobbyPlayers { get; private set; } = [];
     public GameConfig LobbyConfig { get; private set; } = new();
@@ -94,6 +95,7 @@ public sealed class OnlineRoomService : IDisposable
     public async Task StartHostAsync()
     {
         LeaveRoom();
+        _session.PrepareForOnlineRoom();
         IsHost = true;
         RoomCode = GenerateCode();
         Status = "Đang khởi tạo phòng...";
@@ -123,19 +125,21 @@ public sealed class OnlineRoomService : IDisposable
 
         _selfRef = DotNetObjectReference.Create(this);
         var ok = await _js.InvokeAsync<bool>("klinePeer.createHost", RoomCode, _selfRef);
-        if (!ok) Error = "Trình duyệt chưa tải được PeerJS (kiểm tra kết nối mạng).";
+        if (!ok && string.IsNullOrEmpty(Error)) OnPeerError("Không thể khởi tạo kết nối PeerJS. Kiểm tra mạng rồi thử lại.");
         Notify();
     }
 
     public async Task JoinRoomAsync(string joinCode)
     {
         LeaveRoom();
+        _session.PrepareForOnlineRoom();
         IsHost = false;
         RoomCode = joinCode.Trim().ToUpperInvariant();
         Status = "Đang kết nối tới chủ phòng...";
         ConnectionMode = "connecting";
         Error = string.Empty;
         LobbyPlayers = [];
+        LobbyConfig = new GameConfig();
 
         _session.IsOnlineMode = true;
         _session.IsOnlineHost = false;
@@ -146,12 +150,14 @@ public sealed class OnlineRoomService : IDisposable
 
         _selfRef = DotNetObjectReference.Create(this);
         var ok = await _js.InvokeAsync<bool>("klinePeer.joinRoom", RoomCode, _selfRef);
-        if (!ok) Error = "Trình duyệt chưa tải được PeerJS (kiểm tra kết nối mạng).";
+        if (!ok && string.IsNullOrEmpty(Error)) OnPeerError("Không thể khởi tạo kết nối PeerJS. Kiểm tra mạng rồi thử lại.");
         Notify();
     }
 
     public void LeaveRoom()
     {
+        _matchStarted = false;
+        if (_session.IsOnlineMode) _session.PrepareForOnlineRoom();
         try { _ = _js.InvokeVoidAsync("klinePeer.dispose"); } catch { }
         _selfRef?.Dispose();
         _selfRef = null;
@@ -160,16 +166,21 @@ public sealed class OnlineRoomService : IDisposable
         _session.OnOnlineActionSend = null;
         _session.OnOnlineChatSend = null;
         _session.IsOnlineMode = false;
+        _session.IsOnlineHost = false;
+        _session.LocalPlayerId = null;
         _session.RoomCode = null;
         RoomCode = string.Empty;
+        IsHost = false;
         LobbyPlayers = [];
+        Status = "Đã rời phòng.";
+        ConnectionMode = "connecting";
         Error = string.Empty;
         Notify();
     }
 
     public async Task SetShapeAsync(BoardShape shape)
     {
-        if (!IsHost) return;
+        if (!IsHost || IsInMatch) return;
         LobbyConfig.BoardShape = shape;
         await BroadcastLobbyAsync();
         Notify();
@@ -177,9 +188,16 @@ public sealed class OnlineRoomService : IDisposable
 
     public async Task SyncConfigAsync()
     {
-        if (!IsHost) return;
+        if (!IsHost || IsInMatch) return;
         await BroadcastLobbyAsync();
         Notify();
+    }
+
+    public Task SetLobbyConfigAsync(GameConfig config)
+    {
+        if (!IsHost || IsInMatch) return Task.CompletedTask;
+        LobbyConfig = config;
+        return SyncConfigAsync();
     }
 
     public void AddBot()
@@ -230,7 +248,8 @@ public sealed class OnlineRoomService : IDisposable
 
     public async Task StartGameAsync()
     {
-        if (!IsHost || LobbyPlayers.Count < 2) return;
+        if (!IsHost || IsInMatch || LobbyPlayers.Count < 2) return;
+        _matchStarted = true;
         await _session.StartNewGameAsync(LobbyPlayers, LobbyConfig);
         await BroadcastStateAsync();
         NavigateToGameRequested?.Invoke();
@@ -239,7 +258,9 @@ public sealed class OnlineRoomService : IDisposable
     [JSInvokable]
     public void OnPeerReady(string code)
     {
+        if (!IsHost || !HasActiveRoom || code != RoomCode) return;
         Status = "Phòng đã sẵn sàng — gửi mã phòng cho bạn bè.";
+        ConnectionMode = "ready";
         Error = string.Empty;
         Notify();
     }
@@ -247,6 +268,7 @@ public sealed class OnlineRoomService : IDisposable
     [JSInvokable]
     public async Task OnGuestConnected(string peerId)
     {
+        if (IsHost || !HasActiveRoom) return;
         _session.LocalPlayerId = peerId;
         Status = "Đã kết nối tới chủ phòng.";
         Error = string.Empty;
@@ -261,13 +283,15 @@ public sealed class OnlineRoomService : IDisposable
                 ColorHex = _session.LocalProfile.ColorHex
             }
         });
-        await _js.InvokeVoidAsync("klinePeer.sendToHost", payload);
+        var sent = await _js.InvokeAsync<bool>("klinePeer.sendToHost", payload);
+        if (!sent) OnPeerError("Chưa gửi được yêu cầu vào phòng. Hãy thử kết nối lại.");
         Notify();
     }
 
     [JSInvokable]
     public async Task OnHostReceiveMessage(string peerId, string json)
     {
+        if (!IsHost || !HasActiveRoom) return;
         try
         {
             using var doc = JsonDocument.Parse(json);
@@ -275,11 +299,11 @@ public sealed class OnlineRoomService : IDisposable
             if (type == "join")
             {
                 var p = doc.RootElement.GetProperty("player").Deserialize<PlayerSetup>()!;
-                if (_session.State is not null)
+                if (IsInMatch)
                 {
-                    // Reconnect support: rebind to a disconnected player matching name
-                    var dc = _session.State.Players.FirstOrDefault(x =>
-                        x.IsDisconnected && !x.IsBot && string.Equals(x.Name, p.Name, StringComparison.OrdinalIgnoreCase));
+                    // Peer identity survives transport retries/reloads. Names need not be unique.
+                    var playerId = _peerToPlayerId.GetValueOrDefault(peerId, peerId);
+                    var dc = _session.State!.Players.FirstOrDefault(x => x.Id == playerId && !x.IsBot);
                     if (dc is not null)
                     {
                         dc.IsDisconnected = false;
@@ -291,6 +315,8 @@ public sealed class OnlineRoomService : IDisposable
                 }
 
                 p.Id = peerId;
+                p.IsHost = false;
+                p.IsBot = false;
                 _peerToPlayerId[peerId] = peerId;
                 if (LobbyPlayers.All(x => x.Id != p.Id))
                     LobbyPlayers.Add(p);
@@ -336,6 +362,7 @@ public sealed class OnlineRoomService : IDisposable
     [JSInvokable]
     public void OnGuestReceiveMessage(string json)
     {
+        if (IsHost || !HasActiveRoom) return;
         try
         {
             using var doc = JsonDocument.Parse(json);
@@ -346,7 +373,7 @@ public sealed class OnlineRoomService : IDisposable
                 var stateJson = doc.RootElement.GetProperty("stateJson").GetString()!;
                 ApplyIncomingState(stateJson);
             }
-            else if (type == "lobby")
+            else if (type == "lobby" && !IsInMatch)
             {
                 LobbyPlayers = doc.RootElement.GetProperty("players").Deserialize<List<PlayerSetup>>() ?? [];
                 if (doc.RootElement.TryGetProperty("config", out var cfgEl))
@@ -354,6 +381,7 @@ public sealed class OnlineRoomService : IDisposable
                     var syncedCfg = cfgEl.Deserialize<GameConfig>();
                     if (syncedCfg is not null) LobbyConfig = syncedCfg;
                 }
+                Status = "Đã nhận danh sách người chơi và luật phòng.";
                 Notify();
             }
             else if (type == "state")
@@ -369,7 +397,9 @@ public sealed class OnlineRoomService : IDisposable
     {
         var engine = MonopolyEngine.LoadFromJson(stateJson);
         if (engine is null) return;
-        var wasNotInGame = _session.State is null;
+        var wasNotInGame = !IsInMatch;
+        _matchStarted = true;
+        LobbyConfig = engine.State.Config;
         _session.LoadExternalState(engine.State);
         if (wasNotInGame) NavigateToGameRequested?.Invoke();
     }
@@ -377,8 +407,9 @@ public sealed class OnlineRoomService : IDisposable
     [JSInvokable]
     public void OnGuestDisconnected(string peerId)
     {
+        if (!IsHost || !HasActiveRoom) return;
         var playerId = _peerToPlayerId.TryGetValue(peerId, out var boundId) ? boundId : peerId;
-        if (_session.State is null)
+        if (!IsInMatch)
         {
             LobbyPlayers.RemoveAll(p => p.Id == playerId);
             _ = BroadcastLobbyAsync();
@@ -395,7 +426,9 @@ public sealed class OnlineRoomService : IDisposable
     [JSInvokable]
     public void OnPeerError(string message)
     {
+        if (!HasActiveRoom) return;
         Error = message;
+        ConnectionMode = "error";
         Notify();
     }
 
@@ -407,7 +440,7 @@ public sealed class OnlineRoomService : IDisposable
 
     private async Task BroadcastStateAsync()
     {
-        if (_session.Engine is null) return;
+        if (!IsHost || !IsInMatch || _session.Engine is null) return;
         var payload = JsonSerializer.Serialize(new { type = "state", stateJson = _session.Engine.SerializeState() });
         try { await _js.InvokeVoidAsync("klinePeer.broadcast", payload); } catch { }
     }
@@ -422,7 +455,12 @@ public sealed class OnlineRoomService : IDisposable
     private async Task SendGuestActionAsync(OnlineGameAction action)
     {
         var payload = JsonSerializer.Serialize(new { type = "action", action });
-        try { await _js.InvokeVoidAsync("klinePeer.sendToHost", payload); } catch { }
+        try
+        {
+            if (!await _js.InvokeAsync<bool>("klinePeer.sendToHost", payload))
+                OnPeerError("Chưa gửi được thao tác tới chủ phòng. Hãy chờ kết nối lại rồi thử lại thao tác.");
+        }
+        catch { OnPeerError("Mất kết nối với chủ phòng. Hãy thử kết nối lại."); }
     }
 
     private void SendGuestChat(string playerId, string text, string? reactionId)

@@ -451,7 +451,7 @@ export class TextureFactory {
 
             if (!this._drawOwnerFooter(ctx, tile, w, h, isDark)) {
                 const priceLabel = tile.type === 'Tax'
-                    ? `-${this._formatPrice(tile.taxAmount || tile.price || 1000)}`
+                    ? ((tile.taxAmount ?? tile.price ?? 1000) === 0 ? '0K' : `-${this._formatPrice(tile.taxAmount ?? tile.price ?? 1000)}`)
                     : this._formatPrice(tile.price);
                 if (priceLabel) {
                     ctx.fillStyle = tile.type === 'Tax' ? '#dc2626' : (isDark ? '#fbbf24' : '#0369a1');

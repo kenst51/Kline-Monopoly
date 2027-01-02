@@ -42,7 +42,7 @@ flowchart TD
     end
 
     subgraph Tests["tests/MonopolyVN.Tests (xUnit)"]
-        CoreTests["CoreTests.cs (46 ca kiểm thử xUnit)"]
+        CoreTests["CoreTests + RuleConfiguration + P2Rules + P3Rules + OnlineRoomService (130 ca xUnit)"]
     end
 
     Pages --> Session
@@ -96,13 +96,15 @@ Phụ thuộc giữa các project đi theo một chiều: `MonopolyVN.Web` và `
 | `Models/CharacterSkin.cs` | `CharacterSkinCatalog`: 12 nhân vật thường (`Standard`) + 8 VIP (4 `VipShinobi`, 4 `VipSaiyan`), tổng 20 skin (`All`); `Vip` gộp hai nhóm VIP, `IsVipSkin` nhận diện VIP; tên hiệu ứng `MoveSkill`/`IncomeSkill`/`CardSkill`/`ChanceSkill`, bảng màu hào quang và hàm sinh màu HSL góc vàng. Skin thường có mã `vip` (Đại Gia Phú Mỹ Hưng) không có cờ `IsVip`. Danh sách tại [Bộ Luật, mục 13.2](LUAT_CHOI.md#132-nhân-vật-vip--hiệu-ứng-riêng). |
 | `Models/PlayerState.cs` | Định nghĩa `PlayerSetup`, `PlayerStats`, `PlayerState` (tiền, vị trí, `LapsCompleted`, tù, nợ, thẻ Ra Tù, cờ Bot/mất kết nối). |
 | `Models/GameConfig.cs` | Các hằng số mặc định, enum `BoardShape` (`Square`, `Rectangle`, `Circle`, `Winding`) và cờ cấu hình ván đấu (hình dáng bàn cờ, mở rộng bàn cờ, `RequireFirstLapToBuy`, `EnableAuction = false`, `MaxLandInsuranceMinutes = 5`, ngân hàng vô hạn, gửi/vay ngân hàng, gỡ nợ, bãi đậu xe, giới hạn vòng, đồng hồ lượt, thẻ tự chế). |
+| `Models/GameConfig.AdvancedEconomy.cs` | Các tham số P3 có giới hạn; MarketEventRule chứa trọng số và thời lượng từng sự kiện, tự khôi phục mặc định nếu cấu hình cũ thiếu trường. |
+| Models/GameRulePresets.cs | Tạo GameConfig đầy đủ theo Pro / Cổ điển / Siêu tốc; dùng chung offline và online, không giữ sót giá trị đã chỉnh. |
 | `Models/AuctionAndTrade.cs` | Định nghĩa `AuctionState`, `TradeOffer` (kèm cờ `IncludesBailout`, `RequestsBailout`) và `PlayerLoan` (vay tiền giữa người chơi). |
 | `Models/GameState.cs` | Định nghĩa `TurnPhase`, `GameEventType`, `GameEvent`, `ChatMessage` và toàn bộ trạng thái serializable `GameState` (`SaveVersion = 1`, kích thước khung `BoardWidthUnits`/`BoardHeightUnits` và khung an toàn trung tâm `CenterBox*`). |
 | `Engine/BoardLayoutCalculator.cs` | Tính tọa độ chuẩn hóa (`LayoutX`, `LayoutY`, `FacingAngle`) và khung trung tâm không đè ô đất cho cả 4 hình dáng bàn cờ (`Square`, `Rectangle`, `Circle`, `Winding`), làm nguồn sự thật duy nhất cho cả giao diện 2D/2.5D/Isometric và Góc nhìn thứ nhất 3D. |
 | `Engine/DynamicBoardBuilder.cs` | Tạo bàn cờ chuẩn 40 ô hoặc mở rộng `40 + 4E` ô, tự sinh ô & màu mới, mở rộng ngân quỹ/quỹ nhà và gọi `BoardLayoutCalculator.ApplyLayout`. |
 | `Engine/ProceduralCardComposer.cs` | Tổ hợp thẻ Cơ Hội/Khí Vận mới từ `ideaAtoms` + các ô đất thực tế trên bàn cờ mở rộng và trộn thẻ tự chế. |
 | `Models/OnlineGameAction.cs` | Định nghĩa `OnlineActionType` (33 lệnh) và DTO `OnlineGameAction` tuần tự hóa qua JSON cho giao thức Online P2P. |
-| `Engine/MonopolyEngine.cs` | Máy trạng thái và toàn bộ luật chơi: xúc xắc 2 viên/từng viên, luật vòng 1 mới mua, bảo hiểm đất lũy tiến theo thời gian, mua/đấu giá (mặc định tắt), xây đều/khách sạn, thế chấp, giao dịch + bảo lãnh 2 chiều, bán Thẻ Ra Tù (+500K), ân xá tù lượt 5, gỡ nợ 3 lượt, đầu hàng (`Surrender`), phá sản, ngân quỹ hữu hạn/vô hạn, gửi lãi kép/vay Ngân hàng & P2P, `ExecuteOnlineAction`, Save/Load JSON, chat. |
+| `Engine/MonopolyEngine.cs` | Máy trạng thái và toàn bộ luật chơi: xúc xắc 2 viên/từng viên, luật vòng 1 mới mua, bảo hiểm đất lũy tiến theo thời gian, mua/đấu giá (mặc định tắt), xây đều/khách sạn, thế chấp, giao dịch + bảo lãnh 2 chiều, bán Thẻ Ra Tù (+500K), ngưỡng đóng bảo lãnh/ân xá tù tùy chọn (mặc định 3/5), gỡ nợ 3 lượt, đầu hàng (`Surrender`), phá sản, ngân quỹ hữu hạn/vô hạn, gửi lãi kép/vay Ngân hàng & P2P, `ExecuteOnlineAction`, Save/Load JSON, chat. |
 | `AI/BotAiPlayer.cs` | Bot AI 4 chế độ (`Easy` / `Medium` / `Hard` / `Free`, tương ứng Dễ / TB / Khó / Tự do) xử lý mọi `TurnPhase`, Ngân hàng (gửi/rút/vay/trả), chọn 6 công trình Cấp 5, đầu tư/mua lại cổ phần 25%, bảo hiểm mảnh ghép bộ màu, phản ứng 9 sự kiện vĩ mô và chặn độc quyền trong Giao dịch/Đấu giá. Chế độ Tự do dùng các ngưỡng quyết định ngẫu nhiên. |
 
 ### `src/MonopolyVN.Web/` — Giao diện Blazor WebAssembly & JS Interop
@@ -113,10 +115,11 @@ Phụ thuộc giữa các project đi theo một chiều: `MonopolyVN.Web` và `
 | `App.razor` / `_Imports.razor` | Định tuyến SPA và danh sách `@using` dùng chung. |
 | `Layout/MainLayout.razor` | Header thương hiệu Kline Space (`home-utility-only` ở góc trên phải tại `/` để tránh trùng logo), đổi tốc độ `0.5x/1x/2x`, bảng Âm thanh, Sáng/Tối, Bộ Luật và nơi gắn `WelcomeGuideModal` / `RulesModal`. |
 | `Services/GameSessionService.cs` | Trung tâm điều phối phía client: giữ `MonopolyEngine`, `DispatchActionAsync` (Local/Host/Guest), vòng lặp Bot, đồng hồ lượt, bảo hiểm đất 1s, hoạt ảnh nhảy từng ô (`VisualPositions`), tiền bay 3D / pháo giấy 3D, `ReduceMotion`, âm thanh (`Master: 0.90 / Music: 0.80 / SFX: 0.85`), lưu/tải `localStorage`. |
-| `Services/OnlineRoomService.cs` | Quản lý kết nối WebRTC/PeerJS xuyên suốt (`/` ↔ `/online/*` ↔ `/game`), giữ phòng sống khi về sảnh, theo dõi `ConnectionMode` (`direct` / `relay` / `connecting` / `error`), `RetryConnectionAsync()`, đồng bộ đổi Tên/Skin (`update_profile`) và tự kéo Khách vào `/game`. |
-| `Pages/Home.razor` | Màn hình chính chuẩn **Dark Royal Glass** trên nền đảo Sài Gòn 3D: biểu trưng nổi 3D không khung, cụm nút Chơi (`CHƠI NGAY`, `TIẾP TỤC`, `PHÒNG ONLINE`, `VỀ PHÒNG`), Thanh Dock 4 icon đáy (`Nhân vật`, `Thẻ chế`, `Hướng dẫn`, `Bộ luật`) và các bảng nổi (`setup` với 3 Bộ Luật Mẫu + 3 nhóm luật `.game-switch`/`.seg-pills`, `online`, `wardrobe`). |
+| `Services/OnlineRoomService.cs` | Quản lý kết nối WebRTC/PeerJS xuyên suốt (`/` ↔ `/online/*` ↔ `/game`), phân biệt phòng chờ với trận đã bắt đầu bằng `_matchStarted`, theo dõi `ConnectionMode` (`ready` / `direct` / `relay` / `connecting` / `error`). Phòng mới dọn engine cũ; khách nhận đầy đủ GameConfig khi vào/nối lại và tự chuyển tới `/game`. |
+| `Pages/Home.razor` | Màn hình chính chuẩn **Dark Royal Glass** trên nền đảo Sài Gòn 3D: biểu trưng nổi 3D không khung, cụm nút Chơi (`CHƠI NGAY`, `TIẾP TỤC`, `PHÒNG ONLINE`, `VỀ PHÒNG`), Thanh Dock 4 icon đáy (`Nhân vật`, `Thẻ chế`, `Hướng dẫn`, `Bộ luật`) và các bảng nổi (`setup` với RuleSettings dùng chung + 3 Bộ Luật Mẫu + 6 nhóm luật `.game-switch`/`.seg-pills`, `online`, `wardrobe`). |
+| Components/Shared/RuleSettings.razor | Form/preset luật dùng chung; ConfigChanged trả cấu hình cho Home hoặc OnlineRoomService.SetLobbyConfigAsync. Khóa fieldset với khách online. |
 | `Pages/GameBoard.razor` | Màn hình chơi chính Full-Bleed 3D Diorama + Floating HUD: dirty-check `_lastEngineSyncSig` tối ưu `syncState`, tương tác trực tiếp (`OnDiceTrayClicked`, `OnTileHovered`, `OnTileClicked`, `FocusPlayer`), phím tắt Desktop (`Space`, `B`, `R`, `F`, `1–5`, `Esc`), chạm thẻ Avatar mở `PortfolioModal` + badge `.hud-mobile-round-chip` trên Mobile. |
-| `Pages/OnlineLobby.razor` | Phòng chờ P2P Online (`/online/host` và `/online/join/{JoinCode}`) trên nền 3D: khung `.room-code-hero` kèm nút **Sao chép mã**, badge trạng thái mạng (`P2P trực tiếp` / `Relay 4G/5G`) & nút **`Thử lại`**, 2 tab (Phòng & Người chơi / Hình dáng & 3 Bộ Luật Mẫu + 3 nhóm luật đồng bộ sang Khách). |
+| `Pages/OnlineLobby.razor` | Phòng chờ P2P Online (`/online/host` và `/online/join/{JoinCode}`) trên nền 3D: khung `.room-code-hero` kèm nút **Sao chép mã**, badge trạng thái mạng (`P2P trực tiếp` / `Relay 4G/5G`) & nút **`Thử lại`**, 2 tab (Phòng & Người chơi / Hình dáng & RuleSettings dùng chung + 3 Bộ Luật Mẫu + 6 nhóm luật đồng bộ sang Khách). |
 | `Components/Shared/UiIcon.razor` | Bộ icon vector SVG nét mảnh dùng chung toàn app (không dùng emoji). |
 | `Components/Shared/CharacterAvatar.razor` | Vẽ 12 skin nhân vật thường + 8 VIP (4 Shinobi + 4 Saiyan) kèm viền màu hào quang. |
 | `Components/Shared/TileSceneryArt.razor` | Minh họa SVG **`320×110`** sắc nét theo bầu trời chuyển sắc Sài Gòn, 8 cảnh quan nền `SceneryType`, tiến hóa cấp `0 → 1–4 → 5` (đủ 9 Landmark) và Trạm/Tiện ích (`EVN`/`SAWACO`). |
@@ -151,13 +154,27 @@ Phụ thuộc giữa các project đi theo một chiều: `MonopolyVN.Web` và `
 | `wwwroot/engine3d-preview.html` | Trang sandbox tĩnh độc lập dùng trực tiếp `engine3d/` để test ánh sáng, 4 hình dáng bàn cờ, landmark, xúc xắc & chất lượng 3D không cần chạy Blazor. |
 | `wwwroot/images/avatars/*.jpg` | Bộ chân dung nhân vật phong cách *Stylized 3D Toy / Figurine Render* (`tycoon`, `astronaut`, `aodai`, `shipper`, `businessman`, `trader`, `barista`, `hacker`, `artist`, `robot`; `cyclo`/`vip` tạm fallback SVG). |
 | `wwwroot/images/cards/*.jpg` | 2 artwork mặt lưng thẻ bài đắp nổi 3D (`chance-back.jpg`, `community-back.jpg`). |
-| `wwwroot/js/peerRoom.js` | Đối tượng `window.klinePeer`: quản lý WebRTC qua PeerJS với STUN + TURN dự phòng (`openrelay` / `ice-config.json`), theo dõi `iceConnectionState` (`direct`/`relay`), timeout 14s, tự kết nối lại tối đa 3 lần & `retryLast()`. |
+| `wwwroot/js/peerRoom.js` | Đối tượng `window.klinePeer`: WebRTC qua PeerJS với STUN/TURN dự phòng. Có generation để bỏ callback cũ sau dispose/retry, timeout báo hiệu/kênh dữ liệu 14s, thử lại tối đa 3 lần (1,5/3/5s), tải cấu hình ICE tùy chọn tối đa 4,5s mỗi request. ID khách giữ trong sessionStorage theo phòng; mất báo hiệu ở chủ phòng dùng Peer.reconnect để giữ kênh đang mở. |
 
 ### `tests/MonopolyVN.Tests/` — Kiểm thử tự động
 | File | Vai trò |
 |---|---|
 | `MonopolyVN.Tests.csproj` | Project xUnit `net9.0`, tham chiếu `MonopolyVN.Core`. |
 | `CoreTests.cs` | **46 ca xUnit** từ **33 phương thức `[Fact]` + 2 phương thức `[Theory]` với 13 bộ `[InlineData]`** (5 bộ mở rộng bàn cờ, 8 bộ bố cục). Bao gồm dữ liệu JSON, bàn cờ 4–20 người và 4 hình dáng, xúc xắc, vòng đầu, bỏ qua mua đất, bảo hiểm nhiều ô, tù/ân xá, xây/thế chấp, ngân hàng/vay P2P, đầu hàng, danh mục nhân vật, lệnh online, vĩ mô/công trình/cổ phần, Bot (có chế độ Tự do), giao dịch nâng cao, Save/Load và mô phỏng nhiều Bot. |
+| RuleConfigurationTests.cs | **27 ca xUnit** kiểm tra nguồn cung độc lập, nâng/hạ cấp và hoàn kho, bảo toàn tiền gửi, luật qua lệnh online, preset, JSON/lưu tải và tiền bảo lãnh dùng chung. |
+| `P3RulesTests.cs` | **30 ca xUnit** kiểm tra phí/gia hạn/khoảng thời gian bảo hiểm, cổ tức và giảm thuê 1–100%, bảo toàn dòng tiền, thuê/thuế/vay, trọng số và thời lượng sự kiện, mặc định cũ, cấu hình thiếu/null và preset độc lập. |
+| `P2RulesTests.cs` | **22 ca xUnit** cho xây/bán đều độc lập, kho hữu hạn khi nâng/hạ cấp, tỷ lệ hoàn tiền/thế chấp/chuộc, ngưỡng tù, gửi vòng đầu, bot đấu giá, tràn số bước giá, preset và lưu/tải. |
+| `OnlineRoomServiceTests.cs` | **5 ca xUnit** chạy trực tiếp hai service C# với IJSRuntime giả: phòng mới sau trận cũ, đầy đủ luật P1/P2/P3 lobby → trận, quyền sửa của khách, nối lại đúng ID dù trùng tên và bỏ callback sau rời phòng. |
+| `../p2p/peerRoom.test.cjs` | **9 ca Node.js** mô phỏng transport/timer để kiểm tra hủy phiên khi đang tải ICE, fallback timeout, lỗi báo hiệu, retry hữu hạn, ID khách ổn định, timeout trước data open và close muộn của kênh cũ. |
+| `../p2p/p3-browser-check.cjs` | Kiểm tra trình duyệt thật: bốn kích thước giao diện, nhập liệu/preset, hai tiến trình Chromium riêng kết nối PeerJS/WebRTC, quyền chỉ đọc của khách, đồng bộ P2/P3, đối chiếu cấu hình lưu và nối lại sau tải trang. Nhận đường dẫn Playwright, Chromium và thư mục bằng chứng qua tham số; không dùng hồ sơ Chrome cá nhân. |
+| `../p2p/turn-relay-check.cjs` | Chẩn đoán bổ trợ: dùng cấu hình ICE của ứng dụng, hai RTCPeerConnection thật với relay-only trên một máy, trao đổi dữ liệu và kiểm tra candidate được chọn. Chạy từ origin localhost; xuất report.json không ghi thông tin xác thực TURN. Không chứng nhận kết nối giữa hai thiết bị Wi-Fi/4G thật. |
+
+Kiểm tra giao diện P2 trên Chrome ẩn danh (1536×864): bật đấu giá hiện giá mở/bước giá; đổi giá mở thành 350K rồi chọn Cổ điển thuần khôi phục 100K; tăng lượt bắt buộc bảo lãnh 3→8 tự nâng ân xá 5→8; bật gửi ngay vòng đầu và gửi 1.000K trước lần tung đầu, tiền mặt 15.000K→14.000K, tiết kiệm 0K→1.000K. Đồng bộ toàn bộ P2 được kiểm tra qua hai service chủ phòng/khách với transport giả; chưa thử P2 trên hai thiết bị thật.
+
+P3: tổng 130 ca xUnit và 9 ca transport Node.js đạt. Đã kiểm tra trực tiếp bố cục tại 1280×720, 1024×600, 390×844 và 844×390: không tràn ngang hoặc chồng điều khiển trong bảng sự kiện; nhập giá trị, giới hạn số và đặt lại preset đúng. Hai tiến trình Chromium riêng kết nối P2P trực tiếp qua máy chủ báo hiệu PeerJS thật: khách bị khóa ô nhập, nhận đúng 12 tham số P3, 6 giá trị P2 và trọng số/thời lượng sự kiện đã đổi; preset đồng nhất hai phía; cấu hình JSON đã lưu giống nhau khi vào trận và sau khi khách tải lại rồi nối lại bằng cùng mã phòng/ID. Không có lỗi JavaScript. Thử nghiệm P2P dùng đồ họa Nhẹ và giảm chuyển động trong hồ sơ thử nghiệm; chưa kiểm tra hai thiết bị vật lý hoặc mạng 4G/5G.
+
+Kiểm tra TURN bổ trợ: cấu hình hiện chưa có TURN riêng. Phép thử relay-only từ localhost không nhận relay candidate trong 20 giây, WebRTC báo lỗi tra cứu STUN/TURN 701; DNS qua hệ điều hành vẫn phân giải được tên máy chủ. Đây là kết quả trong môi trường kiểm thử hiện tại, chưa đủ để quy lỗi cho mã game hoặc kết luận dịch vụ TURN không hoạt động ở mạng khác. Chưa có quyền điều khiển thiết bị thứ hai/mạng 4G hoặc URL triển khai được xác nhận để thực hiện phép thử Wi-Fi ↔ 4G thật.
+
 
 ---
 
@@ -205,7 +222,7 @@ stateDiagram-v2
 - Khi tải lại, `MonopolyEngine.LoadFromJson()` kiểm tra `SaveVersion`, số người chơi và số ô tối thiểu trước khi khởi tạo lại engine.
 
 ### 3.5. Bảo hiểm đất theo thời gian thực
-- `GameConfig.EnableLandInsurance` mặc định bật; `MaxLandInsuranceMinutes` giới hạn thời gian còn lại trên mỗi ô. Điều kiện và biểu phí được mô tả tại [Bộ Luật, mục 5.1](LUAT_CHOI.md#51-mua-đất-bảo-hiểm-đất--đấu-giá).
+- `GameConfig.EnableLandInsurance` mặc định bật; `InsuranceMaxMinutes` giới hạn thời gian còn lại trên mỗi ô (1–5 phút). Điều kiện và biểu phí được mô tả tại [Bộ Luật, mục 5.1](LUAT_CHOI.md#51-mua-đất-bảo-hiểm-đất--đấu-giá).
 - `MonopolyEngine.CanBuyOrExtendLandInsurance()` kiểm tra tính năng, người chơi, vòng đầu, ô chưa có chủ/không do người khác bảo hiểm, thời gian và khả năng trả phí; không yêu cầu có sẵn bất động sản, không giới hạn số ô bảo hiểm đồng thời. `ExecuteOnlineAction()` yêu cầu người gửi lệnh mua/gia hạn hoặc hủy bảo hiểm là chủ lượt.
 - `GetLandInsuranceCost()` lấy chênh lệch phần trăm lũy tiến theo thời gian còn lại làm tròn lên phút, nhân giá đất và hệ số số lượng từ `GetLandInsuranceQuantityMultiplier()`; áp dụng giảm phí khi có sự kiện thị trường rồi làm tròn số tiền.
 - `BuyOrExtendLandInsurance()` thu phí và lưu người giữ chỗ/thời gian trên `PropertyState.InsuredByPlayerId` và `InsuranceSecondsRemaining`. `GetActiveInsuranceCount()` đếm trực tiếp từ các ô; `PlayerState.InsuranceLockedTileIndex` không còn dùng để giới hạn một ô và được xóa khi mua/gia hạn.
@@ -224,6 +241,8 @@ stateDiagram-v2
 | Điều chỉnh công thức mở rộng bàn cờ, ngân quỹ, số nhà/khách sạn | `src/MonopolyVN.Core/Engine/DynamicBoardBuilder.cs` |
 | Sửa luật chơi (xúc xắc, đấu giá, xây đều, thế chấp, tù, ân xá, gỡ nợ, giao dịch) | `src/MonopolyVN.Core/Engine/MonopolyEngine.cs` |
 | Thay đổi giá trị mặc định (tiền khởi đầu, trần nợ, tiền bảo lãnh) | `src/MonopolyVN.Core/Models/GameConfig.cs` |
+| `Models/GameConfig.AdvancedEconomy.cs` | Các tham số P3 có giới hạn; MarketEventRule chứa trọng số và thời lượng từng sự kiện, tự khôi phục mặc định nếu cấu hình cũ thiếu trường. |
+| Models/GameRulePresets.cs | Tạo GameConfig đầy đủ theo Pro / Cổ điển / Siêu tốc; dùng chung offline và online, không giữ sót giá trị đã chỉnh. |
 | Điều chỉnh độ thông minh hoặc mức tiền dự phòng của Bot AI | `src/MonopolyVN.Core/AI/BotAiPlayer.cs` |
 | Thêm skin nhân vật mới hoặc bảng màu hào quang | `src/MonopolyVN.Core/Models/CharacterSkin.cs` và `src/MonopolyVN.Web/Components/Shared/CharacterAvatar.razor` |
 | Chỉnh đồ họa lô đất, nhà 1–4 căn, khách sạn / công trình biểu tượng 2D (trong Sổ Đỏ) | `src/MonopolyVN.Web/Components/Shared/TileSceneryArt.razor` |
@@ -255,8 +274,18 @@ stateDiagram-v2
 # Build toàn bộ solution
 dotnet build MonopolyVN.sln
 
-# Chạy toàn bộ unit test (46 ca xUnit; gồm các bộ dữ liệu Theory)
+# Chạy toàn bộ unit test C# (130 ca xUnit; gồm các bộ dữ liệu Theory)
 dotnet test MonopolyVN.sln --verbosity minimal
+
+# Kiểm tra vòng đời transport P2P (9 ca Node.js, không cần thêm package)
+node --test tests/p2p/peerRoom.test.cjs
+
+# Kiểm tra UI và WebRTC thật; thay các đường dẫn mẫu bằng bản cài sẵn trên máy
+node tests/p2p/p3-browser-check.cjs "path/to/playwright" "path/to/chromium.exe" "tmp/p3-check"
+# Có thể đặt P3_SKIP_OFFLINE=1 để chỉ chạy lại phần P2P; report.json và ảnh nằm trong thư mục đầu ra.
+
+# Kiểm tra đường TURN bổ trợ (không thay phép thử hai thiết bị qua Wi-Fi/4G)
+node tests/p2p/turn-relay-check.cjs "path/to/playwright" "path/to/chromium.exe" "tmp/turn-check"
 
 # Đóng gói bản tĩnh Release cho Vercel (xuất ra dist/wwwroot)
 dotnet publish src/MonopolyVN.Web/MonopolyVN.Web.csproj -c Release -o dist --nologo
@@ -264,3 +293,11 @@ dotnet publish src/MonopolyVN.Web/MonopolyVN.Web.csproj -c Release -o dist --nol
 # Cập nhật đồ thị kiến trúc mã nguồn sau khi chỉnh sửa code
 graphify update .
 ```
+
+## Luồng cấu hình luật trước trận
+
+GameRulePresets.Create → GameConfig → RuleSettings → Home.Config hoặc OnlineRoomService.SetLobbyConfigAsync → DynamicBoardBuilder / MonopolyEngine. Online serialize toàn bộ cấu hình trong gói lobby; lưu game giữ các cờ trong GameState.Config. Khách chỉ xem cấu hình, chỉ chủ phòng được thay đổi.
+
+UnlimitedHouses và UnlimitedHotels bỏ kiểm tra tồn kho theo từng loại; không dùng số giả rất lớn và không thay điều kiện sở hữu/xây đều. Xây, nâng/hạ cấp, bán, phá sản và đầu hàng chỉ cập nhật bộ đếm của nguồn cung hữu hạn. EnablePlayerLoans và EnableAdvancedTrades được kiểm tra trong engine; Bot tránh đề xuất điều khoản đã tắt. JailBail chặn giá trị âm và dùng trong thanh toán, định giá Bot, thông báo.
+
+WithdrawFromBank gọi PayFromBank trước rồi giảm BankDeposit theo số thực chi, giữ nguyên phần tiền gửi chưa rút.

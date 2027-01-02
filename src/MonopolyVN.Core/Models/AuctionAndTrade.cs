@@ -3,7 +3,7 @@ namespace MonopolyVN.Core.Models;
 public sealed class AuctionState
 {
     public int TileIndex { get; set; }
-    public int HighestBid { get; set; } = 100;
+    public int HighestBid { get; set; }
     public string? HighestBidderId { get; set; }
     public List<string> EligiblePlayerIds { get; set; } = [];
     public List<string> PassedPlayerIds { get; set; } = [];
@@ -24,9 +24,9 @@ public sealed class TradeOffer
     public List<int> PropertiesRequested { get; set; } = [];
     public int JailCardsOffered { get; set; }
     public int JailCardsRequested { get; set; }
-    /// <summary>If true, FromPlayer pays 500K to the Bank to bail out ToPlayer upon acceptance (requires FromPlayer at Visiting Jail).</summary>
+    /// <summary>If true, FromPlayer pays Config.JailBail to bail out ToPlayer upon acceptance (requires FromPlayer at Visiting Jail).</summary>
     public bool IncludesBailout { get; set; }
-    /// <summary>If true, jailed FromPlayer asks free ToPlayer to pay 500K bail to the Bank (ToPlayer does NOT need to be at Visiting Jail).</summary>
+    /// <summary>If true, jailed FromPlayer asks free ToPlayer to pay Config.JailBail (ToPlayer does NOT need to be at Visiting Jail).</summary>
     public bool RequestsBailout { get; set; }
     /// <summary>Rent discount offered by FromPlayer to ToPlayer (0, 25, 50, or 100%).</summary>
     public int RentDiscountPercentOffered { get; set; }

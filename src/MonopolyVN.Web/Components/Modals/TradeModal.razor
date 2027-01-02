@@ -20,11 +20,11 @@
                 }
                 @if (pending.IncludesBailout)
                 {
-                    <span class="pill pill-gold" style="margin-left:6px;">Kèm bảo lãnh 500K</span>
+                    <span class="pill pill-gold" style="margin-left:6px;">Kèm bảo lãnh @State.Config.JailBail.ToString("N0")K</span>
                 }
                 else if (pending.RequestsBailout)
                 {
-                    <span class="pill pill-warn" style="margin-left:6px;">Kêu gọi bảo lãnh 500K</span>
+                    <span class="pill pill-warn" style="margin-left:6px;">Kêu gọi bảo lãnh @State.Config.JailBail.ToString("N0")K</span>
                 }
             </p>
             <div class="trade-cols">
@@ -49,7 +49,7 @@
                     }
                     @foreach (var idx in pending.SharesOffered)
                     {
-                        <div style="font-size:0.82rem;color:var(--gold);">• Cổ phần 25%: @State.Tiles[idx].Name</div>
+                        <div style="font-size:0.82rem;color:var(--gold);">• Cổ phần @State.Config.ShareStakePercent%: @State.Tiles[idx].Name</div>
                     }
                 </div>
                 <div class="trade-col">
@@ -82,7 +82,7 @@
                         }
                         @foreach (var idx in pending.SharesRequested)
                         {
-                            <div style="font-size:0.82rem;color:var(--gold);">• Cổ phần 25%: @State.Tiles[idx].Name</div>
+                            <div style="font-size:0.82rem;color:var(--gold);">• Cổ phần @State.Config.ShareStakePercent%: @State.Tiles[idx].Name</div>
                         }
                     }
                 </div>
@@ -111,7 +111,7 @@ else
     <div class="modal-backdrop" @onclick="OnClose">
         <div class="modal-box wide" @onclick:stopPropagation="true">
             <div class="modal-header">
-                <h2>@(_isCounterOffer ? "Trả giá lại giao dịch" : "Tạo giao dịch / Bảo lãnh ra tù")</h2>
+                <h2>@(_isCounterOffer ? "Trả giá lại giao dịch" : State.Config.EnableAdvancedTrades ? "Tạo giao dịch / Bảo lãnh ra tù" : "Tạo giao dịch")</h2>
                 <button type="button" class="btn btn-icon btn-sm" @onclick="OnClose"><UiIcon Name="close" /></button>
             </div>
 
@@ -133,23 +133,23 @@ else
 
             @if (target is not null)
             {
-                @if (target.InJail && me.Position == State.JailIndex && !me.InJail)
+                @if (State.Config.EnableAdvancedTrades && target.InJail && me.Position == State.JailIndex && !me.InJail)
                 {
                     <label class="rule-card-pro" style="margin-bottom:12px;cursor:pointer;background:var(--gold-soft);border-color:rgba(245,166,35,0.45);">
-                        <div><strong>Đóng bảo lãnh 500K giúp @target.Name ra tù</strong><small>Có thể đổi lấy đất/tiền hoặc miễn phí</small></div>
+                        <div><strong>Đóng bảo lãnh @State.Config.JailBail.ToString("N0")K giúp @target.Name ra tù</strong><small>Có thể đổi lấy đất/tiền hoặc miễn phí</small></div>
                         <span class="game-switch"><input type="checkbox" @bind="_includesBailout" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
                     </label>
                 }
-                else if (target.InJail && !me.InJail)
+                else if (State.Config.EnableAdvancedTrades && target.InJail && !me.InJail)
                 {
                     <div style="padding:8px 10px;border-radius:8px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:12px;font-size:0.8rem;color:var(--text-muted);">
                         Chỉ được chủ động bảo lãnh khi bạn đang đứng tại ô Thăm Tù.
                     </div>
                 }
-                else if (me.InJail && !target.InJail)
+                else if (State.Config.EnableAdvancedTrades && me.InJail && !target.InJail)
                 {
                     <label class="rule-card-pro" style="margin-bottom:12px;cursor:pointer;background:var(--gold-soft);border-color:rgba(245,166,35,0.45);">
-                        <div><strong>Kêu gọi @target.Name đóng bảo lãnh 500K giúp bạn ra tù</strong><small>Kèm điều kiện trao đổi bên dưới</small></div>
+                        <div><strong>Kêu gọi @target.Name đóng bảo lãnh @State.Config.JailBail.ToString("N0")K giúp bạn ra tù</strong><small>Kèm điều kiện trao đổi bên dưới</small></div>
                         <span class="game-switch"><input type="checkbox" @bind="_requestsBailout" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
                     </label>
                 }
@@ -158,15 +158,17 @@ else
                     @{
                         var myProps = TradeableProps(me.Id).ToList();
                         var targetProps = TradeableProps(target.Id).ToList();
-                        var myShares = State.Config.EnablePropertyShares ? HeldShares(me.Id).ToList() : [];
-                        var targetShares = State.Config.EnablePropertyShares ? HeldShares(target.Id).ToList() : [];
+                        var myShares = State.Config.EnableAdvancedTrades && State.Config.EnablePropertyShares ? HeldShares(me.Id).ToList() : [];
+                        var targetShares = State.Config.EnableAdvancedTrades && State.Config.EnablePropertyShares ? HeldShares(target.Id).ToList() : [];
                     }
                     <div class="trade-col">
                         <div class="field-label">@(_requestsBailout ? $"Quyền lợi dành cho {target.Name} (người bảo lãnh)" : $"Bạn đưa ra ({me.Name})")</div>
                         <label style="font-size:0.74rem;color:var(--text-muted);display:block;margin-bottom:3px;">Tiền mặt đưa ra (K)</label>
                         <input class="input" type="number" step="50" min="0" max="@Math.Max(0, me.Money)" @bind="_cashOffered" />
 
-                        <label style="font-size:0.74rem;color:var(--text-muted);display:block;margin:8px 0 3px;">Trả sau khi qua Xuất Phát (tối đa 5.000K)</label>
+                        @if (State.Config.EnableAdvancedTrades)
+                        {
+<label style="font-size:0.74rem;color:var(--text-muted);display:block;margin:8px 0 3px;">Trả sau khi qua Xuất Phát (tối đa 5.000K)</label>
                         <input class="input" type="number" step="100" min="0" max="5000" @bind="_deferredCashOffered" />
 
                         <div style="margin-top:8px;">
@@ -192,6 +194,7 @@ else
                             }
                         </div>
 
+                        }
                         @if (me.GetOutOfJailCards.Count > 0)
                         {
                             <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:0.82rem;">
@@ -201,7 +204,7 @@ else
                         <div class="prop-check-list">
                             @if (myProps.Count == 0 && myShares.Count == 0)
                             {
-                                <div style="font-size:0.76rem;color:var(--text-muted);padding:4px 0;">Chưa có đất hoặc cổ phần khả dụng để giao dịch.</div>
+                                <div style="font-size:0.76rem;color:var(--text-muted);padding:4px 0;">Chưa có tài sản khả dụng để giao dịch.</div>
                             }
                             else
                             {
@@ -218,7 +221,7 @@ else
                                     var tile = State.Tiles[sp.TileIndex];
                                     <label class="prop-check-item" style="color:var(--gold);">
                                         <input type="checkbox" checked="@_sharesOffered.Contains(sp.TileIndex)" @onchange="e => ToggleProp(_sharesOffered, sp.TileIndex, e)" />
-                                        <span>Cổ phần 25%: @tile.Name</span>
+                                        <span>Cổ phần @State.Config.ShareStakePercent%: @tile.Name</span>
                                     </label>
                                 }
                             }
@@ -239,7 +242,9 @@ else
                             <label style="font-size:0.74rem;color:var(--text-muted);display:block;margin-bottom:3px;">Tiền mặt muốn nhận (K)</label>
                             <input class="input" type="number" step="50" min="0" max="@Math.Max(0, target.Money)" @bind="_cashRequested" />
 
-                            <label style="font-size:0.74rem;color:var(--text-muted);display:block;margin:8px 0 3px;">Trả sau khi qua Xuất Phát (tối đa 5.000K)</label>
+                            @if (State.Config.EnableAdvancedTrades)
+                        {
+<label style="font-size:0.74rem;color:var(--text-muted);display:block;margin:8px 0 3px;">Trả sau khi qua Xuất Phát (tối đa 5.000K)</label>
                             <input class="input" type="number" step="100" min="0" max="5000" @bind="_deferredCashRequested" />
 
                             <div style="margin-top:8px;">
@@ -265,7 +270,8 @@ else
                                 }
                             </div>
 
-                            @if (target.GetOutOfJailCards.Count > 0)
+                            }
+                        @if (target.GetOutOfJailCards.Count > 0)
                             {
                                 <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:0.82rem;">
                                     <input type="checkbox" @bind="_requestJailCard" /> Xin 1 Thẻ Ra Tù
@@ -274,7 +280,7 @@ else
                             <div class="prop-check-list">
                                 @if (targetProps.Count == 0 && targetShares.Count == 0)
                                 {
-                                    <div style="font-size:0.76rem;color:var(--text-muted);padding:4px 0;">Chưa có đất hoặc cổ phần khả dụng để giao dịch.</div>
+                                    <div style="font-size:0.76rem;color:var(--text-muted);padding:4px 0;">Chưa có tài sản khả dụng để giao dịch.</div>
                                 }
                                 else
                                 {
@@ -291,7 +297,7 @@ else
                                         var tile = State.Tiles[sp.TileIndex];
                                         <label class="prop-check-item" style="color:var(--gold);">
                                             <input type="checkbox" checked="@_sharesRequested.Contains(sp.TileIndex)" @onchange="e => ToggleProp(_sharesRequested, sp.TileIndex, e)" />
-                                            <span>Cổ phần 25%: @tile.Name</span>
+                                            <span>Cổ phần @State.Config.ShareStakePercent%: @tile.Name</span>
                                         </label>
                                     }
                                 }
@@ -345,7 +351,7 @@ else
     protected override void OnInitialized()
     {
         Session.Changed += OnSessionChanged;
-        _requestsBailout = DefaultRequestBailout && State.CurrentPlayer.InJail;
+        _requestsBailout = State.Config.EnableAdvancedTrades && DefaultRequestBailout && State.CurrentPlayer.InJail;
         var first = State.Players.FirstOrDefault(p => !p.IsBankrupt && p.Id != State.CurrentPlayer.Id && (!_requestsBailout || !p.InJail))
                     ?? State.Players.FirstOrDefault(p => !p.IsBankrupt && p.Id != State.CurrentPlayer.Id);
         if (first is not null) _targetId = first.Id;
@@ -456,7 +462,7 @@ else
             || offer.SharesRequested.Count > 0;
         if (!hasSubstantive)
         {
-            _error = "Giao dịch cần kèm ít nhất 1 điều kiện: đất, cổ phần 25%, ưu đãi thuê, trả sau, Thẻ Ra Tù hoặc bảo lãnh.";
+            _error = State.Config.EnableAdvancedTrades ? "Giao dịch cần kèm đất, thẻ, cổ phần hoặc điều khoản nâng cao." : "Giao dịch cần kèm đất hoặc Thẻ Ra Tù; không chỉ trao đổi tiền mặt.";
             return;
         }
 
@@ -476,7 +482,7 @@ else
         }
         else
         {
-            _error = "Đề nghị không hợp lệ hoặc không đủ tiền mặt (tính cả 500K bảo lãnh nếu có).";
+            _error = $"Đề nghị không hợp lệ hoặc không đủ tiền mặt (tính cả {State.Config.JailBail:N0}K bảo lãnh nếu có).";
         }
     }
 

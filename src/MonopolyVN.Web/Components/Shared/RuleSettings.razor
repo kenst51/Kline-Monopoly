@@ -1,0 +1,383 @@
+@using System.Text.Json
+
+<div class="rule-preset-status" role="status">Bộ luật: <strong>@PresetLabel</strong> · Chọn preset sẽ đặt lại toàn bộ luật.</div>
+<fieldset disabled="@Disabled" class="rule-settings-fieldset">
+<div class="preset-bar">
+    <button type="button" class="preset-chip" @onclick='() => ApplyPresetAsync("pro")'>
+        <strong>Sài Gòn Pro</strong>
+        <span>Đầy đủ vĩ mô, cổ phần, ngân hàng &amp; cấp 5</span>
+    </button>
+    <button type="button" class="preset-chip" @onclick='() => ApplyPresetAsync("classic")'>
+        <strong>Cổ điển thuần</strong>
+        <span>Luật cơ bản, tắt cơ chế tài chính mở rộng</span>
+    </button>
+    <button type="button" class="preset-chip" @onclick='() => ApplyPresetAsync("blitz")'>
+        <strong>Siêu tốc 20 vòng</strong>
+        <span>Mua đất ngay vòng 1, 30s/lượt kịch tính</span>
+    </button>
+</div>
+
+<div class="rule-group">
+    <div class="rule-group-title">1. Bàn cờ &amp; Luật chơi</div>
+    <div class="rules-grid-2">
+        <label class="rule-card-pro">
+            <div><strong>Hết vòng 1 mới mua đất</strong><small>Mặc định bật (chưa hết vòng không mua)</small></div>
+            <span class="game-switch"><input type="checkbox" @bind="Config.RequireFirstLapToBuy" @bind:after="NotifyChangedAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+        </label>
+        <label class="rule-card-pro">
+            <div><strong>Đấu giá khi không mua đất</strong><small>Bật sẽ ẩn nút Bỏ qua</small></div>
+            <span class="game-switch"><input type="checkbox" @bind="Config.EnableAuction" @bind:after="NotifyChangedAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+        </label>
+@if (Config.EnableAuction)
+{
+<label class="rule-card-pro">
+    <div><strong>Giá mở đấu giá (K)</strong><small>Giá tối thiểu cho lượt trả đầu tiên</small></div>
+    <input class="input" type="number" aria-label="Giá mở đấu giá (K)" min="1" max="1000000" step="1" style="width:118px;" @bind="Config.AuctionStartingBid" @bind:after="NotifyChangedAsync" />
+</label>
+<label class="rule-card-pro">
+    <div><strong>Bước giá tối thiểu (K)</strong><small>Mỗi lần phải tăng ít nhất mức này</small></div>
+    <input class="input" type="number" aria-label="Bước giá tối thiểu (K)" min="1" max="1000000" step="1" style="width:118px;" @bind="Config.AuctionBidIncrement" @bind:after="NotifyChangedAsync" />
+</label>
+}
+        <label class="rule-card-pro">
+            <div><strong>Mở rộng bàn cờ theo số người</strong><small>Mỗi người thêm +4 ô &amp; thẻ mới</small></div>
+            <span class="game-switch"><input type="checkbox" @bind="Config.EnableDynamicBoardScaling" @bind:after="NotifyChangedAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+        </label>
+        <label class="rule-card-pro">
+            <div><strong>Quỹ Bãi Đậu Xe</strong><small>Gom thuế/phạt cho người dừng trúng</small></div>
+            <span class="game-switch"><input type="checkbox" @bind="Config.EnableFreeParkingJackpot" @bind:after="NotifyChangedAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+        </label>
+        <div class="rule-card-pro">
+            <div><strong>Tiền khởi đầu</strong></div>
+            <div class="seg-pills">
+                @foreach (var sm in new[] { (10_000, "10K"), (15_000, "15K"), (20_000, "20K"), (30_000, "30K") })
+                {
+                    <button type="button" class="seg-pill @(Config.StartingMoney == sm.Item1 ? "active" : "")" @onclick="() => ChangeAsync(() => Config.StartingMoney = sm.Item1)">@sm.Item2</button>
+                }
+            </div>
+        </div>
+        <div class="rule-card-pro">
+            <div><strong>Thưởng qua Xuất Phát</strong></div>
+            <div class="seg-pills">
+                @foreach (var gb in new[] { (1_500, "1.5K"), (2_000, "2K"), (3_000, "3K") })
+                {
+                    <button type="button" class="seg-pill @(Config.GoBonus == gb.Item1 ? "active" : "")" @onclick="() => ChangeAsync(() => Config.GoBonus = gb.Item1)">@gb.Item2</button>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="rule-group">
+<div class="rule-group-title">2. Xây dựng &amp; Kho công trình</div>
+<div class="rules-grid-2">
+<label class="rule-card-pro">
+    <div><strong>Nhà vô hạn</strong><small>Tắt: kho nhà tự tăng theo bàn cờ</small></div>
+    <span class="game-switch"><input type="checkbox" @bind="Config.UnlimitedHouses" @bind:after="NotifyChangedAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+</label>
+<label class="rule-card-pro">
+    <div><strong>Khách sạn / công trình cấp 5 vô hạn</strong><small>Áp dụng chung cho cả 6 loại cấp 5</small></div>
+    <span class="game-switch"><input type="checkbox" @bind="Config.UnlimitedHotels" @bind:after="NotifyChangedAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+</label>
+<label class="rule-card-pro">
+            <div><strong>6 công trình Cấp 5 đa năng</strong><small>Tắt để chỉ dùng Khách sạn cổ điển</small></div>
+            <span class="game-switch"><input type="checkbox" @bind="Config.EnableTier5SpecialBuildings" @bind:after="NotifyChangedAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+        </label>
+<label class="rule-card-pro">
+    <div><strong>Xây đều trong bộ màu</strong><small>Bật: chỉ xây trên ô đang có ít cấp nhất</small></div>
+    <span class="game-switch"><input type="checkbox" @bind="Config.EnableEvenBuilding" @bind:after="NotifyChangedAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+</label>
+<label class="rule-card-pro">
+    <div><strong>Bán đều trong bộ màu</strong><small>Bật: chỉ bán trên ô đang có nhiều cấp nhất</small></div>
+    <span class="game-switch"><input type="checkbox" @bind="Config.EnableEvenSelling" @bind:after="NotifyChangedAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+</label>
+<label class="rule-card-pro">
+    <div><strong>Hoàn tiền bán công trình (%)</strong><small>Tính trên giá xây cơ sở mỗi cấp, không theo sự kiện</small></div>
+    <input class="input" type="number" aria-label="Hoàn tiền bán công trình (%)" min="0" max="100" step="1" style="width:118px;" @bind="Config.BuildingRefundPercent" @bind:after="NotifyChangedAsync" />
+</label>
+<div class="rule-card-pro"><div><strong>Kho công trình</strong><small>Vẫn cần trọn bộ màu không thế chấp và tối đa cấp 5 mỗi ô. Kho hữu hạn tự tính theo bàn cờ.</small></div></div>
+</div>
+</div>
+<div class="rule-group">
+    <div class="rule-group-title">3. Kinh tế &amp; Thị trường</div>
+    <div class="rules-grid-2">
+<label class="rule-card-pro">
+    <div><strong>Hệ số tiền thuê (%)</strong><small>100% giữ nguyên; áp dụng sau sự kiện, trước ưu đãi/cổ phần</small></div>
+    <input class="input" type="number" aria-label="Hệ số tiền thuê (%)" min="0" max="300" step="1" style="width:118px;" @bind="Config.RentMultiplierPercent" @bind:after="NotifyChangedAsync" />
+</label>
+<label class="rule-card-pro">
+    <div><strong>Hệ số thuế ô bàn cờ (%)</strong><small>100% giữ nguyên; không đổi tiền phạt và phí thẻ bài</small></div>
+    <input class="input" type="number" aria-label="Hệ số thuế ô bàn cờ (%)" min="0" max="300" step="1" style="width:118px;" @bind="Config.TaxMultiplierPercent" @bind:after="NotifyChangedAsync" />
+</label>
+
+<label class="rule-card-pro">
+    <div><strong>Tỷ lệ thế chấp (%)</strong><small>Phần trăm giá gốc đất; cũng dùng để tính tài sản đất thế chấp</small></div>
+    <input class="input" type="number" aria-label="Tỷ lệ thế chấp (%)" min="0" max="100" step="1" style="width:118px;" @bind="Config.MortgagePercent" @bind:after="NotifyChangedAsync" />
+</label>
+<label class="rule-card-pro">
+    <div><strong>Phí chuộc đất (%)</strong><small>Cộng trên số tiền thế chấp; miễn phí khi Khủng hoảng thanh khoản</small></div>
+    <input class="input" type="number" aria-label="Phí chuộc đất (%)" min="0" max="100" step="1" style="width:118px;" @bind="Config.MortgageInterestPercent" @bind:after="NotifyChangedAsync" />
+</label>
+
+        <label class="rule-card-pro">
+            <div><strong>Ngân hàng vô hạn tiền</strong><small>Tắt để tự chỉnh quỹ ngân hàng</small></div>
+            <span class="game-switch"><input type="checkbox" @bind="Config.UnlimitedBankMoney" @bind:after="NotifyChangedAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+        </label>
+        @if (!Config.UnlimitedBankMoney)
+        {
+            <div class="rule-card-pro">
+                <div><strong>Quỹ Ngân hàng gốc</strong><small>Tối thiểu 50.000K</small></div>
+                <input class="input" type="number" min="50000" step="10000" style="width:118px;padding:5px 7px;font-size:0.8rem;" @bind="Config.CustomBankBaseMoney" @bind:after="NotifyChangedAsync" />
+            </div>
+        }
+        <label class="rule-card-pro">
+            <div><strong>Biến động thị trường vĩ mô</strong><small>9 sự kiện có trọng số &amp; thời lượng riêng</small></div>
+            <span class="game-switch"><input type="checkbox" @bind="Config.EnableMarketEvents" @bind:after="NotifyChangedAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+        </label>
+        @if (Config.EnableMarketEvents)
+        {
+<label class="rule-card-pro">
+    <div><strong>Xác suất xuất hiện sự kiện (%)</strong><small>Mỗi lần kiểm tra khi bình ổn; 0% tắt phát sinh tự nhiên</small></div>
+    <input class="input" type="number" aria-label="Xác suất xuất hiện sự kiện (%)" min="0" max="100" step="1" style="width:118px;" @bind="Config.MarketEventChancePercent" @bind:after="NotifyChangedAsync" />
+</label>
+<details class="market-rule-editor">
+    <summary>Trọng số và thời lượng của 9 sự kiện</summary>
+    <p>Trọng số 0 loại bỏ sự kiện. Xác suất từng loại = xác suất xuất hiện × trọng số / tổng trọng số. Tất cả bằng 0: luôn bình ổn.</p>
+    @foreach (var type in Enum.GetValues<MarketEventType>())
+    {
+        var rule = Config.GetMarketEventRule(type);
+        var name = MarketEventRule.GetName(type);
+        <div class="market-rule-row">
+            <strong>@name</strong>
+            <label>Trọng số<input class="input" type="number" min="0" max="100" step="0.5" aria-label="@($"Trọng số {name}")" @bind="rule.Weight" @bind:after="NotifyChangedAsync" /></label>
+            <label>Thời lượng (s)<input class="input" type="number" min="1" max="3600" step="1" aria-label="@($"Thời lượng {name} (s)")" @bind="rule.DurationSeconds" @bind:after="NotifyChangedAsync" /></label>
+        </div>
+    }
+</details>
+
+            <div class="rule-card-pro">
+                <div><strong>Chu kỳ thị trường</strong></div>
+                <div class="seg-pills">
+                    @foreach (var sec in new[] { 90, 120, 180 })
+                    {
+                        <button type="button" class="seg-pill @(Config.MarketCheckIntervalSeconds == sec ? "active" : "")" @onclick="() => ChangeAsync(() => Config.MarketCheckIntervalSeconds = sec)">@(sec)s</button>
+                    }
+                </div>
+            </div>
+        }
+        <label class="rule-card-pro">
+            <div><strong>Cổ phần đất đối thủ</strong><small>Mua suất đầu tư &amp; chia cổ tức</small></div>
+            <span class="game-switch"><input type="checkbox" @bind="Config.EnablePropertyShares" @bind:after="NotifyChangedAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+        </label>
+        @if (Config.EnablePropertyShares)
+        {
+<label class="rule-card-pro">
+    <div><strong>Tỷ lệ cổ phần (%)</strong><small>Chia cổ tức và giảm thuê cho cổ đông; một suất mỗi ô</small></div>
+    <input class="input" type="number" aria-label="Tỷ lệ cổ phần (%)" min="1" max="100" step="1" style="width:118px;" @bind="Config.ShareStakePercent" @bind:after="NotifyChangedAsync" />
+</label>
+<label class="rule-card-pro">
+    <div><strong>Giá mua cổ phần (% giá đất)</strong><small>Mức thông thường, tiền trả cho chủ đất</small></div>
+    <input class="input" type="number" aria-label="Giá mua cổ phần (% giá đất)" min="1" max="100" step="1" style="width:118px;" @bind="Config.ShareBuyPricePercent" @bind:after="NotifyChangedAsync" />
+</label>
+<label class="rule-card-pro">
+    <div><strong>Giá cổ phần khi Siết tín dụng (%)</strong><small>Phần trăm giá gốc đất trong sự kiện</small></div>
+    <input class="input" type="number" aria-label="Giá cổ phần khi Siết tín dụng (%)" min="1" max="100" step="1" style="width:118px;" @bind="Config.ShareCreditCrunchPricePercent" @bind:after="NotifyChangedAsync" />
+</label>
+<label class="rule-card-pro">
+    <div><strong>Giá mua lại cổ phần (% giá đất)</strong><small>Chủ đất trả cho cổ đông để lấy lại suất</small></div>
+    <input class="input" type="number" aria-label="Giá mua lại cổ phần (% giá đất)" min="1" max="100" step="1" style="width:118px;" @bind="Config.ShareBuybackPricePercent" @bind:after="NotifyChangedAsync" />
+</label>
+
+            <div class="rule-card-pro">
+                <div><strong>Suất cổ phần tối đa</strong></div>
+                <div class="seg-pills">
+                    @foreach (var ms in new[] { (1, "1"), (2, "2"), (3, "3"), (0, "Vô hạn") })
+                    {
+                        <button type="button" class="seg-pill @(Config.MaxSharesPerPlayer == ms.Item1 ? "active" : "")" @onclick="() => ChangeAsync(() => Config.MaxSharesPerPlayer = ms.Item1)">@ms.Item2</button>
+                    }
+                </div>
+            </div>
+        }
+        <label class="rule-card-pro">
+            <div><strong>Bảo hiểm đất (giữ chỗ)</strong><small>Không giới hạn ô, phí tăng theo số lượng</small></div>
+            <span class="game-switch"><input type="checkbox" @bind="Config.EnableLandInsurance" @bind:after="NotifyChangedAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+        </label>
+        @if (Config.EnableLandInsurance)
+        {
+<label class="rule-card-pro">
+    <div><strong>Phí phút bảo hiểm đầu (%)</strong><small>Phần trăm giá đất; mỗi phút tiếp theo tăng theo bước phí</small></div>
+    <input class="input" type="number" aria-label="Phí phút bảo hiểm đầu (%)" min="1" max="100" step="1" style="width:118px;" @bind="Config.InsuranceFirstMinutePercent" @bind:after="NotifyChangedAsync" />
+</label>
+<label class="rule-card-pro">
+    <div><strong>Bước tăng phí mỗi phút (%)</strong><small>Mặc định 15%, 20%, 25%… cho các phút liên tiếp</small></div>
+    <input class="input" type="number" aria-label="Bước tăng phí mỗi phút (%)" min="0" max="100" step="1" style="width:118px;" @bind="Config.InsuranceAdditionalMinuteStepPercent" @bind:after="NotifyChangedAsync" />
+</label>
+<label class="rule-card-pro">
+    <div><strong>Phụ phí mỗi ô bảo hiểm khác (%)</strong><small>Mặc định cộng 50% vào hệ số phí cho mỗi ô khác</small></div>
+    <input class="input" type="number" aria-label="Phụ phí mỗi ô bảo hiểm khác (%)" min="0" max="200" step="1" style="width:118px;" @bind="Config.InsuranceQuantitySurchargePercent" @bind:after="NotifyChangedAsync" />
+</label>
+<label class="rule-card-pro">
+    <div><strong>Thời gian bảo hiểm tối đa (phút)</strong><small>Giới hạn thời gian còn lại trên mỗi ô</small></div>
+    <input class="input" type="number" aria-label="Thời gian bảo hiểm tối đa (phút)" min="1" max="5" step="1" style="width:118px;" @bind="Config.InsuranceMaxMinutes" @bind:after="NotifyChangedAsync" />
+</label>
+        }
+        <label class="rule-card-pro">
+            <div><strong>Ngân hàng (Gửi / Vay)</strong><small>Thời điểm gửi và tỷ lệ hạn mức vay tùy chọn</small></div>
+            <span class="game-switch"><input type="checkbox" @bind="Config.EnableBanking" @bind:after="NotifyChangedAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+        </label>
+        @if (Config.EnableBanking)
+        {
+<label class="rule-card-pro">
+    <div><strong>Tỷ lệ hạn mức vay (% giá đất)</strong><small>Tính trên tổng giá gốc đất sở hữu, vẫn áp dụng trần vay</small></div>
+    <input class="input" type="number" aria-label="Tỷ lệ hạn mức vay (% giá đất)" min="0" max="100" step="1" style="width:118px;" @bind="Config.LoanCollateralPercent" @bind:after="NotifyChangedAsync" />
+</label>
+
+<label class="rule-card-pro">
+    <div><strong>Gửi tiết kiệm ngay vòng đầu</strong><small>Tắt: phải qua Xuất Phát ít nhất một lần</small></div>
+    <span class="game-switch"><input type="checkbox" @bind="Config.AllowFirstLapDeposits" @bind:after="NotifyChangedAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+</label>
+
+            <label class="rule-card-pro">
+                <div><strong>Lãi vay tăng bậc</strong><small>Tăng +2%/vòng khi nợ kéo dài</small></div>
+                <span class="game-switch"><input type="checkbox" @bind="Config.EnableProgressiveLoanRate" @bind:after="NotifyChangedAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+            </label>
+            <div class="rule-card-pro">
+                <div><strong>Trần vay Ngân hàng</strong></div>
+                <div class="seg-pills">
+                    @foreach (var cap in new[] { (5_000, "5K"), (10_000, "10K"), (20_000, "20K") })
+                    {
+                        <button type="button" class="seg-pill @(Config.MaxLoanCap == cap.Item1 ? "active" : "")" @onclick="() => ChangeAsync(() => Config.MaxLoanCap = cap.Item1)">@cap.Item2</button>
+                    }
+                </div>
+            </div>
+            <div class="rule-card-pro">
+                <div><strong>Lãi gửi / vòng</strong></div>
+                <div class="seg-pills">
+                    @foreach (var rate in new[] { 3, 5, 8 })
+                    {
+                        <button type="button" class="seg-pill @(Config.DepositInterestRatePercent == rate ? "active" : "")" @onclick="() => ChangeAsync(() => Config.DepositInterestRatePercent = rate)">@rate%</button>
+                    }
+                </div>
+            </div>
+            <div class="rule-card-pro">
+                <div><strong>Lãi vay / vòng</strong></div>
+                <div class="seg-pills">
+                    @foreach (var rate in new[] { 8, 10, 15 })
+                    {
+                        <button type="button" class="seg-pill @(Config.LoanInterestRatePercent == rate ? "active" : "")" @onclick="() => ChangeAsync(() => Config.LoanInterestRatePercent = rate)">@rate%</button>
+                    }
+                </div>
+            </div>
+        }
+        <label class="rule-card-pro">
+            <div><strong>Cơ chế gỡ nợ</strong><small>Cho phép âm tiền có thời hạn gỡ nợ</small></div>
+            <span class="game-switch"><input type="checkbox" @bind="Config.EnableDebtRecovery" @bind:after="NotifyChangedAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+        </label>
+        @if (Config.EnableDebtRecovery)
+        {
+            <div class="rule-card-pro">
+                <div><strong>Hạn mức nợ / Số lượt</strong></div>
+                <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
+                    <div class="seg-pills">
+                        @foreach (var dl in new[] { (-3_000, "-3K"), (-5_000, "-5K"), (-8_000, "-8K") })
+                        {
+                            <button type="button" class="seg-pill @(Config.DebtLimit == dl.Item1 ? "active" : "")" @onclick="() => ChangeAsync(() => Config.DebtLimit = dl.Item1)">@dl.Item2</button>
+                        }
+                    </div>
+                    <div class="seg-pills">
+                        @foreach (var dt in new[] { 2, 3, 5 })
+                        {
+                            <button type="button" class="seg-pill @(Config.DebtGraceTurns == dt ? "active" : "")" @onclick="() => ChangeAsync(() => Config.DebtGraceTurns = dt)">@(dt)L</button>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="rule-group">
+<div class="rule-group-title">4. Giao dịch giữa người chơi</div>
+<div class="rules-grid-2">
+<label class="rule-card-pro">
+    <div><strong>Cho vay giữa người chơi</strong><small>Độc lập với gửi / vay Ngân hàng</small></div>
+    <span class="game-switch"><input type="checkbox" @bind="Config.EnablePlayerLoans" @bind:after="NotifyChangedAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+</label>
+<label class="rule-card-pro">
+    <div><strong>Điều khoản giao dịch nâng cao</strong><small>Giảm thuê, trả sau, bảo lãnh &amp; chuyển cổ phần; tắt vẫn đổi tiền, đất và thẻ ra tù</small></div>
+    <span class="game-switch"><input type="checkbox" @bind="Config.EnableAdvancedTrades" @bind:after="NotifyChangedAsync" /><span class="game-switch-track"><span class="game-switch-thumb"></span></span></span>
+</label>
+</div>
+</div>
+<div class="rule-group">
+<div class="rule-group-title">5. Luật tù</div>
+<div class="rules-grid-2">
+<label class="rule-card-pro">
+    <div><strong>Lượt bắt buộc đóng bảo lãnh</strong><small>Từ lượt này: không đổ đôi và đủ tiền thì phải đóng</small></div>
+    <input class="input" type="number" aria-label="Lượt bắt buộc đóng bảo lãnh" min="1" max="100" step="1" style="width:118px;" @bind="Config.JailForcedPaymentTurns" @bind:after="NotifyChangedAsync" />
+</label>
+<label class="rule-card-pro">
+    <div><strong>Lượt ân xá miễn phí</strong><small>Nếu vẫn thiếu tiền; không sớm hơn lượt bắt buộc đóng</small></div>
+    <input class="input" type="number" aria-label="Lượt ân xá miễn phí" min="1" max="100" step="1" style="width:118px;" @bind="Config.JailAmnestyTurns" @bind:after="NotifyChangedAsync" />
+</label>
+
+<div class="rule-card-pro">
+    <div><strong>Tiền bảo lãnh tù (K)</strong><small>Dùng chung cho bảo lãnh, giá bán thẻ ra tù và giá trị thẻ khi tính tài sản. Mặc định 500K.</small></div>
+    <input class="input" type="number" aria-label="Tiền bảo lãnh tù (K)" min="0" step="1" style="width:118px;" @bind="Config.JailBail" @bind:after="NotifyChangedAsync" />
+</div>
+</div>
+</div>
+<div class="rule-group">
+    <div class="rule-group-title">6. Nhịp độ ván đấu</div>
+    <div class="rules-grid-2">
+        <div class="rule-card-pro">
+            <div><strong>Giới hạn vòng</strong></div>
+            <div class="seg-pills">
+                @foreach (var mr in new[] { (0, "Vô hạn"), (20, "20"), (30, "30"), (50, "50") })
+                {
+                    <button type="button" class="seg-pill @(Config.MaxRounds == mr.Item1 ? "active" : "")" @onclick="() => ChangeAsync(() => Config.MaxRounds = mr.Item1)">@mr.Item2</button>
+                }
+            </div>
+        </div>
+        <div class="rule-card-pro">
+            <div><strong>Thời gian lượt</strong></div>
+            <div class="seg-pills">
+                @foreach (var tt in new[] { (0, "Tắt"), (30, "30s"), (60, "60s") })
+                {
+                    <button type="button" class="seg-pill @(Config.TurnTimerSeconds == tt.Item1 ? "active" : "")" @onclick="() => ChangeAsync(() => Config.TurnTimerSeconds = tt.Item1)">@tt.Item2</button>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+</fieldset>
+
+@code {
+    [Parameter, EditorRequired] public GameConfig Config { get; set; } = default!;
+    [Parameter] public EventCallback<GameConfig> ConfigChanged { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    private string PresetLabel
+    {
+        get
+        {
+            var current = JsonSerializer.Serialize(Config);
+            foreach (var preset in new[] { ("pro", "Sài Gòn Pro"), ("classic", "Cổ điển thuần"), ("blitz", "Siêu tốc 20 vòng") })
+                if (current == JsonSerializer.Serialize(GameRulePresets.Create(preset.Item1))) return preset.Item2;
+            return "Tùy chỉnh";
+        }
+    }
+
+    private Task NotifyChangedAsync()
+        => Disabled ? Task.CompletedTask : ConfigChanged.InvokeAsync(Config);
+
+    private Task ChangeAsync(Action change)
+    {
+        if (Disabled) return Task.CompletedTask;
+        change();
+        return NotifyChangedAsync();
+    }
+
+    private Task ApplyPresetAsync(string preset)
+        => Disabled ? Task.CompletedTask : ConfigChanged.InvokeAsync(GameRulePresets.Create(preset));
+}

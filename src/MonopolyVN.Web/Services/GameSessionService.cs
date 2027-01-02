@@ -306,6 +306,24 @@ public sealed class GameSessionService : IDisposable
         public bool SfxMuted { get; set; }
     }
 
+    // Starting a room must not reuse a previously played offline/online match.
+    // The saved game in storage is retained so it can still be resumed separately.
+    public void PrepareForOnlineRoom()
+    {
+        StopLoops();
+        Engine = null;
+        _lastProcessedEventId = null;
+        LastLandedTileIndex = -1;
+        IsTurnVisualBusy = false;
+        IsCardRevealReady = true;
+        TurnTimeLeft = 0;
+        VisualPositions.Clear();
+        PlayerMoneyDeltas.Clear();
+        ActiveReactions.Clear();
+        ActiveBanner = null;
+        Notify();
+    }
+
     public async Task StartNewGameAsync(List<PlayerSetup> players, GameConfig config)
     {
         StopLoops();

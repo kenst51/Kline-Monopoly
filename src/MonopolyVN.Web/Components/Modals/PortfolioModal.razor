@@ -130,7 +130,7 @@
                                                 {
                                                     <button type="button" class="btn btn-sm btn-danger" @onclick="() => Mortgage(item.Tile.Index)">TC</button>
                                                 }
-                                                @if (item.Prop.IsMortgaged && Player.Money >= item.Tile.UnmortgageCost)
+                                                @if (item.Prop.IsMortgaged && Player.Money >= Session.Engine!.GetEffectiveUnmortgageCost(item.Tile.Index))
                                                 {
                                                     <button type="button" class="btn btn-sm" @onclick="() => Unmortgage(item.Tile.Index)">Chuộc</button>
                                                 }
@@ -148,7 +148,7 @@
             <div class="modal-footer">
                 @if (canManage && Player.GetOutOfJailCards.Count > 0)
                 {
-                    <button type="button" class="btn" @onclick="SellJailCard">Bán Thẻ Ra Tù (+500K)</button>
+                    <button type="button" class="btn" @onclick="SellJailCard">Bán Thẻ Ra Tù (+@state.Config.JailBail.ToString("N0")K)</button>
                 }
                 <button type="button" class="btn btn-primary" @onclick="OnClose">Đóng</button>
             </div>

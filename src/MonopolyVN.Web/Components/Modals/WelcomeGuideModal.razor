@@ -1,3 +1,5 @@
+@inject GameSessionService Session
+
 <div class="modal-backdrop" @onclick="() => OnClose.InvokeAsync(_dontShowAgain)">
     <div class="modal-box guide-modal" @onclick:stopPropagation="true">
         <div class="modal-header">
@@ -65,8 +67,8 @@
                     </div>
                     <div class="guide-card">
                         <h3>Xây nhà, Bảo hiểm &amp; Ngân hàng</h3>
-                        <p>Sở hữu đủ nhóm màu không thế chấp để xây đều <strong>1–4 căn nhà</strong> và nâng cấp <strong>Khách sạn / Công trình biểu tượng</strong> (Landmark 81, Bitexco, Chợ Bến Thành...).</p>
-                        <p>Khi bật <strong>Bảo hiểm đất</strong>, trong lượt của mình có thể giữ chỗ nhiều ô chưa có chủ, không do người khác bảo hiểm; không cần sở hữu sẵn BĐS, nhưng cần qua vòng đầu nếu bật luật vòng 1, không âm nợ và đủ tiền. Phí mua/gia hạn tăng theo số ô khác đang giữ, mỗi ô tối đa 5 phút. Mở <strong>Ngân hàng</strong> để gửi tiết kiệm, vay vốn với tổng dư nợ tối đa 50% tổng giá gốc đất đang sở hữu (trần mặc định 10.000K) hoặc vay P2P.</p>
+                        <p>Sở hữu đủ nhóm màu không thế chấp để xây (theo lựa chọn xây đều) <strong>1–4 căn nhà</strong> và nâng cấp <strong>Khách sạn / Công trình biểu tượng</strong> (Landmark 81, Bitexco, Chợ Bến Thành...).</p>
+                        <p>Khi bật <strong>Bảo hiểm đất</strong>, trong lượt của mình có thể giữ chỗ nhiều ô chưa có chủ, không do người khác bảo hiểm; không cần sở hữu sẵn BĐS, nhưng cần qua vòng đầu nếu bật luật vòng 1, không âm nợ và đủ tiền. Phí mua/gia hạn tăng theo số ô khác đang giữ, mỗi ô tối đa @Rules.InsuranceMaxMinutes phút. Mở <strong>Ngân hàng</strong> để gửi tiết kiệm, vay vốn với tổng dư nợ tối đa @Rules.LoanCollateralPercent% tổng giá gốc đất đang sở hữu (trần mặc định 10.000K) hoặc vay P2P.</p>
                     </div>
                     break;
 
@@ -74,12 +76,12 @@
                     <div class="guide-card">
                         <h3>Thẻ Cơ Hội / Khí Vận &amp; Giao dịch</h3>
                         <p>Khi quân cờ đáp hẳn xuống ô <strong>Cơ Hội / Khí Vận</strong>, lá bài 3D sẽ phóng lên từ cọc trung tâm trước khi mở hộp thoại úp mặt để bạn bấm lật.</p>
-                        <p><strong>Thẻ Ra Tù Miễn Phí</strong> có thể giữ dùng, đem trao đổi hoặc <strong>bán nhanh cho Ngân hàng (+500K)</strong> trong lượt của mình, kể cả khi xử lý nợ.</p>
+                        <p><strong>Thẻ Ra Tù Miễn Phí</strong> có thể giữ dùng, đem trao đổi hoặc <strong>bán nhanh cho Ngân hàng (+@JailBail.ToString("N0")K)</strong> trong lượt của mình, kể cả khi xử lý nợ.</p>
                     </div>
                     <div class="guide-card">
                         <h3>Trại Giam &amp; Cơ chế Gỡ Nợ 3 lượt</h3>
-                        <p>Ra tù bằng Thẻ Ra Tù, đổ đôi hoặc <strong>Bảo lãnh 2 chiều (500K)</strong>. Từ lượt thứ 3, không đổ đôi mà đủ tiền thì bắt buộc đóng 500K; đến lượt thứ 5 vẫn thiếu tiền và chưa đổ đôi mới được <strong>ân xá miễn phí</strong>.</p>
-                        <p>Khi bật Gỡ Nợ, số dư âm trong mức <strong>-5.000K</strong> có <strong>3 lượt</strong> để huy động tiền về <strong>ít nhất 0K</strong> (lượt tung thêm do đổ đôi không trừ hạn). Có thể bán nhà, thế chấp (nhận 50% giá đất; chuộc 55% thông thường), rút tiết kiệm hoặc giao dịch.</p>
+                        <p>Ra tù bằng Thẻ Ra Tù, đổ đôi hoặc <strong>Bảo lãnh 2 chiều (@JailBail.ToString("N0")K)</strong>. Từ lượt thứ @Rules.JailForcedPaymentTurns, không đổ đôi mà đủ tiền thì bắt buộc đóng @JailBail.ToString("N0")K; đến lượt thứ @Rules.JailAmnestyTurns vẫn thiếu tiền và chưa đổ đôi mới được <strong>ân xá miễn phí</strong>.</p>
+                        <p>Khi bật Gỡ Nợ, số dư âm trong mức <strong>-5.000K</strong> có <strong>3 lượt</strong> để huy động tiền về <strong>ít nhất 0K</strong> (lượt tung thêm do đổ đôi không trừ hạn). Có thể bán nhà, thế chấp (nhận @Rules.MortgagePercent% giá đất; chuộc cộng @Rules.MortgageInterestPercent% trên gốc thế chấp), rút tiết kiệm hoặc giao dịch.</p>
                     </div>
                     break;
 
@@ -120,6 +122,8 @@
 </div>
 
 @code {
+    private GameConfig Rules => Session.State?.Config ?? new();
+    private int JailBail => Session.State?.Config.JailBail ?? GameConfig.DefaultJailBail;
     [Parameter] public EventCallback<bool> OnClose { get; set; }
     [Parameter] public EventCallback OnOpenFullRules { get; set; }
 

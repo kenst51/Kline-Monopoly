@@ -1,3 +1,5 @@
+@inject GameSessionService Session
+
 <div class="modal-backdrop" @onclick="OnClose">
     <div class="modal-box codex-modal" @onclick:stopPropagation="true">
         <div class="modal-header codex-header">
@@ -29,6 +31,7 @@
                 {
                     case 0:
                         <h3>1. Tiền tệ, Khởi đầu &amp; Ngân quỹ</h3>
+                        <div class="codex-tip">Chọn preset đặt lại toàn bộ luật. Hai công tắc Nhà vô hạn và Khách sạn/công trình cấp 5 vô hạn độc lập, mặc định tắt ở cả ba preset; kho hữu hạn tự tính theo bàn cờ. Cổ điển thuần tắt quỹ Bãi Đậu Xe, vay giữa người chơi và giao dịch nâng cao.</div>
                         <div class="codex-stats">
                             <div class="codex-stat-card"><strong>15.000K</strong><span>Mỗi người khởi đầu</span></div>
                             <div class="codex-stat-card"><strong>+2.000K</strong><span>Qua ô Xuất Phát</span></div>
@@ -40,7 +43,7 @@
                             <li><strong>Ngân hàng Vô hạn (mặc định BẬT):</strong> Ngân hàng luôn đủ tiền chi thưởng, mua lại nhà, thế chấp và trả lãi gửi.</li>
                             <li><strong>Ngân hàng Hữu hạn (khi tắt):</strong> Ngân hàng thu tiền mua đất/nhà/thuế vào quỹ và chi ra theo đúng số dư thực tế. Nếu chạm <code>0K</code>, chỉ chi tối đa phần còn lại cho tới khi có người nộp tiền vào.</li>
                             <li><strong>Mục tiêu thắng:</strong> Trụ lại cuối cùng trên bàn cờ, hoặc có <strong>tổng tài sản lớn nhất trong số người chưa phá sản</strong> khi hoàn tất giới hạn vòng và chuyển sang vòng kế tiếp.</li>
-                            <li><strong>Tổng tài sản:</strong> Tiền mặt + tiết kiệm − dư nợ Ngân hàng + giá trị đất + giá trị cấp xây dựng + giá trị Thẻ Ra Tù + gốc cho người khác vay − gốc vay người khác. Đất chưa thế chấp tính giá gốc, đất thế chấp tính 50%; cấp xây dựng tính số cấp × giá xây cơ sở (cấp 5 tính 5 lần); mỗi Thẻ Ra Tù tính 500K mặc định. Công thức hiện không định giá riêng cổ phần, ưu đãi thuê hay hợp đồng trả sau.</li>
+                            <li><strong>Tổng tài sản:</strong> Tiền mặt + tiết kiệm − dư nợ Ngân hàng + giá trị đất + giá trị cấp xây dựng + giá trị Thẻ Ra Tù + gốc cho người khác vay − gốc vay người khác. Đất chưa thế chấp tính giá gốc, đất thế chấp tính @Rules.MortgagePercent%; cấp xây dựng tính số cấp × giá xây cơ sở (cấp 5 tính 5 lần); mỗi Thẻ Ra Tù tính theo tiền bảo lãnh đã chọn. Công thức hiện không định giá riêng cổ phần, ưu đãi thuê hay hợp đồng trả sau.</li>
                         </ul>
                         break;
 
@@ -76,24 +79,24 @@
                         <h3>4. Mua Đất, Đấu Giá &amp; Bảo Hiểm Đất</h3>
                         <ul class="codex-list">
                             <li><strong>Luật hết vòng 1 mới mua (mặc định BẬT):</strong> Phải đi qua ô Xuất Phát ít nhất 1 lần (<code>LapsCompleted ≥ 1</code>) mới được mua đất, mua bảo hiểm hoặc đấu giá.</li>
-                            <li><strong>Đấu giá (mặc định TẮT):</strong> Khi tắt, bạn chọn <strong>Mua</strong> hoặc <strong>Bỏ qua</strong>. Khi bật tại Sảnh chờ, nút Bỏ qua bị ẩn — từ chối mua đất trống sẽ mở đấu giá công khai từ <strong>100K</strong>.</li>
+                            <li><strong>Đấu giá (mặc định TẮT):</strong> Khi tắt, bạn chọn <strong>Mua</strong> hoặc <strong>Bỏ qua</strong>. Khi bật tại Sảnh chờ, nút Bỏ qua bị ẩn — từ chối mua đất trống sẽ mở đấu giá công khai từ <strong>@Rules.AuctionStartingBid.ToString("N0")K</strong>, bước tối thiểu <strong>@Rules.AuctionBidIncrement.ToString("N0")K</strong>.</li>
                             <li><strong>Bảo hiểm đất (mặc định BẬT, thời gian thực):</strong> Trong lượt của mình, người chơi chưa phá sản được giữ chỗ ô bất động sản <strong>chưa có chủ</strong> và <strong>không đang được người khác bảo hiểm</strong>. Không cần sở hữu sẵn bất động sản; cần qua vòng đầu nếu bật luật vòng 1, không âm nợ và đủ tiền trả phí.</li>
-                            <li><strong>Giữ nhiều ô:</strong> Không giới hạn số ô bảo hiểm đồng thời. Phí cả mua mới lẫn gia hạn nhân hệ số <strong>×(1 + 0,5 × số ô khác đang bảo hiểm)</strong>, không tính ô đang thao tác: ô đầu ×1,0; ô thứ hai ×1,5; ô thứ ba ×2,0…</li>
+                            <li><strong>Giữ nhiều ô:</strong> Không giới hạn số ô bảo hiểm đồng thời. Phí cả mua mới lẫn gia hạn nhân hệ số <strong>×(1 + @(Rules.InsuranceQuantitySurchargePercent / 100.0) × số ô khác đang bảo hiểm)</strong>, không tính ô đang thao tác.</li>
                         </ul>
                         <table class="codex-table">
                             <thead>
                                 <tr><th>Thời lượng giữ chỗ</th><th>Phí cơ sở lũy tiến (% giá đất)</th><th>Ghi chú</th></tr>
                             </thead>
                             <tbody>
-                                <tr><td>1 phút</td><td>15%</td><td>Chặn người khác mua hoặc đấu giá</td></tr>
-                                <tr><td>2 phút</td><td>35%</td><td>Gia hạn thêm +20%</td></tr>
-                                <tr><td>3 phút</td><td>60%</td><td>Gia hạn thêm +25%</td></tr>
-                                <tr><td>4 phút</td><td>90%</td><td>Gia hạn thêm +30%</td></tr>
-                                <tr><td>5 phút (tối đa)</td><td>125%</td><td>Thời gian còn lại trên mỗi ô không vượt 5 phút</td></tr>
+                                @for (var minute = 1; minute <= Rules.InsuranceMaxMinutes; minute++)
+                                {
+                                    var fee = Rules.InsuranceFirstMinutePercent * minute + Rules.InsuranceAdditionalMinuteStepPercent * minute * (minute - 1) / 2;
+                                    <tr><td>@minute phút</td><td>@fee%</td><td>Giới hạn còn lại: @Rules.InsuranceMaxMinutes phút</td></tr>
+                                }
                             </tbody>
                         </table>
                         <div class="codex-tip">
-                            <strong>Gia hạn:</strong> Thời gian còn lại được làm tròn lên theo phút để tính phí, chỉ thu chênh lệch giữa hai mức lũy tiến. Ví dụ còn 90 giây, gia hạn 1 phút có phí cơ sở <strong>60% − 35% = 25% giá đất</strong> và cộng thêm 60 giây. Sau đó áp dụng hệ số số lượng; khi có <em>Khủng hoảng thanh khoản</em>, phí giảm thêm <strong>20%</strong>. Số tiền cuối cùng làm tròn đến đơn vị K.
+                            <strong>Gia hạn:</strong> Thời gian còn lại được làm tròn lên theo phút để tính phí, chỉ thu chênh lệch giữa hai mức lũy tiến. Mỗi phút có phí bằng phí phút đầu (@Rules.InsuranceFirstMinutePercent%) cộng số bước tăng (@Rules.InsuranceAdditionalMinuteStepPercent%/phút). Còn 90 giây được tính ở mốc 2 phút khi gia hạn. Sau đó áp dụng hệ số số lượng; khi có <em>Khủng hoảng thanh khoản</em>, phí giảm thêm <strong>20%</strong>. Số tiền cuối cùng làm tròn đến đơn vị K.
                         </div>
                         <p>Có thể <strong>bật/tắt Bảo hiểm đất</strong> tại thiết lập ván. Người giữ chỗ vẫn phải dừng vào ô để mua theo luật thông thường. Bảo hiểm kết thúc khi hết giờ, hủy sớm hoặc ô được mua; <strong>không hoàn phí</strong>. Số ô dùng tính hệ số phí được cập nhật cho lần mua/gia hạn tiếp theo.</p>
                         break;
@@ -113,38 +116,39 @@
                             </tbody>
                         </table>
                         <ul class="codex-list">
-                            <li><strong>Luật xây/bán đều:</strong> Chênh lệch số cấp giữa 2 ô cùng nhóm màu tối đa <strong>1</strong>. Ô có 4 nhà được lên <strong>cấp 5</strong> khi mọi ô khác trong bộ có ít nhất 4 nhà và còn quỹ khách sạn. Nếu bật luật công trình đặc biệt, chọn 1 trong 6 loại công trình cấp 5.</li>
-                            <li><strong>Bán nhà:</strong> Hoàn lại <strong>50% giá xây cơ sở mỗi cấp</strong>, không tính biến động phí xây do sự kiện; tiền thực nhận phụ thuộc quỹ ngân hàng hữu hạn. Hạ cấp 5 về 4 nhà cần ngân hàng còn ít nhất 4 nhà.</li>
-                            <li><strong>Thế chấp &amp; Chuộc lại:</strong> Chỉ thế chấp khi nhóm màu không còn nhà. Nhận <strong>50% giá gốc</strong> (không thu tiền thuê); chuộc lại trả <strong>55% giá gốc</strong>.</li>
+                            <li><strong>Luật xây/bán đều (xây: @(Rules.EnableEvenBuilding ? "bật" : "tắt"), bán: @(Rules.EnableEvenSelling ? "bật" : "tắt")):</strong> Khi bật từng luật tương ứng, chênh lệch số cấp giữa 2 ô cùng nhóm màu tối đa <strong>1</strong>. Ô có 4 nhà được lên <strong>cấp 5</strong> khi tắt xây đều hoặc mọi ô khác trong bộ có ít nhất 4 nhà; cần còn kho cấp 5 nếu nguồn cung hữu hạn. Nếu bật luật công trình đặc biệt, chọn 1 trong 6 loại công trình cấp 5.</li>
+                            <li><strong>Bán nhà:</strong> Hoàn lại <strong>@Rules.BuildingRefundPercent% giá xây cơ sở mỗi cấp</strong>, không tính biến động phí xây do sự kiện; tiền thực nhận phụ thuộc quỹ ngân hàng hữu hạn. Hạ cấp 5 về 4 nhà cần còn ít nhất 4 nhà trong kho nếu nguồn cung nhà hữu hạn.</li>
+                            <li><strong>Thế chấp &amp; Chuộc lại:</strong> Chỉ thế chấp khi nhóm màu không còn nhà. Nhận <strong>@Rules.MortgagePercent% giá gốc</strong> (không thu tiền thuê); chuộc lại trả gốc thế chấp cộng <strong>@Rules.MortgageInterestPercent% phí trên gốc thế chấp</strong>, phí làm tròn lên. Khủng hoảng thanh khoản miễn phần phí, vẫn trả gốc thế chấp.</li>
                         </ul>
                         break;
 
                     case 5:
+                        <p>Hệ số tiền thuê ván này: @Rules.RentMultiplierPercent% (sau sự kiện, trước ưu đãi/cổ phần). Hệ số thuế ô bàn cờ: @Rules.TaxMultiplierPercent%; không đổi phạt/phí thẻ bài.</p>
                         <h3>6. Thẻ Cơ Hội, Khí Vận &amp; Thẻ Tự Chế</h3>
                         <p>Bộ gốc gồm <strong>48 lá</strong> (24 Cơ Hội + 24 Khí Vận) đậm chất đời sống Sài Gòn, tự động bổ sung lá mới khi chơi đông người. Bạn có thể thêm thẻ riêng qua khối <strong>Thẻ Tự Chế</strong> ở Màn hình chính.</p>
                         <ul class="codex-list">
                             <li><strong>Hiệu ứng bốc thẻ 3D:</strong> Khi quân cờ đáp hẳn xuống ô, cọc thẻ tương ứng ở quảng trường trung tâm sẽ phát sáng và phóng 1 lá bài bay lên trước khi mở thẻ úp mặt để bạn bấm lật.</li>
-                            <li><strong>Thẻ Ra Tù Miễn Phí:</strong> Giữ dùng để ra tù 0K, mang đi <strong>Giao dịch (Trade)</strong>, hoặc <strong>bán nhanh cho Ngân hàng nhận +500K</strong> bất cứ lúc nào trong lượt hoặc khi đang xử lý nợ.</li>
+                            <li><strong>Thẻ Ra Tù Miễn Phí:</strong> Giữ dùng để ra tù 0K, mang đi <strong>Giao dịch (Trade)</strong>, hoặc <strong>bán nhanh cho Ngân hàng nhận +@JailBail.ToString("N0")K</strong> bất cứ lúc nào trong lượt hoặc khi đang xử lý nợ.</li>
                         </ul>
                         break;
 
                     case 6:
-                        <h3>7. Trại Giam, Bảo Lãnh 2 Chiều &amp; Ân Xá Lượt 5</h3>
+                        <h3>7. Trại Giam, Bảo Lãnh 2 Chiều &amp; Ân Xá Lượt @Rules.JailAmnestyTurns</h3>
                         <table class="codex-table">
                             <thead>
                                 <tr><th>Thời điểm ở tù</th><th>Cách ra tù hợp lệ</th></tr>
                             </thead>
                             <tbody>
-                                <tr><td>Lượt 1 – 2</td><td>Dùng Thẻ Ra Tù, đổ đôi, hoặc được người chơi khác <strong>bảo lãnh 500K</strong> (không tự đóng 500K sớm)</td></tr>
-                                <tr><td>Lượt 3 – 4</td><td>Nếu không đổ đôi nhưng đủ tiền: bắt buộc đóng <strong>500K</strong> và di chuyển; chưa đủ thì tiếp tục ở tù, chờ đổ đôi / bảo lãnh / Thẻ Ra Tù</td></tr>
-                                <tr><td><strong>Lượt 5</strong></td><td>Đổ đôi thì ra tù; không đổ đôi nhưng đủ tiền thì đóng 500K. Nếu vẫn thiếu tiền mới được <strong>Ân Xá miễn phí (0K)</strong>; di chuyển theo xúc xắc lượt đó</td></tr>
+                                <tr><td>Trước lượt @Rules.JailForcedPaymentTurns</td><td>Dùng Thẻ Ra Tù, đổ đôi, hoặc được người chơi khác <strong>bảo lãnh @JailBail.ToString("N0")K</strong> (không tự đóng @JailBail.ToString("N0")K sớm)</td></tr>
+                                <tr><td>Từ lượt @Rules.JailForcedPaymentTurns</td><td>Nếu không đổ đôi nhưng đủ tiền: bắt buộc đóng <strong>@JailBail.ToString("N0")K</strong> và di chuyển; chưa đủ thì tiếp tục ở tù, chờ đổ đôi / bảo lãnh / Thẻ Ra Tù</td></tr>
+                                <tr><td><strong>Từ lượt @Rules.JailAmnestyTurns</strong></td><td>Đổ đôi thì ra tù; không đổ đôi nhưng đủ tiền thì đóng @JailBail.ToString("N0")K. Nếu vẫn thiếu tiền mới được <strong>Ân Xá miễn phí (0K)</strong>; di chuyển theo xúc xắc lượt đó</td></tr>
                             </tbody>
                         </table>
                         <div class="codex-tip">
-                            <strong>Quy tắc Bảo Lãnh 2 chiều:</strong> Người tự do chỉ được chủ động bảo lãnh khi <strong>đứng đúng ô Thăm Tù</strong>. Ngược lại, người ở tù được bấm <strong>Kêu gọi bảo lãnh</strong> tới bất kỳ ai đang tự do (chỉ người bảo lãnh mới được hưởng quyền lợi đi kèm).
+                            <strong>Quy tắc Bảo Lãnh 2 chiều (khi bật giao dịch nâng cao):</strong> Người tự do chỉ được chủ động bảo lãnh khi <strong>đứng đúng ô Thăm Tù</strong>. Ngược lại, người ở tù được bấm <strong>Kêu gọi bảo lãnh</strong> tới bất kỳ ai đang tự do (chỉ người bảo lãnh mới được hưởng quyền lợi đi kèm).
                         </div>
                         <div class="codex-tip" style="margin-top:8px;">
-                            <strong>Điều kiện Giao dịch nâng cao:</strong> Hỗ trợ <strong>Ưu đãi tiền thuê</strong> (-25% / -50% / Miễn 100% cho 1 / 2 / 3 / 5 lần, dùng mức cao nhất trước và nối tiếp cổ phần 25%), <strong>Trả sau qua Xuất Phát</strong> (tối đa 5.000K), <strong>Chuyển nhượng Cổ phần 25%</strong>, và nút <strong>Trả giá lại</strong>. Không nhận đề nghị trống hoặc chỉ trao đổi tiền mặt: cần ít nhất một điều kiện khác như đất, thẻ, bảo lãnh, ưu đãi thuê, trả sau hoặc cổ phần. Bot AI định giá đầy đủ, biết trả giá lại và chủ động gửi kèo (tối đa 1/lượt, cooldown 3 vòng nếu bị từ chối).
+                            <strong>Điều kiện Giao dịch nâng cao (có công tắc riêng trước trận):</strong> Hỗ trợ <strong>Ưu đãi tiền thuê</strong> (-25% / -50% / Miễn 100% cho 1 / 2 / 3 / 5 lần, dùng mức cao nhất trước và nối tiếp cổ phần @Rules.ShareStakePercent%), <strong>Trả sau qua Xuất Phát</strong> (tối đa 5.000K), <strong>Chuyển nhượng Cổ phần @Rules.ShareStakePercent%</strong>, và nút <strong>Trả giá lại</strong>. Không nhận đề nghị trống hoặc chỉ trao đổi tiền mặt: cần ít nhất một điều kiện khác như đất, thẻ, bảo lãnh, ưu đãi thuê, trả sau hoặc cổ phần. Bot AI định giá đầy đủ, biết trả giá lại và chủ động gửi kèo (tối đa 1/lượt, cooldown 3 vòng nếu bị từ chối).
                         </div>
                         break;
 
@@ -155,11 +159,12 @@
                                 <tr><th>Hình thức</th><th>Điều kiện &amp; Hạn mức</th><th>Lãi suất mặc định</th></tr>
                             </thead>
                             <tbody>
-                                <tr><td><strong>Gửi tiết kiệm</strong></td><td>Mở sau khi qua vòng 1</td><td><strong>5%/vòng</strong> (tùy chỉnh 3% / 5% / 8%)</td></tr>
-                                <tr><td><strong>Vay Ngân hàng</strong></td><td>Có ≥ 1 BĐS · tổng dư nợ tối đa <strong>50% tổng giá gốc đất đang sở hữu</strong> (trần mặc định <strong>10.000K</strong>)</td><td><strong>10%/vòng</strong> (tùy chỉnh 8% / 10% / 15%)</td></tr>
+                                <tr><td><strong>Gửi tiết kiệm</strong></td><td>@(Rules.AllowFirstLapDeposits ? "Mở ngay vòng đầu" : "Mở sau khi qua vòng 1")</td><td><strong>5%/vòng</strong> (tùy chỉnh 3% / 5% / 8%)</td></tr>
+                                <tr><td><strong>Vay Ngân hàng</strong></td><td>Có ≥ 1 BĐS · tổng dư nợ tối đa <strong>@Rules.LoanCollateralPercent% tổng giá gốc đất đang sở hữu</strong> (trần mặc định <strong>10.000K</strong>)</td><td><strong>10%/vòng</strong> (tùy chỉnh 8% / 10% / 15%)</td></tr>
                                 <tr><td><strong>Vay P2P</strong></td><td>Thỏa thuận trực tiếp giữa 2 người chơi</td><td><strong>0% – 25%/vòng</strong></td></tr>
                             </tbody>
                         </table>
+                        <p>Cho vay giữa người chơi có công tắc riêng, độc lập với ngân hàng. Rút tiết kiệm khi ngân hàng thiếu tiền chỉ giảm số thực nhận khỏi sổ gửi; phần còn lại được giữ nguyên. Tiền bảo lãnh tù chỉnh trước trận dùng chung cho giá bán thẻ, giá trị thẻ cuối trận và bảo lãnh.</p>
                         <p>Tiền lãi gửi tiết kiệm và lãi vay được tính tự động mỗi khi người chơi đi qua ô <strong>XUẤT PHÁT</strong>.</p>
                         break;
 
@@ -168,7 +173,7 @@
                         <div class="codex-stats">
                             <div class="codex-stat-card"><strong>−5.000K</strong><span>Trần nợ cho phép</span></div>
                             <div class="codex-stat-card"><strong>3 lượt</strong><span>Thời hạn gỡ nợ</span></div>
-                            <div class="codex-stat-card"><strong>+500K</strong><span>Bán nhanh Thẻ Ra Tù</span></div>
+                            <div class="codex-stat-card"><strong>+@JailBail.ToString("N0")K</strong><span>Bán nhanh Thẻ Ra Tù</span></div>
                         </div>
                         <ul class="codex-list">
                             <li><strong>Khi đang âm tiền (bật Gỡ Nợ):</strong> Không được mua đất mới, đấu giá hay xây nhà. Nếu kéo số dư về <strong>≥ 0K</strong> trong 3 lượt sẽ thoát nợ bình thường.</li>
@@ -216,11 +221,11 @@
                     case 10:
                         <h3>11. Kinh Tế Vĩ Mô, 6 Công Trình Cấp 5 &amp; Cổ Phần Đất</h3>
                         <p>Cả 4 cơ chế đều có công tắc bật/tắt độc lập tại Sảnh chờ (mặc định <strong>BẬT</strong>).</p>
-                        <p>Các mặc định áp dụng cho cấu hình ban đầu. Bộ Luật Mẫu thay đổi nhiều tùy chọn: <strong>Cổ điển thuần</strong> bật đấu giá và quỹ Bãi Đậu Xe, tắt các cơ chế mở rộng; <strong>Siêu tốc 20 vòng</strong> bật quỹ Bãi Đậu Xe và giới hạn 20 vòng, 30 giây/lượt.</p>
+                        <p>Các mặc định áp dụng cho cấu hình ban đầu. Chọn Bộ Luật Mẫu đặt lại toàn bộ luật: <strong>Cổ điển thuần</strong> bật đấu giá, tắt quỹ Bãi Đậu Xe, vay giữa người chơi và các điều khoản nâng cao; <strong>Siêu tốc 20 vòng</strong> bật quỹ Bãi Đậu Xe và giới hạn 20 vòng, 30 giây/lượt.</p>
                         <ul class="codex-list">
-                            <li><strong>Biến động thị trường vĩ mô:</strong> Cứ mỗi <strong>120 giây</strong> có 35% xảy ra 1 trong 9 sự kiện kéo dài 120–180s (<em>Phổ biến 5–6%</em>: Kích cầu, Lạm phát, Sốt đất cục bộ, Lãi suất vàng; <em>Trung bình 2.5–4%</em>: Suy thoái nhẹ, Cao điểm giao thông, Siết tín dụng; <em>Hiếm 1–1.5%</em>: Bùng nổ du lịch, Khủng hoảng thanh khoản).</li>
+                            <li><strong>Biến động thị trường vĩ mô:</strong> Mỗi @Rules.MarketCheckIntervalSeconds giây khi bình ổn có @Rules.MarketEventChancePercent% xuất hiện sự kiện; chọn theo trọng số và thời lượng của từng loại trong thiết lập trước trận. Trọng số 0 loại bỏ loại đó; tất cả bằng 0 thì luôn bình ổn.</li>
                             <li><strong>6 Công trình Cấp 5:</strong> Khách Sạn (100%), TT Thương Mại (80% + 300K/khách), Công Viên (65% + 25% cả bộ), Tháp Văn Phòng (75% + 350K qua Xuất Phát), TT Giải Trí (85%, kháng suy thoái, +30% đổ đôi), Trụ Sở Tài Chính (85%, chặn cổ phần cả bộ, -2% lãi vay).</li>
-                            <li><strong>Cổ phần đất đối thủ (25%):</strong> Mua trực tiếp 40% giá gốc (35% khi Siết tín dụng) trên đất đối thủ chưa thế chấp (tối đa 2 suất/người); chia 25% cổ tức tiền thuê hoặc giảm 25% khi cổ đông dừng vào; chủ đất được mua lại 50% giá gốc.</li>
+                            <li><strong>Cổ phần đất đối thủ (@Rules.ShareStakePercent%):</strong> Giá mua @Rules.ShareBuyPricePercent% giá gốc (@Rules.ShareCreditCrunchPricePercent% khi Siết tín dụng); chia @Rules.ShareStakePercent% cổ tức tiền thuê hoặc giảm @Rules.ShareStakePercent% khi cổ đông dừng vào. Chủ đất mua lại với @Rules.ShareBuybackPricePercent% giá gốc. Mỗi ô chỉ có một suất; hạn mức suất mỗi người theo cấu hình.</li>
                             <li><strong>Lãi vay tăng bậc &amp; Quỹ Ngân hàng:</strong> Qua Xuất Phát còn nợ vay Ngân hàng lãi tăng +2% (tối đa +10%); tắt Ngân hàng vô hạn tiền sẽ cho phép tự chỉnh quỹ Ngân hàng gốc (tối thiểu 50.000K). Quỹ Bãi Đậu Xe mặc định <strong>TẮT</strong>.</li>
                         </ul>
                         break;
@@ -235,6 +240,8 @@
 </div>
 
 @code {
+    private GameConfig Rules => Session.State?.Config ?? new();
+    private int JailBail => Session.State?.Config.JailBail ?? GameConfig.DefaultJailBail;
     [Parameter] public EventCallback OnClose { get; set; }
     private int _chapter;
 

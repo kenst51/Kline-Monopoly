@@ -7,7 +7,7 @@
     var tile = state.Tiles[auction.TileIndex];
     var bidder = Session.Engine?.GetPlayer(auction.CurrentBidderId);
     var highest = Session.Engine?.GetPlayer(auction.HighestBidderId);
-    var minBid = auction.HighestBidderId is null ? 100 : auction.HighestBid + 100;
+    var minBid = Session.Engine!.GetMinimumAuctionBid();
     var canAct = bidder is not null && !bidder.IsBot && (!Session.IsOnlineMode || Session.LocalPlayerId == bidder.Id);
     var auctionLog = state.Events
         .Where(e => e.TileIndex == auction.TileIndex && (e.Type is GameEventType.AuctionStarted or GameEventType.Info))
@@ -85,11 +85,11 @@
             <div class="modal-footer" style="justify-content:center;">
                 @if (canAct && bidder is not null)
                 {
-                    <button type="button" class="tactile-btn primary" disabled="@(bidder.Money < minBid)" @onclick="() => Bid(bidder.Id, minBid)">
+                    <button type="button" class="tactile-btn primary" disabled="@(bidder.Money < minBid)" @onclick="() => Bid(bidder.Id, (int)minBid)">
                         Trả @minBid.ToString("N0")K
                     </button>
-                    <button type="button" class="tactile-btn" disabled="@(bidder.Money < minBid + 400)" @onclick="() => Bid(bidder.Id, minBid + 400)">
-                        Trả @((minBid + 400).ToString("N0"))K
+                    <button type="button" class="tactile-btn" disabled="@(bidder.Money < minBid + 4L * state.Config.AuctionBidIncrement)" @onclick="() => Bid(bidder.Id, (int)(minBid + 4L * state.Config.AuctionBidIncrement))">
+                        Trả @((minBid + 4L * state.Config.AuctionBidIncrement).ToString("N0"))K
                     </button>
                     <button type="button" class="tactile-btn danger" @onclick="() => Pass(bidder.Id)">Bỏ lượt</button>
                 }

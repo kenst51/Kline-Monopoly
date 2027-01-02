@@ -48,6 +48,7 @@
                 </div>
             }
 
+            <p style="font-size:0.8rem;color:var(--text-muted);">Bảng thuê cơ sở · Hệ số ván: @State.Config.RentMultiplierPercent% · Thuê hiện tại (xúc xắc @State.LastDiceTotal): @Session.Engine!.CalculateRent(Tile.Index, State.LastDiceTotal).ToString("N0")K</p>
             @if (Tile.Type == TileType.Property && Tile.Rents.Length >= 6)
             {
                 <table class="rent-table">
@@ -68,11 +69,11 @@
                     </div>
                     <div class="deed-stat">
                         <span>Thế chấp</span>
-                        <strong>@Tile.MortgageValue.ToString("N0")K</strong>
+                        <strong>@Session.Engine!.GetMortgageValue(Tile.Index).ToString("N0")K</strong>
                     </div>
                     <div class="deed-stat">
                         <span>Chuộc lại</span>
-                        <strong>@Tile.UnmortgageCost.ToString("N0")K</strong>
+                        <strong>@Session.Engine!.GetEffectiveUnmortgageCost(Tile.Index).ToString("N0")K</strong>
                     </div>
                 </div>
             }
@@ -102,7 +103,7 @@
                 var shareBackPrice = Session.Engine.GetShareBuybackPrice(Tile.Index);
                 <div style="margin-top:8px;padding:8px 10px;border-radius:9px;border:1px solid var(--border);background:var(--bg-elevated);font-size:0.79rem;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
                     <div>
-                        <strong>Cổ phần 25%:</strong>
+                        <strong>Cổ phần @State.Config.ShareStakePercent%:</strong>
                         @if (holder is not null)
                         {
                             <span> @holder.Name đang giữ</span>
@@ -147,7 +148,7 @@
                     @if (!actor.IsBot && CanLocalControl(actor.Id) && (!Prop.IsInsured || isMine))
                     {
                         <div style="display:flex;flex-wrap:wrap;gap:5px;">
-                            @for (var m = 1; m <= (isMine ? GameConfig.MaxLandInsuranceMinutes - remainMins : 3); m++)
+                            @for (var m = 1; m <= (isMine ? State.Config.InsuranceMaxMinutes - remainMins : Math.Min(3, State.Config.InsuranceMaxMinutes)); m++)
                             {
                                 var mins = m;
                                 var cost = Session.Engine!.GetLandInsuranceCost(Tile.Index, mins, actor.Id);
@@ -204,11 +205,11 @@
                     }
                     @if (Session.Engine.CanSellHouse(actor.Id, Tile.Index))
                     {
-                        <button type="button" class="btn" @onclick="Sell">Bán nhà (+@(Tile.HouseCost / 2)K)</button>
+                        <button type="button" class="btn" @onclick="Sell">Bán nhà (+@(Session.Engine!.GetBuildingRefund(Tile.Index))K)</button>
                     }
                     @if (Session.Engine.CanMortgage(actor.Id, Tile.Index))
                     {
-                        <button type="button" class="btn btn-danger" @onclick="Mortgage">Thế chấp (+@Tile.MortgageValue.ToString("N0")K)</button>
+                        <button type="button" class="btn btn-danger" @onclick="Mortgage">Thế chấp (+@Session.Engine!.GetMortgageValue(Tile.Index).ToString("N0")K)</button>
                     }
                     @if (Prop.IsMortgaged && actor.Money >= Session.Engine.GetEffectiveUnmortgageCost(Tile.Index))
                     {

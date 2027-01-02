@@ -58,8 +58,6 @@ public sealed class BoardTile
     /// <summary>Forward path heading in radians (0 = +X, PI/2 = +Y).</summary>
     public double FacingAngle { get; set; }
 
-    public int MortgageValue => Price / 2;
-    public int UnmortgageCost => (int)Math.Ceiling(Price * 0.55);
     public bool IsOwnable => Type is TileType.Property or TileType.Transport or TileType.Utility;
 
     public string SceneryLabel => Scenery switch

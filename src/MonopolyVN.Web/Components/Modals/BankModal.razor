@@ -65,11 +65,11 @@ else
             </div>
 
             <div class="modal-tab-bar">
-                <button type="button" class="modal-tab-btn @(_tab == "bank" ? "active" : "")" @onclick='() => _tab = "bank"'>Ngân hàng Trung ương</button>
-                <button type="button" class="modal-tab-btn @(_tab == "p2p" ? "active" : "")" @onclick='() => _tab = "p2p"'>Vay người chơi (@myLoans.Count)</button>
+                <button type="button" class="modal-tab-btn @(_tab == "bank" ? "active" : "")" disabled="@(!State.Config.EnableBanking)" @onclick='() => _tab = "bank"'>Ngân hàng Trung ương</button>
+                <button type="button" class="modal-tab-btn @(_tab == "p2p" ? "active" : "")" disabled="@(!State.Config.EnablePlayerLoans && myLoans.Count == 0)" @onclick='() => _tab = "p2p"'>Vay người chơi (@myLoans.Count)</button>
             </div>
 
-            @if (_tab == "bank")
+            @if (_tab == "bank" && State.Config.EnableBanking)
             {
                 <div class="trade-cols">
                     <div class="finance-card deposit">
@@ -78,7 +78,11 @@ else
                         <div style="font-size:0.76rem;color:var(--text-muted);margin-bottom:8px;">
                             Tổng lãi đã nhận: <strong style="color:var(--green);">+@me.TotalDepositInterestEarned.ToString("N0")K</strong> · Lãi kép mỗi lần qua Xuất Phát.
                         </div>
-                        @if (me.LapsCompleted <= 0)
+                        @if (!State.Config.UnlimitedBankMoney)
+                        {
+                            <div style="font-size:0.76rem;color:var(--text-muted);margin-bottom:8px;">Ngân hàng còn @State.BankMoney.ToString("N0")K. Khi thiếu tiền, chỉ rút phần có thể trả; số tiền gửi còn lại được giữ nguyên.</div>
+                        }
+                        @if (!State.Config.AllowFirstLapDeposits && me.LapsCompleted <= 0)
                         {
                             <div class="pill pill-warn" style="margin-bottom:8px;">Cần đi hết vòng đầu mới được gửi tiết kiệm</div>
                         }
@@ -91,7 +95,7 @@ else
                             }
                         </div>
                         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                            <button type="button" class="tactile-btn primary" disabled="@(me.LapsCompleted <= 0 || me.Money < _depositAmount)" @onclick="() => Deposit(_depositAmount)">Gửi tiền</button>
+                            <button type="button" class="tactile-btn primary" disabled="@(!State.Config.AllowFirstLapDeposits && me.LapsCompleted <= 0 || me.Money < _depositAmount)" @onclick="() => Deposit(_depositAmount)">Gửi tiền</button>
                             <button type="button" class="tactile-btn" disabled="@(me.BankDeposit < _depositAmount)" @onclick="() => Withdraw(_depositAmount)">Rút</button>
                             <button type="button" class="tactile-btn subtle" disabled="@(me.BankDeposit <= 0)" @onclick="() => Withdraw(me.BankDeposit)">Rút hết</button>
                         </div>
@@ -104,7 +108,7 @@ else
                             <div class="loan-meter-fill" style="width:@(loanUsedPct)%;"></div>
                         </div>
                         <div style="font-size:0.76rem;color:var(--text-muted);margin-bottom:8px;">
-                            Hạn mức: <strong>@maxLoan.ToString("N0")K</strong> (50% đất, trần @State.Config.MaxLoanCap.ToString("N0")K) · Còn vay: <strong>@remainingLoan.ToString("N0")K</strong>
+                            Hạn mức: <strong>@maxLoan.ToString("N0")K</strong> (@State.Config.LoanCollateralPercent% đất, trần @State.Config.MaxLoanCap.ToString("N0")K) · Còn vay: <strong>@remainingLoan.ToString("N0")K</strong>
                         </div>
                         @if (maxLoan <= 0)
                         {
@@ -126,8 +130,10 @@ else
                     </div>
                 </div>
             }
-            else
+            else if (State.Config.EnablePlayerLoans || myLoans.Count > 0)
             {
+                @if (State.Config.EnablePlayerLoans)
+                {
                 <div class="finance-card deposit" style="margin-bottom:12px;">
                     <div class="field-label" style="margin-bottom:7px;">1. Chọn người cho vay</div>
                     <div class="partner-chip-grid">
@@ -167,6 +173,7 @@ else
                         <button type="button" class="tactile-btn primary" style="height:40px;" @onclick="ProposeLoan">Gửi đề nghị</button>
                     </div>
                 </div>
+                }
 
                 @if (myLoans.Count > 0)
                 {
@@ -193,6 +200,10 @@ else
                         </tbody>
                     </table>
                 }
+            }
+            else
+            {
+                <p>Ván này tắt gửi / vay Ngân hàng và cho vay giữa người chơi.</p>
             }
 
             @if (!string.IsNullOrEmpty(_error))
@@ -221,6 +232,7 @@ else
     protected override void OnInitialized()
     {
         Session.Changed += OnSessionChanged;
+        _tab = State.Config.EnableBanking ? "bank" : "p2p";
         var first = State.Players.FirstOrDefault(p => !p.IsBankrupt && p.Id != State.CurrentPlayer.Id);
         if (first is not null) _lenderId = first.Id;
     }

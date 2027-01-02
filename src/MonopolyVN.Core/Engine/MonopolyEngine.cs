@@ -317,29 +317,29 @@ public sealed class MonopolyEngine
             return;
         }
 
-        // Turn 3: forced bail if player has enough cash; otherwise stay in jail up to turn 5
-        if (player.JailTurns >= GameConfig.MaxJailTurnsBeforeForcedPay && player.Money >= State.Config.JailBail)
+        // Force payment at the configured threshold when the player can afford bail.
+        if (player.JailTurns >= State.Config.JailForcedPaymentTurns && player.Money >= State.Config.JailBail)
         {
             PayToBank(player, State.Config.JailBail, asTaxOrPenalty: false);
-            ReleaseFromJail(player, $"{player.Name} hết 3 lượt, đóng {State.Config.JailBail}K bảo lãnh để ra tù.");
+            ReleaseFromJail(player, $"{player.Name} hết {State.Config.JailForcedPaymentTurns} lượt, đóng {State.Config.JailBail}K bảo lãnh để ra tù.");
             MovePlayerBySteps(player, d1 + d2, grantGoBonus: true);
             ResolveCurrentTile(player);
             return;
         }
 
-        // Turn 5: free amnesty if still unable to pay bail
-        if (player.JailTurns >= GameConfig.JailAmnestyTurn)
+        // Amnesty applies at its configured threshold if payment was not possible.
+        if (player.JailTurns >= State.Config.JailAmnestyTurns)
         {
-            ReleaseFromJail(player, $"{player.Name} được ân xá ra tù miễn phí ở lượt thứ {GameConfig.JailAmnestyTurn}.");
-            Emit(GameEventType.JailAmnesty, $"{player.Name} nhận ân xá lượt {GameConfig.JailAmnestyTurn}.", player.Id);
+            ReleaseFromJail(player, $"{player.Name} được ân xá ra tù miễn phí ở lượt thứ {State.Config.JailAmnestyTurns}.");
+            Emit(GameEventType.JailAmnesty, $"{player.Name} nhận ân xá lượt {State.Config.JailAmnestyTurns}.", player.Id);
             MovePlayerBySteps(player, d1 + d2, grantGoBonus: true);
             ResolveCurrentTile(player);
             return;
         }
 
-        var note = player.JailTurns >= GameConfig.MaxJailTurnsBeforeForcedPay
-            ? $"{player.Name} chưa đủ {State.Config.JailBail}K, ở lại tù (lượt {player.JailTurns}/{GameConfig.JailAmnestyTurn} chờ ân xá)."
-            : $"{player.Name} không đổ đôi, tiếp tục ở Trại Giam (lượt {player.JailTurns}/{GameConfig.MaxJailTurnsBeforeForcedPay}).";
+        var note = player.JailTurns >= State.Config.JailForcedPaymentTurns
+            ? $"{player.Name} chưa đủ {State.Config.JailBail}K, ở lại tù (lượt {player.JailTurns}/{State.Config.JailAmnestyTurns} chờ ân xá)."
+            : $"{player.Name} không đổ đôi, tiếp tục ở Trại Giam (lượt {player.JailTurns}/{State.Config.JailForcedPaymentTurns}).";
         Emit(GameEventType.Info, note, player.Id);
         State.Phase = TurnPhase.TurnEndReady;
     }
@@ -456,7 +456,7 @@ public sealed class MonopolyEngine
                 break;
 
             case TileType.Tax:
-                ChargePlayer(player, tile.TaxAmount, creditorId: null, isTaxOrPenalty: true, $"Nộp {tile.Name} ({tile.TaxAmount:N0}K).");
+                ChargePlayer(player, GetTaxAmount(tile.Index), creditorId: null, isTaxOrPenalty: true, $"Nộp {tile.Name} ({GetTaxAmount(tile.Index):N0}K).");
                 break;
 
             case TileType.Chance:
@@ -552,7 +552,7 @@ public sealed class MonopolyEngine
 
         var isShareholder = prop.ShareholderPlayerId == player.Id;
         if (isShareholder)
-            rent = (int)Math.Round(rent * 0.75);
+            rent = (int)Math.Round(rent * (100 - State.Config.ShareStakePercent) / 100.0);
 
         prop.TotalRentCollected += rent;
         player.Stats.TotalRentPaid += rent;
@@ -563,7 +563,7 @@ public sealed class MonopolyEngine
             : null;
         if (shareholder is not null && !shareholder.IsBankrupt && shareholder.Id != owner.Id && rent > 0)
         {
-            var dividend = (int)Math.Round(rent * 0.25);
+            var dividend = (int)Math.Round(rent * State.Config.ShareStakePercent / 100.0);
             var ownerShare = rent - dividend;
             var suffix = string.IsNullOrEmpty(concessionNote) ? "" : $" ({concessionNote})";
             ChargePlayer(player, ownerShare, owner.Id, isTaxOrPenalty: false, $"{player.Name} trả {ownerShare:N0}K tiền thuê {tile.Name} cho {owner.Name}{suffix}.");
@@ -578,7 +578,7 @@ public sealed class MonopolyEngine
         {
             var tags = new List<string>();
             if (!string.IsNullOrEmpty(concessionNote)) tags.Add(concessionNote);
-            if (isShareholder) tags.Add("giảm 25% cổ đông");
+            if (isShareholder) tags.Add($"giảm {State.Config.ShareStakePercent}% cổ đông");
             var suffix = tags.Count > 0 ? $" ({string.Join(", ", tags)})" : "";
             var note = $"{player.Name} trả {rent:N0}K tiền thuê {tile.Name} cho {owner.Name}{suffix}.";
             ChargePlayer(player, rent, owner.Id, isTaxOrPenalty: false, note);
@@ -675,8 +675,11 @@ public sealed class MonopolyEngine
             total = (int)Math.Round(total * rentFactor);
         }
 
-        return Math.Max(0, total);
+        return Math.Max(0, (int)Math.Min(int.MaxValue, Math.Round(total * (State.Config.RentMultiplierPercent / 100.0))));
     }
+
+    public int GetTaxAmount(int tileIndex)
+        => (int)Math.Min(int.MaxValue, Math.Round(State.Tiles[tileIndex].TaxAmount * (State.Config.TaxMultiplierPercent / 100.0)));
 
     // ---------- Market Events (Real-time Tiered Probability) ----------
 
@@ -707,18 +710,28 @@ public sealed class MonopolyEngine
         return true;
     }
 
+    public MarketEventType? SelectMarketEvent(double rollPercent)
+    {
+        var chance = State.Config.MarketEventChancePercent;
+        if (!double.IsFinite(rollPercent) || rollPercent < 0 || rollPercent >= chance) return null;
+        var rules = Enum.GetValues<MarketEventType>()
+            .Select(type => (Type: type, Rule: State.Config.GetMarketEventRule(type))).ToList();
+        var totalWeight = rules.Sum(entry => entry.Rule.Weight);
+        if (totalWeight <= 0) return null;
+        var target = rollPercent * totalWeight / chance;
+        var cumulative = 0.0;
+        foreach (var entry in rules)
+        {
+            cumulative += entry.Rule.Weight;
+            if (target < cumulative) return entry.Type;
+        }
+        return null;
+    }
+
     private void RollAndTriggerMarketEvent(double rollPercent)
     {
-        // Cumulative tiered weights out of 100 (65% calm market, 35% active event)
-        if (rollPercent < 6.0) ForceMarketEvent(MarketEventType.ConstructionStimulus, 150);
-        else if (rollPercent < 12.0) ForceMarketEvent(MarketEventType.MaterialInflation, 150);
-        else if (rollPercent < 18.0) ForceMarketEvent(MarketEventType.LocalLandBoom, 150);
-        else if (rollPercent < 23.0) ForceMarketEvent(MarketEventType.GoldenInterestRate, 180);
-        else if (rollPercent < 27.0) ForceMarketEvent(MarketEventType.MildRecession, 150);
-        else if (rollPercent < 30.0) ForceMarketEvent(MarketEventType.TransitPeak, 150);
-        else if (rollPercent < 32.5) ForceMarketEvent(MarketEventType.CreditCrunch, 150);
-        else if (rollPercent < 34.0) ForceMarketEvent(MarketEventType.TourismBoom, 120);
-        else if (rollPercent < 35.0) ForceMarketEvent(MarketEventType.LiquidityCrisis, 120);
+        if (SelectMarketEvent(rollPercent) is { } type)
+            ForceMarketEvent(type, State.Config.GetMarketEventRule(type).DurationSeconds);
     }
 
     public void ForceMarketEvent(MarketEventType type, int durationSeconds, string? targetColorGroupId = null)
@@ -742,9 +755,9 @@ public sealed class MonopolyEngine
             MarketEventType.GoldenInterestRate => ("Phổ biến", "Lãi suất vàng", "Lãi gửi tiết kiệm Ngân hàng +3%/vòng."),
             MarketEventType.MildRecession => ("Trung bình", "Suy thoái nhẹ", "Tiền thuê toàn bản đồ giảm 30%."),
             MarketEventType.TransitPeak => ("Trung bình", "Cao điểm giao thông", "Thuê Trạm Giao Thông & Tiện Ích x1.5."),
-            MarketEventType.CreditCrunch => ("Trung bình", "Siết tín dụng", "Lãi vay Ngân hàng +4%/vòng, cổ phần còn 35%."),
+            MarketEventType.CreditCrunch => ("Trung bình", "Siết tín dụng", $"Lãi vay Ngân hàng +4%/vòng, giá mua cổ phần {State.Config.ShareCreditCrunchPricePercent}% giá đất."),
             MarketEventType.TourismBoom => ("Hiếm", "Bùng nổ du lịch", "Thuê ô có nhà +35%, qua Xuất Phát +500K."),
-            _ => ("Hiếm", "Khủng hoảng thanh khoản", "Thuê -45%, bảo hiểm -20%, chuộc thế chấp 50%.")
+            _ => ("Hiếm", "Khủng hoảng thanh khoản", "Thuê -45%, bảo hiểm -20%, chuộc thế chấp chỉ trả gốc, miễn phí.")
         };
 
         State.ActiveMarketEvent = new MarketEventState
@@ -770,13 +783,25 @@ public sealed class MonopolyEngine
         };
     }
 
+    public int GetBuildingRefund(int tileIndex)
+        => (int)((long)State.Tiles[tileIndex].HouseCost * State.Config.BuildingRefundPercent / 100);
+
+    public int GetMortgageValue(int tileIndex)
+        => (int)((long)State.Tiles[tileIndex].Price * State.Config.MortgagePercent / 100);
+
     public int GetEffectiveUnmortgageCost(int tileIndex)
     {
-        var tile = State.Tiles[tileIndex];
+        var principal = GetMortgageValue(tileIndex);
         return State.ActiveMarketEvent?.Type == MarketEventType.LiquidityCrisis
-            ? tile.MortgageValue
-            : tile.UnmortgageCost;
+            ? principal
+            : (int)Math.Min(int.MaxValue, principal + ((long)principal * State.Config.MortgageInterestPercent + 99) / 100);
     }
+
+    // A long minimum prevents overflow from turning a maximum bid into a cheap bid.
+    public long GetMinimumAuctionBid()
+        => State.Auction?.HighestBidderId is null
+            ? State.Config.AuctionStartingBid
+            : (long)State.Auction.HighestBid + State.Config.AuctionBidIncrement;
 
     public int GetEffectiveDepositRatePercent()
         => State.Config.DepositInterestRatePercent + (State.ActiveMarketEvent?.Type == MarketEventType.GoldenInterestRate ? 3 : 0);
@@ -872,28 +897,35 @@ public sealed class MonopolyEngine
         return (5 * m * (m + 5)) / 2;
     }
 
+    public int GetConfiguredInsuranceTotalPercent(int totalMinutes)
+    {
+        var minutes = Math.Clamp(totalMinutes, 0, State.Config.InsuranceMaxMinutes);
+        return State.Config.InsuranceFirstMinutePercent * minutes
+            + State.Config.InsuranceAdditionalMinuteStepPercent * minutes * (minutes - 1) / 2;
+    }
+
     public int GetActiveInsuranceCount(string playerId, int? excludeTileIndex = null)
         => State.Properties.Values.Count(p =>
             p.IsInsured && p.InsuredByPlayerId == playerId
             && (!excludeTileIndex.HasValue || p.TileIndex != excludeTileIndex.Value));
 
     public double GetLandInsuranceQuantityMultiplier(string playerId, int tileIndex)
-        => 1.0 + 0.5 * GetActiveInsuranceCount(playerId, excludeTileIndex: tileIndex);
+        => 1.0 + State.Config.InsuranceQuantitySurchargePercent / 100.0 * GetActiveInsuranceCount(playerId, excludeTileIndex: tileIndex);
 
     public int GetLandInsuranceCost(int tileIndex, int addMinutes, string? playerId = null)
     {
         if (addMinutes <= 0 || !State.Properties.TryGetValue(tileIndex, out var prop)) return 0;
         var tile = State.Tiles[tileIndex];
         var currentMinutes = prop.IsInsured ? (int)Math.Ceiling(prop.InsuranceSecondsRemaining / 60.0) : 0;
-        var targetMinutes = Math.Min(GameConfig.MaxLandInsuranceMinutes, currentMinutes + addMinutes);
+        var targetMinutes = (int)Math.Min(State.Config.InsuranceMaxMinutes, (long)currentMinutes + addMinutes);
         if (targetMinutes <= currentMinutes) return 0;
-        var deltaPct = GetLandInsuranceTotalPercent(targetMinutes) - GetLandInsuranceTotalPercent(currentMinutes);
+        var deltaPct = GetConfiguredInsuranceTotalPercent(targetMinutes) - GetConfiguredInsuranceTotalPercent(currentMinutes);
         var cost = tile.Price * (deltaPct / 100.0);
         if (!string.IsNullOrEmpty(playerId))
             cost *= GetLandInsuranceQuantityMultiplier(playerId, tileIndex);
         if (State.ActiveMarketEvent?.Type == MarketEventType.LiquidityCrisis)
             cost *= 0.80;
-        return (int)Math.Round(cost);
+        return (int)Math.Clamp(Math.Round(cost), 0, int.MaxValue);
     }
 
     public bool CanBuyOrExtendLandInsurance(string playerId, int tileIndex, int addMinutes, out string reason)
@@ -936,9 +968,9 @@ public sealed class MonopolyEngine
             return false;
         }
         var currentMinutes = prop.IsInsured ? (int)Math.Ceiling(prop.InsuranceSecondsRemaining / 60.0) : 0;
-        if (currentMinutes + addMinutes > GameConfig.MaxLandInsuranceMinutes)
+        if ((long)currentMinutes + addMinutes > State.Config.InsuranceMaxMinutes)
         {
-            reason = $"Tối đa {GameConfig.MaxLandInsuranceMinutes} phút bảo hiểm.";
+            reason = $"Tối đa {State.Config.InsuranceMaxMinutes} phút bảo hiểm.";
             return false;
         }
         var cost = GetLandInsuranceCost(tileIndex, addMinutes, playerId);
@@ -962,7 +994,7 @@ public sealed class MonopolyEngine
         PayToBank(player, cost, asTaxOrPenalty: false);
         prop.InsuredByPlayerId = playerId;
         prop.InsuranceSecondsRemaining = Math.Min(
-            GameConfig.MaxLandInsuranceMinutes * 60,
+            State.Config.InsuranceMaxMinutes * 60,
             (prop.IsInsured ? prop.InsuranceSecondsRemaining : 0) + addMinutes * 60);
         player.InsuranceLockedTileIndex = null;
 
@@ -1049,12 +1081,12 @@ public sealed class MonopolyEngine
     public int GetShareBuyPrice(int tileIndex)
     {
         var tile = State.Tiles[tileIndex];
-        var pct = State.ActiveMarketEvent?.Type == MarketEventType.CreditCrunch ? 0.35 : 0.40;
+        var pct = (State.ActiveMarketEvent?.Type == MarketEventType.CreditCrunch ? State.Config.ShareCreditCrunchPricePercent : State.Config.ShareBuyPricePercent) / 100.0;
         return (int)Math.Round(tile.Price * pct);
     }
 
     public int GetShareBuybackPrice(int tileIndex)
-        => (int)Math.Round(State.Tiles[tileIndex].Price * 0.50);
+        => (int)Math.Round(State.Tiles[tileIndex].Price * (State.Config.ShareBuybackPricePercent / 100.0));
 
     public bool CanBuyPropertyShare(string playerId, int tileIndex, out string reason)
     {
@@ -1103,7 +1135,7 @@ public sealed class MonopolyEngine
         var price = GetShareBuyPrice(tileIndex);
         if (player.Money < price)
         {
-            reason = $"Cần {price:N0}K để mua cổ phần 25%.";
+            reason = $"Cần {price:N0}K để mua cổ phần {State.Config.ShareStakePercent}%.";
             return false;
         }
         return true;
@@ -1122,7 +1154,7 @@ public sealed class MonopolyEngine
         investor.Money -= price;
         owner.Money += price;
         prop.ShareholderPlayerId = investor.Id;
-        Emit(GameEventType.MoneyTransfer, $"{investor.Name} mua 25% cổ phần {tile.Name} của {owner.Name} ({price:N0}K).", investor.Id, owner.Id, price, tileIndex);
+        Emit(GameEventType.MoneyTransfer, $"{investor.Name} mua {State.Config.ShareStakePercent}% cổ phần {tile.Name} của {owner.Name} ({price:N0}K).", investor.Id, owner.Id, price, tileIndex);
         return true;
     }
 
@@ -1149,7 +1181,7 @@ public sealed class MonopolyEngine
         else
             State.BankMoney += price;
         prop.ShareholderPlayerId = null;
-        Emit(GameEventType.MoneyTransfer, $"{owner.Name} mua lại 25% cổ phần {tile.Name} ({price:N0}K).", owner.Id, holder?.Id, price, tileIndex);
+        Emit(GameEventType.MoneyTransfer, $"{owner.Name} mua lại {State.Config.ShareStakePercent}% cổ phần {tile.Name} ({price:N0}K).", owner.Id, holder?.Id, price, tileIndex);
         return true;
     }
 
@@ -1186,7 +1218,7 @@ public sealed class MonopolyEngine
         var player = GetPlayer(playerId);
         if (player is null || player.IsBankrupt || player.IsInDebt) return false;
 
-        var minBid = auction.HighestBidderId is null ? 100 : auction.HighestBid + 100;
+        var minBid = GetMinimumAuctionBid();
         if (amount < minBid || amount > player.Money) return false;
 
         auction.HighestBid = amount;
@@ -1273,9 +1305,11 @@ public sealed class MonopolyEngine
 
         var groupProps = GetGroupProperties(tile.ColorGroupId);
         var minHouses = groupProps.Min(p => p.Houses);
-        if (prop.Houses > minHouses) return false;
+        if (State.Config.EnableEvenBuilding && prop.Houses > minHouses) return false;
 
-        return prop.Houses == 4 ? State.HotelsRemaining > 0 : State.HousesRemaining > 0;
+        return prop.Houses == 4
+            ? State.Config.UnlimitedHotels || State.HotelsRemaining > 0
+            : State.Config.UnlimitedHouses || State.HousesRemaining > 0;
     }
 
     public bool CanBuildHouse(string playerId, int tileIndex)
@@ -1297,15 +1331,15 @@ public sealed class MonopolyEngine
             var chosen = State.Config.EnableTier5SpecialBuildings && tier5Type != Tier5BuildingType.None
                 ? tier5Type
                 : Tier5BuildingType.Hotel;
-            State.HousesRemaining += 4;
-            State.HotelsRemaining--;
+            if (!State.Config.UnlimitedHouses) State.HousesRemaining += 4;
+            if (!State.Config.UnlimitedHotels) State.HotelsRemaining--;
             prop.Houses = 5;
             prop.BuildingType = chosen;
             Emit(GameEventType.HouseBuilt, $"{player.Name} xây {GetTier5BuildingLabel(chosen)} tại {tile.Name}.", playerId, amount: -buildCost, tileIndex: tileIndex);
         }
         else
         {
-            State.HousesRemaining--;
+            if (!State.Config.UnlimitedHouses) State.HousesRemaining--;
             prop.Houses++;
             Emit(GameEventType.HouseBuilt, $"{player.Name} xây nhà thứ {prop.Houses} tại {tile.Name}.", playerId, amount: -buildCost, tileIndex: tileIndex);
         }
@@ -1321,9 +1355,9 @@ public sealed class MonopolyEngine
 
         var groupProps = GetGroupProperties(tile.ColorGroupId);
         var maxHouses = groupProps.Max(p => p.Houses);
-        if (prop.Houses < maxHouses) return false; // Even selling rule
+        if (State.Config.EnableEvenSelling && prop.Houses < maxHouses) return false; // Even selling rule
 
-        return prop.Houses != 5 || State.HousesRemaining >= 4;
+        return prop.Houses != 5 || State.Config.UnlimitedHouses || State.HousesRemaining >= 4;
     }
 
     public bool SellHouse(string playerId, int tileIndex)
@@ -1333,17 +1367,17 @@ public sealed class MonopolyEngine
         var tile = State.Tiles[tileIndex];
         var prop = State.Properties[tileIndex];
 
-        var refund = PayFromBank(player, tile.HouseCost / 2);
+        var refund = PayFromBank(player, GetBuildingRefund(tileIndex));
         if (prop.Houses == 5)
         {
-            State.HotelsRemaining++;
-            State.HousesRemaining -= 4;
+            if (!State.Config.UnlimitedHotels) State.HotelsRemaining++;
+            if (!State.Config.UnlimitedHouses) State.HousesRemaining -= 4;
             prop.Houses = 4;
             prop.BuildingType = Tier5BuildingType.None;
         }
         else
         {
-            State.HousesRemaining++;
+            if (!State.Config.UnlimitedHouses) State.HousesRemaining++;
             prop.Houses--;
         }
         Emit(GameEventType.HouseSold, $"{player.Name} bán nhà tại {tile.Name} (+{refund:N0}K).", playerId, amount: refund, tileIndex: tileIndex);
@@ -1370,7 +1404,7 @@ public sealed class MonopolyEngine
         var prop = State.Properties[tileIndex];
 
         prop.IsMortgaged = true;
-        var received = PayFromBank(player, tile.MortgageValue);
+        var received = PayFromBank(player, GetMortgageValue(tileIndex));
         Emit(GameEventType.Mortgaged, $"{player.Name} thế chấp {tile.Name} (+{received:N0}K).", playerId, amount: received, tileIndex: tileIndex);
         CheckDebtClearedOrRecovered(player);
         return true;
@@ -1535,7 +1569,7 @@ public sealed class MonopolyEngine
         if (!ValidateTradeOffer(offer, from, to)) return false;
 
         State.PendingTrade = offer;
-        var bailNote = offer.IncludesBailout ? " kèm bảo lãnh 500K" : offer.RequestsBailout ? " (kêu gọi bảo lãnh 500K)" : "";
+        var bailNote = offer.IncludesBailout ? $" kèm bảo lãnh {State.Config.JailBail:N0}K" : offer.RequestsBailout ? $" (kêu gọi bảo lãnh {State.Config.JailBail:N0}K)" : "";
         Emit(GameEventType.Info, $"{from.Name} gửi đề nghị giao dịch{bailNote} tới {to.Name}.", from.Id, to.Id);
         return true;
     }
@@ -1649,6 +1683,12 @@ public sealed class MonopolyEngine
 
     private bool ValidateTradeOffer(TradeOffer offer, PlayerState from, PlayerState to)
     {
+        if (!State.Config.EnableAdvancedTrades &&
+            (offer.IncludesBailout || offer.RequestsBailout
+             || offer.RentDiscountPercentOffered != 0 || offer.RentDiscountUsesOffered != 0
+             || offer.RentDiscountPercentRequested != 0 || offer.RentDiscountUsesRequested != 0
+             || offer.DeferredCashOffered != 0 || offer.DeferredCashRequested != 0
+             || offer.SharesOffered.Count > 0 || offer.SharesRequested.Count > 0)) return false;
         if (offer.IncludesBailout && offer.RequestsBailout) return false;
         if (!IsValidRentConcession(offer.RentDiscountPercentOffered, offer.RentDiscountUsesOffered)) return false;
         if (!IsValidRentConcession(offer.RentDiscountPercentRequested, offer.RentDiscountUsesRequested)) return false;
@@ -1709,7 +1749,7 @@ public sealed class MonopolyEngine
             || offer.SharesOffered.Count > 0
             || offer.SharesRequested.Count > 0;
         if (!hasSubstantiveItem) return false;
-        if (from.Money < offer.CashOffered + fromBailCost || to.Money < offer.CashRequested + toBailCost) return false;
+        if (from.Money < (long)offer.CashOffered + fromBailCost || to.Money < (long)offer.CashRequested + toBailCost) return false;
         if (from.GetOutOfJailCards.Count < offer.JailCardsOffered || to.GetOutOfJailCards.Count < offer.JailCardsRequested) return false;
         if (offer.PropertiesOffered.Any(i => !IsTradeableProperty(from.Id, i))) return false;
         if (offer.PropertiesRequested.Any(i => !IsTradeableProperty(to.Id, i))) return false;
@@ -1726,7 +1766,7 @@ public sealed class MonopolyEngine
             .Where(p => p.OwnerId == playerId)
             .Sum(p => State.Tiles[p.TileIndex].Price);
         if (ownedValue <= 0) return 0;
-        return Math.Min(State.Config.MaxLoanCap, ownedValue / 2);
+        return (int)Math.Min(State.Config.MaxLoanCap, (long)ownedValue * State.Config.LoanCollateralPercent / 100);
     }
 
     public int GetRemainingLoanRoom(string playerId)
@@ -1740,7 +1780,7 @@ public sealed class MonopolyEngine
     {
         var player = GetPlayer(playerId);
         if (player is null || player.IsBankrupt || !State.Config.EnableBanking) return false;
-        if (player.LapsCompleted <= 0) return false;
+        if (!State.Config.AllowFirstLapDeposits && player.LapsCompleted <= 0) return false;
         if (amount <= 0 || player.Money < amount) return false;
 
         player.Money -= amount;
@@ -1756,8 +1796,13 @@ public sealed class MonopolyEngine
         if (player is null || player.IsBankrupt || !State.Config.EnableBanking) return false;
         if (amount <= 0 || player.BankDeposit < amount) return false;
 
-        player.BankDeposit -= amount;
         var paid = PayFromBank(player, amount);
+        if (paid <= 0)
+        {
+            Emit(GameEventType.Info, "Ngân hàng hết tiền mặt, tiền gửi của bạn được giữ nguyên.", player.Id);
+            return false;
+        }
+        player.BankDeposit -= paid;
         Emit(GameEventType.MoneyChanged, $"{player.Name} rút tiết kiệm {paid:N0}K từ Ngân hàng.", player.Id, amount: paid);
         CheckDebtClearedOrRecovered(player);
         return true;
@@ -1794,6 +1839,7 @@ public sealed class MonopolyEngine
 
     public bool ProposePlayerLoan(string borrowerId, string lenderId, int principal, int interestRatePercent)
     {
+        if (!State.Config.EnablePlayerLoans) return false;
         if (State.PendingLoanRequest is not null) return false;
         var borrower = GetPlayer(borrowerId);
         var lender = GetPlayer(lenderId);
@@ -1815,6 +1861,11 @@ public sealed class MonopolyEngine
     {
         var req = State.PendingLoanRequest;
         if (req is null) return false;
+        if (!State.Config.EnablePlayerLoans)
+        {
+            State.PendingLoanRequest = null;
+            return false;
+        }
         var borrower = GetPlayer(req.BorrowerId);
         var lender = GetPlayer(req.LenderId);
         if (borrower is null || lender is null || borrower.IsBankrupt || lender.IsBankrupt || lender.Money < req.Principal)
@@ -2028,9 +2079,13 @@ public sealed class MonopolyEngine
         {
             if (prop.Houses > 0)
             {
-                if (prop.Houses == 5) State.HotelsRemaining++;
-                else State.HousesRemaining += prop.Houses;
+                if (prop.Houses == 5)
+                {
+                    if (!State.Config.UnlimitedHotels) State.HotelsRemaining++;
+                }
+                else if (!State.Config.UnlimitedHouses) State.HousesRemaining += prop.Houses;
                 prop.Houses = 0;
+                prop.BuildingType = Tier5BuildingType.None;
             }
             prop.OwnerId = null;
             prop.IsMortgaged = false;
@@ -2073,9 +2128,13 @@ public sealed class MonopolyEngine
         {
             if (prop.Houses > 0)
             {
-                if (prop.Houses == 5) State.HotelsRemaining++;
-                else State.HousesRemaining += prop.Houses;
+                if (prop.Houses == 5)
+                {
+                    if (!State.Config.UnlimitedHotels) State.HotelsRemaining++;
+                }
+                else if (!State.Config.UnlimitedHouses) State.HousesRemaining += prop.Houses;
                 prop.Houses = 0;
+                prop.BuildingType = Tier5BuildingType.None;
             }
 
             if (creditor is not null && !creditor.IsBankrupt)
@@ -2218,7 +2277,7 @@ public sealed class MonopolyEngine
         foreach (var prop in State.Properties.Values.Where(p => p.OwnerId == playerId))
         {
             var tile = State.Tiles[prop.TileIndex];
-            total += prop.IsMortgaged ? tile.MortgageValue : tile.Price;
+            total += prop.IsMortgaged ? GetMortgageValue(prop.TileIndex) : tile.Price;
             total += prop.Houses * tile.HouseCost;
         }
         total += player.GetOutOfJailCards.Count * State.Config.JailBail;

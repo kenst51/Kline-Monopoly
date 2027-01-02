@@ -39,6 +39,11 @@ else
                 </span>
             </div>
 
+            <div class="hud-glass hud-room-pill" aria-label="Kho công trình ngân hàng">
+                <span>Nhà: <strong>@(state.Config.UnlimitedHouses ? "∞" : state.HousesRemaining.ToString("N0"))</strong></span>
+                <span>Cấp 5: <strong>@(state.Config.UnlimitedHotels ? "∞" : state.HotelsRemaining.ToString("N0"))</strong></span>
+            </div>
+
             @if (state.Config.EnableMarketEvents)
             {
                 if (state.ActiveMarketEvent is { } mkt)
@@ -112,7 +117,7 @@ else
                                 {
                                     <span class="pill">Vòng 1</span>
                                 }
-                                @if (p.InJail) { <span class="pill pill-warn">Tù @p.JailTurns/@GameConfig.JailAmnestyTurn</span> }
+                                @if (p.InJail) { <span class="pill pill-warn">Tù @p.JailTurns/@state.Config.JailAmnestyTurns</span> }
                                 @if (p.BankDeposit > 0) { <span class="pill pill-green">Gửi @p.BankDeposit.ToString("N0")K</span> }
                                 @if (p.BankLoan > 0) { <span class="pill pill-warn">Vay @p.BankLoan.ToString("N0")K</span> }
                                 @if (p.DebtTurnsRemaining > 0) { <span class="pill pill-warn">Nợ @p.DebtTurnsRemaining lượt</span> }
@@ -141,7 +146,7 @@ else
                         @if (p.GetOutOfJailCards.Count > 0 && !p.IsBot && (!Session.IsOnlineMode || Session.LocalPlayerId == p.Id) && p.Id == current.Id)
                         {
                             <button type="button" class="btn btn-sm" style="margin-top:5px;width:100%;" @onclick:stopPropagation="true" @onclick="() => SellJailCard(p.Id)">
-                                Bán Thẻ Ra Tù (+500K)
+                                Bán Thẻ Ra Tù (+@state.Config.JailBail.ToString("N0")K)
                             </button>
                         }
                         @if (Session.IsOnlineMode && Session.IsOnlineHost && p.IsDisconnected && !p.IsBot && !p.IsBankrupt)
@@ -568,7 +573,7 @@ else
                     name = t.Name,
                     type = t.Type.ToString(),
                     price = t.Price,
-                    taxAmount = t.TaxAmount,
+                    taxAmount = Session.Engine!.GetTaxAmount(t.Index),
                     district = t.District,
                     scenery = t.Scenery.ToString(),
                     landmarkKey = t.LandmarkKey,

@@ -26,6 +26,14 @@
 
 ---
 
+### Thiết lập luật trước trận
+
+- Offline và online dùng chung màn hình luật và bộ preset. Chỉ chủ phòng được chỉnh luật online; khách được xem cấu hình phòng.
+- Phòng mới luôn bắt đầu từ phòng chờ, không giữ trạng thái trận cũ. Khách nhận lại toàn bộ luật khi vào phòng hoặc kết nối lại; khi trận bắt đầu, luật được lấy từ trạng thái do chủ phòng gửi và không đổi bởi dữ liệu phòng chờ đến muộn.
+- Chủ phòng cần giữ thẻ trình duyệt đang chạy trận. Nếu khách tải lại trang, vào lại bằng mã phòng cũ trong cùng thẻ để trở về đúng người chơi; tên trùng nhau không dùng để xác định người nối lại. Kết nối lại tự động thử tối đa 3 lần khi gián đoạn.
+- Chọn preset khôi phục **toàn bộ luật**, kể cả các con số đã chỉnh. Chỉnh tiếp sau khi chọn sẽ hiện **Tùy chỉnh**.
+- **Tiền bảo lãnh tù** nhận số nguyên không âm, mặc định **500K**, dùng chung cho bảo lãnh, giá Ngân hàng mua lại Thẻ Ra Tù và giá trị thẻ khi tính tài sản. Các ví dụ 500K bên dưới dùng mức mặc định; trong ván đã chỉnh, áp dụng mức đã chọn.
+
 ## 3. Tùy Chọn: Bàn Cờ Mở Rộng Theo Số Người Chơi *(Dynamic Board Scaling)*
 
 Khi bật tùy chọn này tại Sảnh chờ:
@@ -59,11 +67,12 @@ Khi bật tùy chọn này tại Sảnh chờ:
 - **Luật đi hết vòng đầu mới được mua *(Mặc định BẬT — có thể tắt tại Sảnh chờ)*:** Người chơi phải đi qua ô **XUẤT PHÁT** ít nhất 1 lần (`LapsCompleted >= 1`) mới được mua bất động sản, mua bảo hiểm đất hoặc tham gia đấu giá.
 - **Đấu Giá *(Mặc định TẮT — có thể bật tại Sảnh chờ)*:**
   - Khi **TẮT (mặc định):** Người chơi dừng vào ô đất trống có thể chọn **Mua** hoặc **Bỏ qua** (ô đất vẫn để trống, không đấu giá).
-  - Khi **BẬT:** Nút **Bỏ qua** được ẩn; nếu từ chối mua hoặc không đủ tiền, ô đất lập tức mở **Đấu Giá Công Khai** bắt đầu từ `100K`.
+  - Khi **BẬT:** Nút **Bỏ qua** được ẩn; nếu từ chối mua hoặc không đủ tiền, ô đất lập tức mở **Đấu Giá Công Khai** theo giá mở/bước tối thiểu đã chọn (mặc định `100K`/`100K`).
 - **Bảo Hiểm Đất *(mặc định BẬT · theo thời gian thực · không giới hạn số ô)*:**
   - Có thể bật/tắt tại thiết lập ván (`EnableLandInsurance`). Trong lượt của mình, người chơi chưa phá sản được mua/gia hạn bảo hiểm cho ô bất động sản **chưa có chủ** và **không đang được người khác bảo hiểm**. Không yêu cầu sở hữu sẵn bất động sản; cần qua vòng đầu (nếu bật luật vòng 1), không âm nợ và đủ tiền trả phí.
   - Biểu phí cơ sở lũy tiến: **1 phút = 15%**, **2 phút = 35%**, **3 phút = 60%**, **4 phút = 90%**, **5 phút = 125%** giá đất (không hoàn lại). Thời gian còn lại trên mỗi ô không được vượt **5 phút**.
   - Khi gia hạn, thời gian còn lại được **làm tròn lên theo phút** để tính phí; chỉ thu chênh lệch giữa hai mức lũy tiến. Ví dụ còn 90 giây được tính là 2 phút; gia hạn 1 phút tính phí cơ sở `60% − 35% = 25%` giá đất và cộng 60 giây vào thời gian thực còn lại.
+  - Các mức phí/thời lượng dưới đây là mặc định; P3 cho chỉnh phí phút đầu, bước tăng, phụ phí số ô và giới hạn thời gian.
   - **Không giới hạn số lượng ô bảo hiểm đồng thời**. Phí cả mua mới lẫn gia hạn nhân hệ số **`×(1 + 0,5 × số ô khác đang bảo hiểm)`**, không tính ô đang thao tác (ô đầu: `×1,0`; ô thứ hai: `×1,5`; ô thứ ba: `×2,0`...). Khi có sự kiện *Khủng hoảng thanh khoản*, phí được giảm thêm `20%`; số tiền cuối cùng làm tròn đến đơn vị `K`.
   - Khi còn thời gian bảo hiểm, người khác không thể mua hay đấu giá ô đất đó; người bảo hiểm vẫn phải dừng vào ô để mua theo luật thông thường. Hết giờ, bấm **Hủy bảo hiểm sớm** (không hoàn phí), hoặc ô được mua sẽ giải phóng bảo hiểm. Số ô dùng tính hệ số phí được cập nhật cho lần mua/gia hạn tiếp theo.
 
@@ -84,22 +93,25 @@ Khi dừng vào ô đã có chủ (và không bị thế chấp):
 ## 6. Xây Nhà & Khách Sạn
 
 - **Điều kiện:** Bạn phải sở hữu **trọn bộ tất cả các ô cùng màu** và **không có ô nào trong bộ đang bị thế chấp**.
-- **Luật Xây Đều (Even Building Rule):** Phải xây rải đều trên các ô cùng màu — số nhà giữa 2 ô bất kỳ trong cùng nhóm màu không được chênh nhau quá **1 căn**.
-- **Nâng cấp Cấp 5:** Khi ô cần nâng có 4 nhà và mọi ô khác trong nhóm đều có **ít nhất 4 nhà** (có thể đã lên cấp 5), đổi 4 nhà trên ô đó + trả phí xây hiệu dụng để lên **Khách Sạn** hoặc chọn một trong 6 loại công trình nếu bật luật Cấp 5 (xem mục 14.2). Cần còn công trình trong quỹ khách sạn.
-- **Bán lại nhà/khách sạn:** Trong lượt, bán đều để nhận **50% giá xây cơ sở `HouseCost` mỗi cấp**, không tính biến động phí xây do sự kiện. Hạ cấp 5 về 4 nhà cần ngân hàng còn ít nhất 4 nhà; tiền thực nhận phụ thuộc số dư ngân hàng nếu dùng quỹ hữu hạn.
+- **Luật Xây Đều (EnableEvenBuilding, mặc định BẬT):** Khi bật, phải xây rải đều trên các ô cùng màu — số nhà giữa 2 ô bất kỳ trong cùng nhóm màu không được chênh nhau quá **1 căn**.
+- **Nguồn cung độc lập:** Hai công tắc **Nhà vô hạn** (UnlimitedHouses) và **Khách sạn / công trình cấp 5 vô hạn** (UnlimitedHotels) mặc định TẮT ở cả ba preset. Kho hữu hạn tự tính theo mục 3, không nhập số lượng riêng. Sáu loại cấp 5 dùng chung nguồn cung cấp 5. Vô hạn không bỏ yêu cầu trọn bộ màu, các luật xây/bán đều đang bật và giới hạn cấp 5 mỗi ô. HUD hiển thị ∞ cho loại vô hạn.
+- **Nâng cấp Cấp 5:** Khi ô cần nâng có 4 nhà và (nếu bật xây đều) mọi ô khác trong nhóm đều có **ít nhất 4 nhà** (có thể đã lên cấp 5), đổi 4 nhà trên ô đó + trả phí xây hiệu dụng để lên **Khách Sạn** hoặc chọn một trong 6 loại công trình nếu bật luật Cấp 5 (xem mục 14.2). Cần còn công trình trong quỹ khách sạn nếu nguồn cung cấp 5 hữu hạn.
+- **Bán lại nhà/khách sạn:** Trong lượt, tuân theo công tắc **Bán đều** (EnableEvenSelling, mặc định BẬT). Nhận tỷ lệ `BuildingRefundPercent` (mặc định **50%**) của **giá xây cơ sở `HouseCost` mỗi cấp**, không tính biến động phí xây do sự kiện. Hạ cấp 5 về 4 nhà cần ít nhất 4 nhà trong kho nếu nguồn cung nhà hữu hạn; tiền thực nhận phụ thuộc số dư ngân hàng nếu dùng quỹ hữu hạn.
 
 ---
 
 ## 7. Thế Chấp & Chuộc Lại
 
 - Chỉ được thế chấp ô đất khi **toàn bộ nhóm màu đó không còn nhà/khách sạn** (phải bán nhà trước).
-- **Thế chấp:** Nhận ngay **50% giá gốc** của ô đất từ ngân hàng.
+- **Thế chấp:** Nhận `MortgagePercent` (mặc định **50%**) giá gốc của ô đất từ ngân hàng, làm tròn xuống. Tiền thực nhận phụ thuộc quỹ hữu hạn; giá trị tài sản đất thế chấp dùng cùng tỷ lệ này.
 - **Trong khi thế chấp:** Không được thu tiền thuê khi người khác dừng vào ô này (vẫn tính là sở hữu để xét trọn bộ màu, nhưng không được xây nhà).
-- **Chuộc lại:** Trả lại **55% giá gốc** (50% gốc + 10% lãi thế chấp) để khôi phục quyền thu tiền thuê.
+- **Chuộc lại:** Trả gốc thế chấp cộng `MortgageInterestPercent` (mặc định **10%**) trên gốc thế chấp; phần phí làm tròn lên. Với mặc định, tương đương **55% giá gốc** ở các ô hiện có. *Khủng hoảng thanh khoản* miễn phần phí. Ví dụ đất 1.000K, thế chấp 60%, phí 20%: nhận 600K và chuộc 720K.
 
 ---
 
 ## 8. Giao Dịch Giữa Người Chơi (Trade)
+
+- **Điều khoản giao dịch nâng cao** (EnableAdvancedTrades): Bật/tắt giảm hoặc miễn thuê, trả sau Xuất Phát, bảo lãnh và chuyển cổ phần. Khi tắt vẫn giao dịch tiền, đất và Thẻ Ra Tù. Chuyển cổ phần còn yêu cầu bật cơ chế cổ phần. Engine kiểm tra luật khi đề nghị và chấp nhận, kể cả qua lệnh online và Bot.
 
 - Trong lượt của mình (trước hoặc sau khi tung xúc xắc), người chơi có thể gửi đề nghị **Giao Dịch** với bất kỳ người chơi nào khác.
 - Vật phẩm và điều kiện có thể trao đổi:
@@ -131,6 +143,8 @@ Khi dừng vào ô đã có chủ (và không bị thế chấp):
 ---
 
 ## 10. Trại Giam (Jail)
+
+Các ví dụ dưới đây dùng mặc định bảo lãnh 500K, bắt buộc đóng từ lượt 3 và ân xá lượt 5. Có thể chỉnh cả ba trước trận; mốc ân xá không sớm hơn mốc đóng tiền.
 
 ### 3 Cách Vào Tù
 1. Dừng đúng ô **VÀO TÙ!** (góc trên-phải).
@@ -187,7 +201,7 @@ Khi dừng vào ô đã có chủ (và không bị thế chấp):
    - Khi **BẬT:** Mọi khoản tiền Thuế và tiền phạt nộp Ngân hàng sẽ được gom vào **Quỹ Bãi Đậu Xe**. Người nào dừng đúng ô **Bãi Đậu Xe Miễn Phí** sẽ hốt trọn quỹ thưởng!
    - Khi **TẮT:** Ô Bãi Đậu Xe chỉ là ô nghỉ ngơi an toàn theo đúng luật Monopoly cổ điển.
 2. **Chế Độ Giới Hạn Số Vòng (ví dụ 30 / 50 vòng):**
-   - Khi **BẬT:** Sau khi hoàn tất số vòng quy định, ván kết thúc lúc chuyển sang vòng kế tiếp. Người chưa phá sản có **Tổng Tài Sản** cao nhất theo `MonopolyEngine.CalculateNetWorth()` thắng: `Tiền mặt + Tiết kiệm − Dư nợ Ngân hàng + Giá trị đất sở hữu + Giá trị cấp xây dựng + Giá trị Thẻ Ra Tù + Gốc cho người khác vay − Gốc vay người khác`. Đất chưa thế chấp tính giá gốc, đất thế chấp tính giá thế chấp (50%); giá trị cấp xây dựng bằng `Houses × HouseCost` (cấp 5 tính 5 lần giá xây cơ sở); mỗi Thẻ Ra Tù tính bằng tiền bảo lãnh (mặc định 500K). Công thức hiện không định giá riêng cổ phần 25%, ưu đãi thuê hay hợp đồng trả sau.
+   - Khi **BẬT:** Sau khi hoàn tất số vòng quy định, ván kết thúc lúc chuyển sang vòng kế tiếp. Người chưa phá sản có **Tổng Tài Sản** cao nhất theo `MonopolyEngine.CalculateNetWorth()` thắng: `Tiền mặt + Tiết kiệm − Dư nợ Ngân hàng + Giá trị đất sở hữu + Giá trị cấp xây dựng + Giá trị Thẻ Ra Tù + Gốc cho người khác vay − Gốc vay người khác`. Đất chưa thế chấp tính giá gốc, đất thế chấp tính giá thế chấp theo tỷ lệ đã chọn (mặc định 50%); giá trị cấp xây dựng bằng `Houses × HouseCost` (cấp 5 tính 5 lần giá xây cơ sở); mỗi Thẻ Ra Tù tính bằng tiền bảo lãnh (mặc định 500K). Công thức hiện không định giá riêng cổ phần 25%, ưu đãi thuê hay hợp đồng trả sau.
    - Khi **TẮT:** Chơi theo luật sinh tồn cổ điển đến khi chỉ còn **1 người duy nhất** chưa phá sản.
 3. **Cơ Chế Gỡ Nợ 3 Lượt (Mặc định BẬT):**
    - Cho phép người chơi âm tiền tối đa `-5.000K` và có 3 lượt để gỡ về $\ge 0\text{K}$ trước khi phá sản (xem Mục 11). Có thể tắt để chơi luật phá sản tức thì cổ điển.
@@ -195,17 +209,41 @@ Khi dừng vào ô đã có chủ (và không bị thế chấp):
    - Khi **BẬT:** Ngân hàng không bao giờ hết tiền.
    - **Khi TẮT:** Ngân hàng dùng quỹ hữu hạn (chủ phòng tự chỉnh **Quỹ Ngân hàng gốc**, mặc định `205.800K` cho 4 người, tối thiểu `50.000K`, tự tăng `+50.000K` mỗi người thêm) hiển thị trực tiếp trên giao diện.
 5. **Hệ Thống Ngân Hàng (Gửi Tiết Kiệm, Vay Ngân Hàng & Vay P2P):**
-   - **Gửi tiết kiệm:** Phải đi hết vòng đầu (`LapsCompleted >= 1`) mới được gửi; rút tự do trong lượt; nhận lãi suất quy định (`3% / 5% / 8%`, mặc định `5%/vòng`) mỗi khi qua ô Xuất Phát.
-   - **Vay Ngân hàng:** Phải sở hữu ít nhất 1 bất động sản; hạn mức tối đa `50%` tổng giá gốc đất (trần `10.000K`); lãi vay quy định (`8% / 10% / 15%`, mặc định `10%/vòng`) tự trừ khi qua ô Xuất Phát; được trả gốc hoặc tất toán bất cứ lúc nào.
-   - **Vay giữa người chơi (P2P Loan):** Thỏa thuận số tiền và lãi suất `0%–25%/vòng`; khi người cho vay đồng ý, lãi tự động chuyển cho chủ nợ mỗi lần người vay qua ô Xuất Phát; có thể trả gốc bất cứ lúc nào trong bảng Ngân hàng.
+   - **Gửi tiết kiệm:** Mặc định phải đi hết vòng đầu (`LapsCompleted >= 1`) mới được gửi; bật `AllowFirstLapDeposits` để gửi ngay vòng đầu; rút trong lượt; nếu ngân hàng hữu hạn thiếu tiền thì chỉ trả phần còn đủ và chỉ trừ số thực nhận khỏi sổ gửi. Phần chưa rút được giữ nguyên; khi ngân hàng hết tiền, tiền gửi không đổi; nhận lãi suất quy định (`3% / 5% / 8%`, mặc định `5%/vòng`) mỗi khi qua ô Xuất Phát.
+   - **Vay Ngân hàng:** Phải sở hữu ít nhất 1 bất động sản; hạn mức theo tỷ lệ đã chọn (mặc định `50%` tổng giá gốc đất, trần `10.000K`); lãi vay quy định (`8% / 10% / 15%`, mặc định `10%/vòng`) tự trừ khi qua ô Xuất Phát; được trả gốc hoặc tất toán bất cứ lúc nào.
+   - **Vay giữa người chơi (P2P Loan):** Có công tắc riêng EnablePlayerLoans, độc lập với gửi/vay Ngân hàng. Khi bật, thỏa thuận số tiền và lãi suất `0%–25%/vòng`; khi người cho vay đồng ý, lãi tự động chuyển cho chủ nợ mỗi lần người vay qua ô Xuất Phát; có thể trả gốc bất cứ lúc nào trong bảng Ngân hàng.
 
-**Bộ Luật Mẫu** tại thiết lập ván thay đổi nhiều tùy chọn cùng lúc; trạng thái mặc định mô tả ở các mục trên là cấu hình ban đầu, không áp dụng cho mọi mẫu:
+**Các lựa chọn P2** có ở cả tạo ván offline và sảnh online. Mọi preset đặt lại các giá trị dưới đây; cấu hình cũ thiếu trường mới cũng nhận các mặc định này.
+
+| Lựa chọn | Mặc định / giới hạn |
+|---|---|
+| Xây đều / bán đều | Hai công tắc độc lập, đều BẬT; tắt chỉ bỏ thứ tự xây/bán trong bộ màu. |
+| Hoàn tiền bán công trình | 50%; cho nhập 0–100% giá xây cơ sở mỗi cấp. |
+| Lượt bắt buộc đóng bảo lãnh / ân xá | 3 / 5, cho nhập 1–100; mốc ân xá tự nâng để không sớm hơn mốc đóng tiền. Đổ đôi được xét trước; đủ tiền vẫn đóng bảo lãnh tại mốc ân xá. |
+| Giá mở đấu giá / bước giá tối thiểu | 100K / 100K; mỗi giá trị 1–1.000.000K. Chỉ hiện khi bật đấu giá. Được tăng nhiều hơn bước tối thiểu. |
+| Gửi tiết kiệm ngay vòng đầu | TẮT; bật cho gửi trước lần đầu qua Xuất Phát, độc lập luật mua đất vòng đầu. Chỉ có tác dụng khi bật Ngân hàng. |
+| Tỷ lệ thế chấp / phí chuộc | 50% / 10%; mỗi giá trị 0–100%, phí chuộc tính trên gốc thế chấp. |
+
+**Các lựa chọn P3** dùng chung offline/online, được lưu trong JSON và đặt lại đầy đủ khi chọn preset:
+
+| Nhóm | Tham số và mặc định |
+|---|---|
+| Bảo hiểm | Phút đầu 15% giá đất (1–100%); mỗi phút tiếp theo tăng 5 điểm % (0–100); phụ phí mỗi ô khác 50% (0–200%); thời gian còn lại tối đa 5 phút (1–5). Phí lũy tiến = `phí đầu × m + bước × m × (m−1) / 2`. Gia hạn thu phần chênh, số phút còn lại làm tròn lên; Khủng hoảng thanh khoản vẫn giảm 20%. |
+| Cổ phần | Một suất mỗi ô; tỷ lệ cổ tức/giảm thuê 25%; giá mua 40%, giá khi Siết tín dụng 35%, mua lại 50% giá gốc đất. Mỗi tỷ lệ cho chỉnh 1–100%. |
+| Thị trường | Xác suất xuất hiện 35% (0–100%). Mỗi loại có trọng số 0–100 và thời lượng 1–3.600 giây. Khi xuất hiện, xác suất chọn loại = trọng số / tổng trọng số. Trọng số 0 loại bỏ riêng loại đó; tất cả bằng 0 luôn bình ổn. Mặc định trọng số 6/6/6/5/4/3/2,5/1,5/1 và thời lượng như mục 14.1. |
+| Tiền thuê | Hệ số 100% (0–300%), áp dụng cho đất/trạm/tiện ích sau sự kiện và trước ưu đãi thuê/cổ phần. Bảng thuê trong sổ đỏ là cơ sở; thuê hiện tại hiển thị riêng. |
+| Thuế | Hệ số thuế ô bàn cờ 100% (0–300%). Không thay đổi tiền phạt, bảo trì hoặc phí trên thẻ bài. Quỹ Bãi Đậu Xe nhận đúng số thuế thực thu; bàn 3D hiện mức đã chỉnh, kể cả 0K. |
+| Hạn mức vay | 50% tổng giá gốc đất đang sở hữu (0–100%), vẫn chịu trần vay tuyệt đối. Giá trị 0 không cho vay mới. |
+
+Giá mua/mua lại cổ phần và tiền thuê cuối cùng làm tròn đến K như trước; chia cổ tức không làm tăng tổng tiền thuê. Các tùy chọn chỉ có tác dụng khi bật cơ chế tương ứng. Không thay đổi cường độ hiệu ứng của chín sự kiện hoặc sáu công trình cấp 5 trong đợt này.
+
+**Bộ Luật Mẫu** được tạo đầy đủ từ GameRulePresets, khôi phục toàn bộ cấu hình khi chọn; trạng thái mặc định mô tả ở các mục trên là cấu hình ban đầu, không áp dụng cho mọi mẫu:
 
 | Mẫu | Các thay đổi chính |
 |---|---|
-| Sài Gòn Pro (`pro`) | Bật vòng đầu mới mua, mở rộng bàn cờ, bảo hiểm, ngân hàng, gỡ nợ, vĩ mô, Cấp 5, cổ phần và lãi vay tăng bậc; tắt đấu giá và quỹ Bãi Đậu Xe; không giới hạn vòng/đồng hồ lượt. |
-| Cổ điển thuần (`classic`) | Bật đấu giá và quỹ Bãi Đậu Xe; tắt vòng đầu mới mua, mở rộng bàn cờ, bảo hiểm, ngân hàng, gỡ nợ, vĩ mô, Cấp 5, cổ phần và lãi vay tăng bậc; không giới hạn vòng/đồng hồ lượt. |
-| Siêu tốc 20 vòng (`blitz`) | Bật mở rộng bàn cờ, bảo hiểm, ngân hàng, gỡ nợ, vĩ mô, Cấp 5, cổ phần, lãi vay tăng bậc và quỹ Bãi Đậu Xe; tắt vòng đầu mới mua và đấu giá; giới hạn 20 vòng, 30 giây/lượt. |
+| Sài Gòn Pro (`pro`) | Bật vay giữa người chơi, giao dịch nâng cao, vòng đầu mới mua, mở rộng bàn cờ, bảo hiểm, ngân hàng, gỡ nợ, vĩ mô, Cấp 5, cổ phần và lãi vay tăng bậc; tắt đấu giá và quỹ Bãi Đậu Xe; không giới hạn vòng/đồng hồ lượt. |
+| Cổ điển thuần (`classic`) | Bật đấu giá; tắt quỹ Bãi Đậu Xe, vay giữa người chơi, giao dịch nâng cao, vòng đầu mới mua, mở rộng bàn cờ, bảo hiểm, ngân hàng, gỡ nợ, vĩ mô, Cấp 5, cổ phần và lãi vay tăng bậc; không giới hạn vòng/đồng hồ lượt. |
+| Siêu tốc 20 vòng (`blitz`) | Bật vay giữa người chơi, giao dịch nâng cao, mở rộng bàn cờ, bảo hiểm, ngân hàng, gỡ nợ, vĩ mô, Cấp 5, cổ phần, lãi vay tăng bậc và quỹ Bãi Đậu Xe; tắt vòng đầu mới mua và đấu giá; giới hạn 20 vòng, 30 giây/lượt. |
 
 
 ---
@@ -251,10 +289,10 @@ Ngoài **12 nhân vật Sài Gòn**, **Tủ Nhân Vật** có **8 VIP**, chia th
 ## 14. Kinh Tế Vĩ Mô, 6 Công Trình Cấp 5 & Cổ Phần Đất Đối Thủ *(Mặc định BẬT — có bật/tắt tại Sảnh chờ)*
 
 ### 14.1. Biến Động Thị Trường Vĩ Mô (`EnableMarketEvents`)
-Cứ mỗi **120 giây** khi thị trường bình ổn, hệ thống kiểm tra xác suất (**65%** bình ổn, **35%** kích hoạt 1 trong 9 sự kiện kéo dài 120–180 giây):
+Mặc định: cứ mỗi **120 giây** khi thị trường bình ổn, hệ thống kiểm tra xác suất (**65%** bình ổn, **35%** kích hoạt 1 trong 9 sự kiện kéo dài 120–180 giây):
 - **Phổ biến (5%–6%):** *Kích cầu đô thị* (`-25%` phí xây), *Lạm phát vật liệu* (`+30%` phí xây), *Sốt đất cục bộ* (`+40%` thuê 1 nhóm màu), *Lãi suất vàng* (`+3%` lãi gửi tiết kiệm).
 - **Trung bình (2,5%–4%):** *Suy thoái nhẹ* (`-30%` thuê toàn bản đồ), *Cao điểm giao thông* (Trạm & Tiện ích `×1,5`), *Siết tín dụng* (`+4%` lãi vay, giá cổ phần còn `35%`).
-- **Hiếm (1%–1,5%):** *Bùng nổ du lịch* (`+35%` thuê ô có nhà, qua Xuất Phát `+500K`), *Khủng hoảng thanh khoản* (`-45%` thuê, giảm `20%` phí bảo hiểm, chuộc thế chấp `50%`).
+- **Hiếm (1%–1,5%):** *Bùng nổ du lịch* (`+35%` thuê ô có nhà, qua Xuất Phát `+500K`), *Khủng hoảng thanh khoản* (`-45%` thuê, giảm `20%` phí bảo hiểm, chuộc thế chấp bằng gốc, miễn phần phí).
 
 ### 14.2. Đa Dạng 6 Công Trình Cấp 5 (`EnableTier5SpecialBuildings`)
 Khi nâng cấp từ 4 nhà lên cấp 5 (tắt thì chỉ dùng Khách sạn cổ điển):
@@ -265,7 +303,8 @@ Khi nâng cấp từ 4 nhà lên cấp 5 (tắt thì chỉ dùng Khách sạn c�
 - **Trung Tâm Giải Trí:** Thuê `85%`, miễn nhiễm *Suy thoái / Khủng hoảng*, `+30%` thuê khi khách đổ đôi.
 - **Trụ Sở Tài Chính:** Thuê `85%`, chặn mua cổ phần cả nhóm màu & giảm `2%` lãi vay Ngân hàng (tối đa `-6%`).
 
-### 14.3. Cổ Phần Đất Đối Thủ 25% (`EnablePropertyShares`)
+### 14.3. Cổ Phần Đất Đối Thủ (`EnablePropertyShares`)
+Các tỷ lệ dưới đây là mặc định, tùy chỉnh ở P3 theo mục 12.
 - Đầu tư trực tiếp **1 suất 25%** trên ô đất thường của đối thủ chưa thế chấp, chưa có cổ đông và nhóm màu không có *Trụ Sở Tài Chính* (tối đa **2 suất/người**).
 - **Giá mua:** `40%` giá gốc (`35%` khi *Siết tín dụng*), trả thẳng cho chủ đất.
 - **Quyền lợi:** Chia `25%` cổ tức tiền thuê khi người thứ 3 dừng vào; giảm `25%` nếu cổ đông dừng vào.
